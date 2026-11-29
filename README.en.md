@@ -55,14 +55,15 @@ The following behavior belongs to this source branch and is not a claim about th
 
 See [iOS routing, screenshots and validation](docs/IOS-DICTATION-ROUTING.md) and the [Chinese iOS guide](docs/USER-GUIDE-iOS.md). Simulator checks do not establish live Groq latency or real-device background microphone reliability.
 
-## Android (APK, beta)
+## Android
 
-1. Download `UTUVO-Type-0.3.9-android.apk` (with SHA-256) from the [Android 0.3.9 release](https://github.com/mickyyang-1407/utuvo-type/releases/tag/android-v0.3.9). It is **not on Google Play** yet.
-2. Allow installing unknown apps, install it, then follow the three steps in the app: allow the microphone → enable the UTUVO Type keyboard in system settings → switch to UTUVO Type.
-3. Needs **Android 10+**. Dictation uses the phone's speech service (usually Google); you can also add your own cloud key under Settings.
+For a new installation, get UTUVO Type from [Google Play](https://play.google.com/store/apps/details?id=com.utuvo.type). It requires **Android 10 or later**. Open the app, allow microphone access, enable the UTUVO Type keyboard, then switch to it. Dictation uses your phone's speech service by default. You can add your own cloud recognition key in Settings.
+
+**If you already installed the GitHub APK, keep it installed for now.** The [GitHub APK](https://github.com/mickyyang-1407/utuvo-type/releases/tag/android-v0.3.9) and Google Play build are signed with different keys, so Android cannot update one with the other. Before switching, go to **Settings → Personal Dictionary → Export Dictionary** and confirm that the file is saved outside the app, such as in Downloads. After installing from Play, use **Import Dictionary** on the same screen. Uninstalling clears local app data. The dictionary export only contains dictionary entries and does not transfer dictation history.
 
 The keyboard matches the iPhone version: Zhuyin (abbreviations, tones optional), Pinyin, associated phrases, full-page candidates, an English suggestion bar, "say how to change it" on a selection, long-press translate and the language badge.
-If you installed a development build from Android Studio, uninstall it first (different signature). Build from source: `cd android && ./gradlew :app:assembleDebug` (JDK 21, Android SDK 36).
+
+Build from source: `cd android && ./gradlew :app:assembleDebug` (JDK 21, Android SDK 36).
 
 ## Install from source (three steps)
 

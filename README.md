@@ -6,7 +6,7 @@
 
 | 📱 iPhone | 🤖 Android | 💻 Mac |
 |---|---|---|
-| [App Store 免費下載](https://apps.apple.com/app/id6813380439) | [APK 測試版](https://github.com/mickyyang-1407/utuvo-type/releases/tag/android-v0.3.9) | [DMG（Apple Silicon）](https://github.com/mickyyang-1407/utuvo-type/releases/latest) |
+| [App Store 免費下載](https://apps.apple.com/app/id6813380439) | [Google Play](https://play.google.com/store/apps/details?id=com.utuvo.type) | [DMG（Apple Silicon）](https://github.com/mickyyang-1407/utuvo-type/releases/latest) |
 
 - 🎙 **光球鍵盤**：注音（簡拼、不打聲調）、拼音、聯想詞，點一下光球就能用說的
 - ✍️ **自動整理**：看語意下標點、中英文之間自動留空格
@@ -64,14 +64,15 @@ App Store 版提供：注音邊打邊出候選（簡拼、不打聲調）、拼�
 
 設定畫面、路由細節與驗收限制見 [iOS 使用者手冊](docs/USER-GUIDE-iOS.md)及 [iOS dictation routing](docs/IOS-DICTATION-ROUTING.md)。模擬器測試不等於真實 iPhone 背景錄音或 Groq 延遲已驗證。
 
-## Android（APK，測試版）
+## Android
 
-1. 到 [Android 0.3.9 Release](https://github.com/mickyyang-1407/utuvo-type/releases/tag/android-v0.3.9) 下載 `UTUVO-Type-0.3.9-android.apk`（附 SHA-256）。目前**不在 Google Play**。
-2. 手機允許「安裝未知應用程式」後安裝，打開 App 照三步：允許麥克風 → 在系統設定啟用 UTUVO Type 鍵盤 → 切換成 UTUVO Type。
-3. 需要 **Android 10 以上**。聽寫用手機的系統語音服務（多數是 Google 語音）；也可以在設定→智慧整理／雲端辨識填自己的 key。
+新安裝請從 [Google Play](https://play.google.com/store/apps/details?id=com.utuvo.type) 下載。需要 **Android 10 以上**。打開App後，允許麥克風、啟用UTUVO Type鍵盤，再切換成UTUVO Type。聽寫預設使用手機的語音服務，也可以在設定裡加入自己的雲端辨識金鑰。
+
+**已安裝GitHub APK的使用者請先保留原版。** Google Play版和[GitHub APK](https://github.com/mickyyang-1407/utuvo-type/releases/tag/android-v0.3.9)的簽章不同，無法直接覆蓋升級。如果你想換版，先到「設定 → 個人字典 → 匯出字典檔」，把檔案存到下載項目等App外的位置，確認存好了再考慮換裝。裝好Play版後，在同一頁選「匯入字典檔」。卸載會清除App的本機資料，字典檔只包含字典，聽寫歷史不會跟著轉移。
 
 鍵盤功能與 iPhone 版同步：注音（簡拼、不打聲調）、拼音、聯想詞、整頁候選、英文建議列、選取文字後說出要怎麼改、長按光球翻譯、語言徽章。
-之前用 Android Studio 裝過開發版的話要先移除，簽章不同無法直接覆蓋。從原始碼建置：`cd android && ./gradlew :app:assembleDebug`（JDK 21、Android SDK 36）。
+
+從原始碼建置：`cd android && ./gradlew :app:assembleDebug`（JDK 21、Android SDK 36）。
 
 ## 從原始碼安裝（三步驟）
 
