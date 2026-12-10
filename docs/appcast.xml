@@ -5,17 +5,17 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <title>UTUVO Type Updates</title>
     <link>https://mickyyang-1407.github.io/utuvo-type/</link>
     <item>
-      <title>UTUVO Type 0.1.16</title>
-      <pubDate>Sat, 14 Nov 2026 14:15:04 +0000</pubDate>
-      <sparkle:version>2026111401</sparkle:version>
-      <sparkle:shortVersionString>0.1.16</sparkle:shortVersionString>
+      <title>UTUVO Type 0.1.21</title>
+      <pubDate>Thu, 10 Dec 2026 03:03:44 +0000</pubDate>
+      <sparkle:version>2026121001</sparkle:version>
+      <sparkle:shortVersionString>0.1.21</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0.0</sparkle:minimumSystemVersion>
       <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-      <description sparkle:format="plain-text">新增智慧整理「整理風格」：預設「精簡」，像 Typeless 把口語濃縮成簡潔句子、修正聽錯的字、自動條列；選「忠實」保留每個字（＝0.1.15）。New: Cleanup style (Concise by default, Faithful keeps every word).</description>
-      <enclosure url="https://github.com/mickyyang-1407/utuvo-type/releases/download/v0.1.16/UTUVO-Type-0.1.16-macOS-arm64.zip" length="33308460" type="application/octet-stream" sparkle:edSignature="Dd7HY2nAejc0rnIz6GdhlIG79/0nmXixkwp/wMcM47+UWZPvHCSwR/6M1uc6ctBWS6mdpMOXRLv3jGITqNeJDA=="></enclosure>
+      <description sparkle:format="plain-text">雲端語音壓縮上傳與多供應商自動備援、預設 Gemini 3.5 Flash-Lite 加速、精簡整理升級 v2，並修復日期改口重複月份與台灣口語「啦／呀」自我修正（0.1.21）。Cloud audio compression &amp; failover, faster Gemini 3.5 Flash-Lite default, Concise v2 cleanup, and Taiwan Mandarin self-correction fixes.</description>
+      <enclosure url="https://github.com/mickyyang-1407/utuvo-type/releases/download/v0.1.21/UTUVO-Type-0.1.21-macOS-arm64.zip" length="33440660" type="application/octet-stream" sparkle:edSignature="m4/PRTJKElMgayjvq6WK/6Wj1GMzJtC+DlH56lbtOvlEZgqGVEGIKXoY4xLBR8d42rkF3Nyq9h3nNGg189xcAA=="></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: ek4wD0PTYFjru6CD3QVEzT+0xVcFQ3+FZ4GB+eH4zi3bw9gcr8BF3Dm6oA4Ht5s+w8hLRuBckXOpailANSJvAQ==
-length: 1519
+edSignature: F2fS6YunH20t6+nEdUUdl56YuHdlqJSepN83tmgPXW73OrO9THXuRKLbo1D6PPqGZoKN+tds3Cy3RBd6bGEeCQ==
+length: 1608
 -->
