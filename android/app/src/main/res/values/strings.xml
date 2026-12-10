@@ -14,6 +14,7 @@
     <string name="status_todo">還沒完成</string>
     <string name="try_here">試打看看</string>
     <string name="try_hint">點這裡，按光球開始說</string>
+    <string name="try_instructions">點下方輸入框，再點光球。用鍵盤右上角顯示的語言說一句，說完再點一次。想換語言，先點鍵盤上的語言標籤。</string>
 
     <string name="orb">聽寫</string>
     <string name="hint_idle">點一下開始說</string>
@@ -453,6 +454,15 @@
     <string name="smart_style_explain">精簡：像 Typeless，把口語濃縮成簡潔的句子、修正錯字、自動條列；數字、人名、人稱不會被改。忠實：每個字都保留，只拿掉贅詞。只套用在雲端整理；手機上的模型一律用忠實。</string>
     <string name="smart_auto_list">自動條列</string>
     <string name="smart_auto_list_explain">講步驟、流程或幾個重點時，整理成 1. 2. 3.；關掉就只分段。用 Claude 效果最好。</string>
+    <string name="smart_failover_toggle">自動備援切換</string>
+    <string name="smart_failover_explain">主服務遇到 429、5xx 或連線失敗時，自動改用已存的其他 key 服務繼續整理。</string>
+    <string name="smart_preset_title">整理模式</string>
+    <string name="smart_preset_explain">依場合切換輸出格式與語氣；選「一般聽寫」保留預設口語整理效果。</string>
+    <string name="smart_preset_default">一般聽寫</string>
+    <string name="smart_preset_email">專業書信</string>
+    <string name="smart_preset_notes">重點條列</string>
+    <string name="smart_preset_chat">自然聊天</string>
+    <string name="smart_preset_social">社群貼文</string>
     <string name="smart_endpoint_invalid">端點須為 HTTPS，且不能包含帳密、金鑰參數或 #。</string>
     <string name="typing_keyboards_title">打字鍵盤</string>
     <string name="typing_keyboards_explain">語音永遠是第一個。左右滑、鍵盤上的切換鍵和語音面左側的按鈕，都照這個順序、只出現打勾的；全部取消就只剩語音。用 ↑↓ 排順序。</string>

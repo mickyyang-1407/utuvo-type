@@ -1,0 +1,67 @@
+[
+  {
+    "alreadyFinal" : true,
+    "alreadyFinalCustom" : false,
+    "input" : "潘老師你好，門禁卡我放在櫃檯，麻煩你收一下。"
+  },
+  {
+    "alreadyFinal" : false,
+    "alreadyFinalCustom" : false,
+    "input" : "潘老師你好，門禁卡我放在櫃檯"
+  },
+  {
+    "alreadyFinal" : false,
+    "alreadyFinalCustom" : false,
+    "input" : "呃，明天下午開會。"
+  },
+  {
+    "alreadyFinal" : false,
+    "alreadyFinalCustom" : false,
+    "input" : "um, let us meet tomorrow."
+  },
+  {
+    "alreadyFinal" : false,
+    "alreadyFinalCustom" : false,
+    "input" : "明天三點，不對，三點半開會。"
+  },
+  {
+    "alreadyFinal" : false,
+    "alreadyFinalCustom" : false,
+    "input" : "幫我轉給小明，不是，是小華。"
+  },
+  {
+    "alreadyFinal" : false,
+    "alreadyFinalCustom" : false,
+    "input" : "約明天，不是喔，是後天。"
+  },
+  {
+    "alreadyFinal" : true,
+    "alreadyFinalCustom" : false,
+    "input" : "這不是我的東西，麻煩再確認一下。"
+  },
+  {
+    "alreadyFinal" : false,
+    "alreadyFinalCustom" : false,
+    "input" : "第一先訂停車，然後線上報到。"
+  },
+  {
+    "alreadyFinal" : false,
+    "alreadyFinalCustom" : false,
+    "input" : "這週五下午三點開會。"
+  },
+  {
+    "alreadyFinal" : false,
+    "alreadyFinalCustom" : false,
+    "input" : "金額是 12 塊。"
+  },
+  {
+    "alreadyFinal" : false,
+    "alreadyFinalCustom" : false,
+    "input" : "這是一段很長的句子，這是一段很長的句子，這是一段很長的句子，這是一段很長的句子，這是一段很長的句子，這是一段很長的句子，結束。"
+  },
+  {
+    "alreadyFinal" : false,
+    "alreadyFinalCustom" : false,
+    "input" : "- 買牛奶。"
+  }
+]

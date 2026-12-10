@@ -49,6 +49,68 @@ public enum OutputShape: Sendable {
         return (intro.isEmpty ? lines : [intro] + lines).joined(separator: "\n")
     }
 
+    // 連續口述常沒有標點。只有工作數與完整的序號相符，才直接採用確定的排版。
+    private static let taskIntro = try! NSRegularExpression(pattern:
+        #"(?:今天|明天|接下來|接下来)?(?:我們|我们|我)?(?:需要|要|得)(?:處理|处理|完成|做)([兩两二三四五六七八九十2-9]|10)件事(?:情)?[ \t，,：:、]*(?=第一)"#)
+    private static let followUp = try! NSRegularExpression(pattern:
+        #"(?:你|妳|您)(?:能不能|可不可以)(?:幫|帮)(?:我們|我们|我)"#)
+
+    // 「先、再、最後」也可能描述同一個操作。只有明說三件事、每段都有動作才編號。
+    private static let sequencedTasks = try! NSRegularExpression(pattern:
+        #"^((?:今天|明天|接下來)?(?:有[三3]件事(?:情)?(?:想|要)?(?:麻煩你|請你|交代|要做)|(?:我們|我)?(?:需要|要)(?:處理|完成|做)[三3]件事(?:情)?))[，,：: ]*先(.+?)再(.+?)最後(.+)$"#)
+
+    public static func declaredTaskList(_ text: String) -> String? {
+        guard !text.contains("\n"), !text.contains("`") else { return nil }
+        let ns = text as NSString
+        let range = NSRange(location: 0, length: ns.length)
+        let before: String
+        let heading: String
+        var items: [String]
+        if let intro = taskIntro.firstMatch(in: text, range: range),
+           let count = Normalizer.enumerationCounts[ns.substring(with: intro.range(at: 1)).replacingOccurrences(of: "两", with: "兩")],
+           let list = Normalizer.ordinalList(ns.substring(from: NSMaxRange(intro.range)), previous: ns.substring(with: intro.range), declaredTasks: true),
+           list.bodies.count == count {
+            before = ns.substring(to: intro.range.location)
+            heading = ns.substring(with: intro.range)
+            items = list.bodies.map(Normalizer.trimListItem)
+        } else if let match = sequencedTasks.firstMatch(in: text, range: range) {
+            before = ""
+            heading = ns.substring(with: match.range(at: 1))
+            items = (2...4).map { Normalizer.trimListItem(ns.substring(with: match.range(at: $0)).trimmingCharacters(in: .whitespaces)) }
+            guard items.allSatisfy({ ($0.hasPrefix("把") || Normalizer.isVerbLedItem($0)) && !$0.contains("最後") && !$0.contains("再") }) else { return nil }
+        } else {
+            return nil
+        }
+
+        var parts: [String] = []
+        let separateHeading = before.range(of: #"(?:先別|先别|不要|請勿|请勿)[^，,。！？!?]{1,16}$"#, options: .regularExpression) != nil
+            && ["今天", "明天", "接下來", "接下来"].contains(where: heading.hasPrefix)
+        if separateHeading { parts.append(before + "。") }
+        parts.append(Normalizer.listIntro((separateHeading ? heading : before + heading).trimmingCharacters(in: .whitespaces)))
+        let last = items[items.count - 1] as NSString
+        var question: String?
+        if let m = followUp.firstMatch(in: last as String, range: NSRange(location: 0, length: last.length)), m.range.location > 0 {
+            let item = Normalizer.trimListItem(last.substring(to: m.range.location))
+            // 有「問／確認他能不能…」之類的受詞時，問話仍屬於最後一項。
+            if !item.isEmpty, !["問", "问", "詢問", "确认", "確認", "知道", "看看"].contains(where: item.hasSuffix) {
+                items[items.count - 1] = item
+                let rest = last.substring(from: m.range.location)
+                // 道謝可能是本人說的。只補問號，保留道謝與後文。
+                let ending = rest.range(of: #"[，,。！？?！]\s*(?=(?:謝謝|谢谢|感謝|感谢))"#, options: .regularExpression)
+                if let ending {
+                    question = String(rest[..<ending.lowerBound]) + "？" + String(rest[ending.upperBound...])
+                } else if rest.rangeOfCharacter(from: CharacterSet(charactersIn: "。！？?!")) == nil {
+                    question = rest + "？"
+                } else {
+                    question = rest
+                }
+            }
+        }
+        parts.append(contentsOf: items.enumerated().map { "\($0.offset + 1). \($0.element)" })
+        if let question { parts.append(question) }
+        return parts.joined(separator: "\n")
+    }
+
     /// Restrict the keyboard's newline exception to a complete rendered list.
     public static func hasCompleteNumberedList(_ text: String) -> Bool {
         let ordinals = text.split(separator: "\n").compactMap { line -> Int? in

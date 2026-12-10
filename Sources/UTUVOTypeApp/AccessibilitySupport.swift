@@ -276,6 +276,22 @@ enum ClipboardPaster {
         return true
     }
 
+    /// 送出 ⌘Z 還原上一次貼上（由 `AppModel.undoLastDictation` 確認前景 App 未切換後呼叫）。
+    static func sendUndo() -> Bool {
+        guard AccessibilitySupport.isTrusted() else { return false }
+        let source = CGEventSource(stateID: .combinedSessionState)
+        let zKey = KeyboardLayoutKeyCode.commandZ()
+        guard let keyDown = CGEvent(keyboardEventSource: source, virtualKey: zKey, keyDown: true),
+              let keyUp = CGEvent(keyboardEventSource: source, virtualKey: zKey, keyDown: false) else {
+            return false
+        }
+        keyDown.flags = .maskCommand
+        keyUp.flags = .maskCommand
+        keyDown.post(tap: .cghidEventTap)
+        keyUp.post(tap: .cghidEventTap)
+        return true
+    }
+
     private static func replaceFocusedSelection(with text: String) -> Bool {
         guard AccessibilitySupport.isTrusted() else { return false }
         let system = AXUIElementCreateSystemWide()

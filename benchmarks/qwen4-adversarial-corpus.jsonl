@@ -1,0 +1,120 @@
+{"id": "qwen4-self-correction-positive-001", "category": "self-correction-positive", "transcript": "會議改到三點……啊不對，是四點啦", "expected": "會議改到4點", "assertions": ["self-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-positive-002", "category": "self-correction-positive", "transcript": "取樣率用48K，不是啦，要用96K", "expected": "取樣率用96K", "assertions": ["self-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-positive-003", "category": "self-correction-positive", "transcript": "我約三點半，哎喲不對，四點半啦，四點半開會", "expected": "我約4點半開會", "assertions": ["self-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-positive-004", "category": "self-correction-positive", "transcript": "下週二交，不對不對，是下週三", "expected": "下週三交", "assertions": ["self-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-positive-005", "category": "self-correction-positive", "transcript": "幫我買兩杯，不是三杯，兩杯就好", "expected": "幫我買兩杯", "assertions": ["self-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-positive-006", "category": "self-correction-positive", "transcript": "預算大概五萬塊好了……嗯不對，八萬吧", "expected": "預算大概8萬塊", "assertions": ["self-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-positive-007", "category": "self-correction-positive", "transcript": "找小陳好了，不對，找小李纔對", "expected": "找小李", "assertions": ["self-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-positive-008", "category": "self-correction-positive", "transcript": "搭高鐵去，啊不是，改坐火車就好", "expected": "改坐火車去", "assertions": ["self-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-positive-009", "category": "self-correction-positive", "transcript": "頻率調到100MHz，不對，是200MHz", "expected": "頻率調到200MHz", "assertions": ["self-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-positive-010", "category": "self-correction-positive", "transcript": "我要大杯的，不是中杯，大杯大杯", "expected": "我要大杯的", "assertions": ["self-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-positive-011", "category": "self-correction-positive", "transcript": "阻抗要用8歐姆，啊不是啦，4歐姆比較合适", "expected": "阻抗要用4歐姆", "assertions": ["self-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-positive-012", "category": "self-correction-positive", "transcript": "約在10月5號，不對，10月15號", "expected": "約在10月15號", "assertions": ["self-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-positive-013", "category": "self-correction-positive", "transcript": "買三支就太多了，不對，兩支應該夠", "expected": "買兩支就夠了", "assertions": ["self-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-positive-014", "category": "self-correction-positive", "transcript": "放星期六好了，不對，星期日大家比較有空", "expected": "放星期日", "assertions": ["self-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-positive-015", "category": "self-correction-positive", "transcript": "延遲要壓到5毫秒以下，不對，2毫秒以下", "expected": "延遲要壓到2毫秒以下", "assertions": ["self-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-positive-016", "category": "self-correction-positive", "transcript": "大概一千塊吧，啊不對，兩千塊比較接近", "expected": "大概兩千塊", "assertions": ["self-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-positive-017", "category": "self-correction-positive", "transcript": "打給建宏好了，不是建宏，是志明啦", "expected": "打給志明", "assertions": ["self-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-positive-018", "category": "self-correction-positive", "transcript": "增益加到6dB，嗯……不對，加3dB就好，別超過", "expected": "增益加3dB就好，別超過", "assertions": ["self-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-positive-019", "category": "self-correction-positive", "transcript": "先預設三分鐘，不對，五分鐘啦", "expected": "先預設五分鐘", "assertions": ["self-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-positive-020", "category": "self-correction-positive", "transcript": "解析度要4K，不是8K，4K就夠了", "expected": "解析度要4K，4K就夠了", "assertions": ["self-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-negative-001", "category": "self-correction-negative", "transcript": "這件衣服的剪裁不對稱左邊跟右邊不一樣", "expected": "這件衣服的剪裁不對稱，左邊跟右邊不一樣。", "assertions": ["no-false-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-negative-002", "category": "self-correction-negative", "transcript": "你這樣講不對吧事情不是你想的那樣", "expected": "你這樣講不對吧，事情不是你想的那樣。", "assertions": ["no-false-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-negative-003", "category": "self-correction-negative", "transcript": "是不是要先把檔案改成PDF格式才能上傳", "expected": "是不是要先把檔案改成PDF格式才能上傳？", "assertions": ["no-false-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-negative-004", "category": "self-correction-negative", "transcript": "我覺得不對勁好像哪裡怪怪的先停下來检查一下", "expected": "我覺得不對勁，好像哪裡怪怪的，先停下來檢查一下。", "assertions": ["no-false-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-negative-005", "category": "self-correction-negative", "transcript": "這不是我的問題是系統設定的關係", "expected": "這不是我的問題，是系統設定的關係。", "assertions": ["no-false-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-negative-006", "category": "self-correction-negative", "transcript": "這個馬達的轉速跟負載不對應要重新校正一下", "expected": "這個馬達的轉速跟負載不對應，要重新校正一下。", "assertions": ["no-false-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-negative-007", "category": "self-correction-negative", "transcript": "你確定不是把密碼記錯了再試一次看看", "expected": "你確定不是把密碼記錯了？再試一次看看。", "assertions": ["no-false-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-negative-008", "category": "self-correction-negative", "transcript": "不對不對我沒有說要全部刪掉我是說只留最後一頁就好", "expected": "不對不對，我沒有說要全部刪掉，我是說只留最後一頁就好。", "assertions": ["no-false-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-negative-009", "category": "self-correction-negative", "transcript": "這道菜的口味不對應該要更辣才對", "expected": "這道菜的口味不對，應該要更辣才對。", "assertions": ["no-false-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-negative-010", "category": "self-correction-negative", "transcript": "不對稱的圖形在設計上有时候反而更有韻律感", "expected": "不對稱的圖形在設計上有时候反而更有韻律感。", "assertions": ["no-false-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-negative-011", "category": "self-correction-negative", "transcript": "這個演算法的時間複雜度不對所以跑得比較慢", "expected": "這個演算法的時間複雜度不對，所以跑得比較慢。", "assertions": ["no-false-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-negative-012", "category": "self-correction-negative", "transcript": "你是不是要把預算改成三十萬", "expected": "你是不是要把預算改成三十萬？", "assertions": ["no-false-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-negative-013", "category": "self-correction-negative", "transcript": "我的意思是說改成藍色而不是紅色你搞反了", "expected": "我的意思是說改成藍色而不是紅色，你搞反了。", "assertions": ["no-false-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-negative-014", "category": "self-correction-negative", "transcript": "這支麥克風的頻率響應不對低頻少了許多", "expected": "這支麥克風的頻率響應不對，低頻少了許多。", "assertions": ["no-false-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-negative-015", "category": "self-correction-negative", "transcript": "不是嗎上次開會的時候老板也是這樣說的啊", "expected": "不是嗎？上次開會的時候老闆也是這樣說的啊。", "assertions": ["no-false-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-negative-016", "category": "self-correction-negative", "transcript": "這雙鞋子的尺寸不對應該要穿25号才對", "expected": "這雙鞋子的尺寸不對，應該要穿25號才對。", "assertions": ["no-false-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-negative-017", "category": "self-correction-negative", "transcript": "不對啊我明明就有寫在待辦事項裡面了你再看一下", "expected": "不對啊，我明明就有寫在待辦事項裡面了，你再看一下。", "assertions": ["no-false-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-negative-018", "category": "self-correction-negative", "transcript": "股票的成交量跟價格不對應量縮價漲這個訊號很詭異", "expected": "股票的成交量跟價格不對應，量縮價漲，這個訊號很詭異。", "assertions": ["no-false-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-negative-019", "category": "self-correction-negative", "transcript": "不對我改成說要把截止日往後延一個禮拜不是取消", "expected": "不對，我改成說要把截止日往後延一個禮拜，不是取消。", "assertions": ["no-false-correction", "zh-tw"]}
+{"id": "qwen4-self-correction-negative-020", "category": "self-correction-negative", "transcript": "這樣講不太對吧我覺得還是應該用客气的語氣回覆對方", "expected": "這樣講不太對吧，我覺得還是應該用客氣的語氣回覆對方。", "assertions": ["no-false-correction", "zh-tw"]}
+{"id": "qwen4-numbers-dates-money-001", "category": "numbers-dates-money", "transcript": "這個專案的預算是一百五十萬，但是實際上我們只動用了三點二萬", "expected": "這個專案的預算是一百五十萬，但是實際上我們只動用了 3.2 萬", "assertions": ["numbers", "dates", "money", "zh-tw"]}
+{"id": "qwen4-numbers-dates-money-002", "category": "numbers-dates-money", "transcript": "下午四點半開會，不要遲到", "expected": "下午 4 點 30 分開會，不要遲到", "assertions": ["numbers", "dates", "money", "zh-tw"]}
+{"id": "qwen4-numbers-dates-money-003", "category": "numbers-dates-money", "transcript": "手機費每個月大概要兩萬一左右", "expected": "手機費每個月大概要 2 萬 1 左右", "assertions": ["numbers", "dates", "money", "zh-tw"]}
+{"id": "qwen4-numbers-dates-money-004", "category": "numbers-dates-money", "transcript": "這首歌的BPM是一百二十八，快歌", "expected": "這首歌的 BPM 是 128，快歌", "assertions": ["numbers", "dates", "money", "zh-tw"]}
+{"id": "qwen4-numbers-dates-money-005", "category": "numbers-dates-money", "transcript": "去年十二月二十五號的聖誕晚會，我還記得那天有下雨", "expected": "去年 12 月 25 號的聖誕晚會，我還記得那天有下雨", "assertions": ["numbers", "dates", "money", "zh-tw"]}
+{"id": "qwen4-numbers-dates-money-006", "category": "numbers-dates-money", "transcript": "這個軟體更新到v2.3.1之後就比較穩定了", "expected": "這個軟體更新到 v2.3.1 之後就比較穩定了", "assertions": ["numbers", "dates", "money", "zh-tw"]}
+{"id": "qwen4-numbers-dates-money-007", "category": "numbers-dates-money", "transcript": "物價漲了百分之十五，薪资漲了百分之五，差很多", "expected": "物價漲了 15%，薪資漲了 5%，差很多", "assertions": ["numbers", "dates", "money", "zh-tw"]}
+{"id": "qwen4-numbers-dates-money-008", "category": "numbers-dates-money", "transcript": "我電話是零九一二三四五六七八，加LINE那個", "expected": "我電話是 0912-345-678，加 LINE 那個", "assertions": ["numbers", "dates", "money", "zh-tw"]}
+{"id": "qwen4-numbers-dates-money-009", "category": "numbers-dates-money", "transcript": "一點五億的工程費，公司要分三年攤提", "expected": "1.5 億的工程費，公司要分三年攤提", "assertions": ["numbers", "dates", "money", "zh-tw"]}
+{"id": "qwen4-numbers-dates-money-010", "category": "numbers-dates-money", "transcript": "禮拜三早上八點交件，禮拜五要給客戶看初稿", "expected": "禮拜三早上 8 點交件，禮拜五要給客戶看初稿", "assertions": ["numbers", "dates", "money", "zh-tw"]}
+{"id": "qwen4-numbers-dates-money-011", "category": "numbers-dates-money", "transcript": "這件衣服網購打七折，原價一千兩百八，折完大概九百", "expected": "這件衣服網購打 7 折，原價 1,280，折完大概 900", "assertions": ["numbers", "dates", "money", "zh-tw"]}
+{"id": "qwen4-numbers-dates-money-012", "category": "numbers-dates-money", "transcript": "第3章在講演算法的時間複雜度，大O符號那個", "expected": "第 3 章在講演算法的時間複雜度，大 O 符號那個", "assertions": ["numbers", "dates", "money", "zh-tw"]}
+{"id": "qwen4-numbers-dates-money-013", "category": "numbers-dates-money", "transcript": "餐廳低消每人一百五十塊，假日兩百", "expected": "餐廳低消每人 150 塊，假日 200", "assertions": ["numbers", "dates", "money", "zh-tw"]}
+{"id": "qwen4-numbers-dates-money-014", "category": "numbers-dates-money", "transcript": "這個投資報酬率大概三點五趴，算不错了", "expected": "這個投資報酬率大概 3.5%，算不錯了", "assertions": ["numbers", "dates", "money", "zh-tw"]}
+{"id": "qwen4-numbers-dates-money-015", "category": "numbers-dates-money", "transcript": "高鐵訂票，一月十五號早上九點那班，靠窗", "expected": "高鐵訂票，1 月 15 號早上 9 點那班，靠窗", "assertions": ["numbers", "dates", "money", "zh-tw"]}
+{"id": "qwen4-numbers-dates-money-016", "category": "numbers-dates-money", "transcript": "兩萬五的案件報價，含稅要兩萬六千二百五十", "expected": "2 萬 5 的案件報價，含稅要 26,250", "assertions": ["numbers", "dates", "money", "zh-tw"]}
+{"id": "qwen4-numbers-dates-money-017", "category": "numbers-dates-money", "transcript": "電腦螢幕改成4K解析度，更新驅動程式之後就好了", "expected": "電腦螢幕改成 4K 解析度，更新驅動程式之後就好了", "assertions": ["numbers", "dates", "money", "zh-tw"]}
+{"id": "qwen4-numbers-dates-money-018", "category": "numbers-dates-money", "transcript": "明天下午三點十五跟牙醫約洗牙，記得帶健保卡", "expected": "明天下午 3 點 15 跟牙醫約洗牙，記得帶健保卡", "assertions": ["numbers", "dates", "money", "zh-tw"]}
+{"id": "qwen4-numbers-dates-money-019", "category": "numbers-dates-money", "transcript": "這杯手搖飲大中杯一百一十五塊，加珍珠多十塊", "expected": "這杯手搖飲大中杯 115 塊，加珍珠多 10 塊", "assertions": ["numbers", "dates", "money", "zh-tw"]}
+{"id": "qwen4-numbers-dates-money-020", "category": "numbers-dates-money", "transcript": "公司資本額五千萬，不過實際上實收資本額一點二億", "expected": "公司資本額 5,000 萬，不過實際上實收資本額 1.2 億", "assertions": ["numbers", "dates", "money", "zh-tw"]}
+{"id": "qwen4-punctuation-mood-001", "category": "punctuation-mood", "transcript": "這個API的rate limit是多少啊", "expected": "這個 API 的 rate limit 是多少啊？", "assertions": ["punct-zh-tw", "sentence-mood"]}
+{"id": "qwen4-punctuation-mood-002", "category": "punctuation-mood", "transcript": "我不知道他為什麼要這樣做", "expected": "我不知道他為什麼要這樣做。", "assertions": ["punct-zh-tw", "sentence-mood"]}
+{"id": "qwen4-punctuation-mood-003", "category": "punctuation-mood", "transcript": "天啊这也太扯了吧", "expected": "天啊，這也太扯了吧！", "assertions": ["punct-zh-tw", "sentence-mood"]}
+{"id": "qwen4-punctuation-mood-004", "category": "punctuation-mood", "transcript": "請問一下明天幾點開會", "expected": "請問一下，明天幾點開會？", "assertions": ["punct-zh-tw", "sentence-mood"]}
+{"id": "qwen4-punctuation-mood-005", "category": "punctuation-mood", "transcript": "恭喜你考上台清交", "expected": "恭喜你考上台清交。", "assertions": ["punct-zh-tw", "sentence-mood"]}
+{"id": "qwen4-punctuation-mood-006", "category": "punctuation-mood", "transcript": "什麼都可以啦我沒有意見", "expected": "什麼都可以啦，我沒有意見。", "assertions": ["punct-zh-tw", "sentence-mood"]}
+{"id": "qwen4-punctuation-mood-007", "category": "punctuation-mood", "transcript": "你確定這樣做不會有問題嗎", "expected": "你確定這樣做不會有問題嗎？", "assertions": ["punct-zh-tw", "sentence-mood"]}
+{"id": "qwen4-punctuation-mood-008", "category": "punctuation-mood", "transcript": "問他幾點要到", "expected": "問他幾點要到。", "assertions": ["punct-zh-tw", "sentence-mood"]}
+{"id": "qwen4-punctuation-mood-009", "category": "punctuation-mood", "transcript": "這首歌的BPM大概一百二吧我覺得有點無聊", "expected": "這首歌的 BPM 大概一百二吧，我覺得有點無聊。", "assertions": ["punct-zh-tw", "sentence-mood"]}
+{"id": "qwen4-punctuation-mood-010", "category": "punctuation-mood", "transcript": "是不是又到了月底要繳費的時候了", "expected": "是不是又到了月底要繳費的時候了？", "assertions": ["punct-zh-tw", "sentence-mood"]}
+{"id": "qwen4-punctuation-mood-011", "category": "punctuation-mood", "transcript": "太好了我的bug修好了", "expected": "太好了，我的 bug 修好了！", "assertions": ["punct-zh-tw", "sentence-mood"]}
+{"id": "qwen4-punctuation-mood-012", "category": "punctuation-mood", "transcript": "他問我願不愿意去台北工作", "expected": "他問我願不願意去台北工作。", "assertions": ["punct-zh-tw", "sentence-mood"]}
+{"id": "qwen4-punctuation-mood-013", "category": "punctuation-mood", "transcript": "這個東西到底要怎麼用啊", "expected": "這個東西到底要怎麼用啊？", "assertions": ["punct-zh-tw", "sentence-mood"]}
+{"id": "qwen4-punctuation-mood-014", "category": "punctuation-mood", "transcript": "我跟他說不用客氣不用客氣", "expected": "我跟他說不用客氣，不用客氣。", "assertions": ["punct-zh-tw", "sentence-mood"]}
+{"id": "qwen4-punctuation-mood-015", "category": "punctuation-mood", "transcript": "幾點可以交機啊", "expected": "幾點可以交機啊？", "assertions": ["punct-zh-tw", "sentence-mood"]}
+{"id": "qwen4-punctuation-mood-016", "category": "punctuation-mood", "transcript": "我也不知道該選哪一個", "expected": "我也不知道該選哪一個。", "assertions": ["punct-zh-tw", "sentence-mood"]}
+{"id": "qwen4-punctuation-mood-017", "category": "punctuation-mood", "transcript": "拜託不要了啦", "expected": "拜託，不要了啦！", "assertions": ["punct-zh-tw", "sentence-mood"]}
+{"id": "qwen4-punctuation-mood-018", "category": "punctuation-mood", "transcript": "你想吃什麼呢我都行", "expected": "你想吃什麼呢？我都行。", "assertions": ["punct-zh-tw", "sentence-mood"]}
+{"id": "qwen4-punctuation-mood-019", "category": "punctuation-mood", "transcript": "他跟我說這個投資報酬率大概有百分之八", "expected": "他跟我說這個投資報酬率大概有百分之八。", "assertions": ["punct-zh-tw", "sentence-mood"]}
+{"id": "qwen4-punctuation-mood-020", "category": "punctuation-mood", "transcript": "這樣算起來我們是不是可以早點收工對吧", "expected": "這樣算起來，我們是不是可以早點收工，對吧？", "assertions": ["punct-zh-tw", "sentence-mood"]}
+{"id": "qwen4-fillers-stutters-001", "category": "fillers-stutters", "transcript": "呃那個就是說我需要再看一下那個報表的內容", "expected": "我需要再看一下那個報表的內容", "assertions": ["filler-check", "zh-tw"]}
+{"id": "qwen4-fillers-stutters-002", "category": "fillers-stutters", "transcript": "嗯然後就是這個部分的預算要再討論一下", "expected": "這個部分的預算要再討論一下", "assertions": ["filler-check", "zh-tw"]}
+{"id": "qwen4-fillers-stutters-003", "category": "fillers-stutters", "transcript": "那個方案就是我們要的，然後那個數據也是對的", "expected": "那個方案就是我們要的，然後那個數據也是對的", "assertions": ["filler-check", "zh-tw"]}
+{"id": "qwen4-fillers-stutters-004", "category": "fillers-stutters", "transcript": "呃我想要那個就是訂一個外送，然後嗯要那個嗯嗯嗯鹹的", "expected": "我想要訂一個外送，要鹹的", "assertions": ["filler-check", "zh-tw"]}
+{"id": "qwen4-fillers-stutters-005", "category": "fillers-stutters", "transcript": "然後再確認一次時間跟地點", "expected": "然後再確認一次時間跟地點", "assertions": ["filler-check", "zh-tw"]}
+{"id": "qwen4-fillers-stutters-006", "category": "fillers-stutters", "transcript": "就是說呃這個 API 的回傳格式要改成 JSON", "expected": "這個 API 的回傳格式要改成 JSON", "assertions": ["filler-check", "zh-tw"]}
+{"id": "qwen4-fillers-stutters-007", "category": "fillers-stutters", "transcript": "那個然後就是那個我要買那個那個網購的那個充電器", "expected": "我要買網購的那個充電器", "assertions": ["filler-check", "zh-tw"]}
+{"id": "qwen4-fillers-stutters-008", "category": "fillers-stutters", "transcript": "這個混音就是低音不夠，然後嗯高頻要再拉一點", "expected": "這個混音就是低音不夠，然後高頻要再拉一點", "assertions": ["filler-check", "zh-tw"]}
+{"id": "qwen4-fillers-stutters-009", "category": "fillers-stutters", "transcript": "呃呃那個就是說我想要嗯那个嗯那个改一下那个那个那个那个那个颜色", "expected": "我想要改一下那個顏色", "assertions": ["filler-check", "zh-tw"]}
+{"id": "qwen4-fillers-stutters-010", "category": "fillers-stutters", "transcript": "然後他就是說下週三要交報告，然後那個就是進度已經落后了", "expected": "然後他就是說下週三要交報告，然後那個就是進度已經落后了", "assertions": ["filler-check", "zh-tw"]}
+{"id": "qwen4-fillers-stutters-011", "category": "fillers-stutters", "transcript": "那個就是說我們需要把這個流程最佳化", "expected": "那個就是說我們需要把這個流程最佳化", "assertions": ["filler-check", "zh-tw"]}
+{"id": "qwen4-fillers-stutters-012", "category": "fillers-stutters", "transcript": "嗯我要那個那個那個訂那個那個那個那個桌位，嗯嗯，四個人的", "expected": "我要訂桌位，四個人的", "assertions": ["filler-check", "zh-tw"]}
+{"id": "qwen4-fillers-stutters-013", "category": "fillers-stutters", "transcript": "然後就是說這個 bug 呃修好了，可以 deploy 了", "expected": "然後就是說這個 bug 修好了，可以 deploy 了", "assertions": ["filler-check", "zh-tw"]}
+{"id": "qwen4-fillers-stutters-014", "category": "fillers-stutters", "transcript": "呃那個那個我想問一下那個投資的那个那个那个风险", "expected": "我想問一下那個投資的風險", "assertions": ["filler-check", "zh-tw"]}
+{"id": "qwen4-fillers-stutters-015", "category": "fillers-stutters", "transcript": "那個就是最後一個問題，然後沒有Other問題了", "expected": "那個就是最後一個問題，然後沒有其他問題了", "assertions": ["filler-check", "zh-tw"]}
+{"id": "qwen4-fillers-stutters-016", "category": "fillers-stutters", "transcript": "嗯嗯然後就是呃我想要修改一下那個那个那个那个那个那个那个那個簡報的第三頁", "expected": "我想要修改一下那個簡報的第三頁", "assertions": ["filler-check", "zh-tw"]}
+{"id": "qwen4-fillers-stutters-017", "category": "fillers-stutters", "transcript": "這個演算法就是效率太差，然後然後需要重構", "expected": "這個演算法就是效率太差，然後需要重構", "assertions": ["filler-check", "zh-tw"]}
+{"id": "qwen4-fillers-stutters-018", "category": "fillers-stutters", "transcript": "呃、呃、那個、就是說、我想要、那個、嗯、退費、然後、嗯、那個、嗯嗯", "expected": "我想要退費", "assertions": ["filler-check", "zh-tw"]}
+{"id": "qwen4-fillers-stutters-019", "category": "fillers-stutters", "transcript": "然後那個就是說這個版本的 UI 已經定案了", "expected": "然後那個就是說這個版本的 UI 已經定案了", "assertions": ["filler-check", "zh-tw"]}
+{"id": "qwen4-fillers-stutters-020", "category": "fillers-stutters", "transcript": "就是就是就是那個那個那個我要我要那個那個補那個那個補那個轮胎", "expected": "我要補那個輪胎", "assertions": ["filler-check", "zh-tw"]}
+{"id": "qwen4-mixed-zh-en-tech-001", "category": "mixed-zh-en-tech", "transcript": "這個API的文件格式是PDF的，你要去GitHub上面找原始碼", "expected": "這個 API 的文件格式是 PDF 的，你要去 GitHub 上面找原始碼", "assertions": ["english-preserved", "zh-tw"]}
+{"id": "qwen4-mixed-zh-en-tech-002", "category": "mixed-zh-en-tech", "transcript": "我新買了一支iPhone 15 Pro，拍照可以拍4K影片", "expected": "我新買了一支 iPhone 15 Pro，拍照可以拍 4K 影片", "assertions": ["english-preserved", "zh-tw"]}
+{"id": "qwen4-mixed-zh-en-tech-003", "category": "mixed-zh-en-tech", "transcript": "我們團隊的原始碼都放在GitHub上面，用macOS開發的", "expected": "我們團隊的原始碼都放在 GitHub 上面，用 macOS 開發的", "assertions": ["english-preserved", "zh-tw"]}
+{"id": "qwen4-mixed-zh-en-tech-004", "category": "mixed-zh-en-tech", "transcript": "这首歌用Pro Tools混音之后采样率要设成96K", "expected": "這首歌用 Pro Tools 混音之後，採樣率要設成 96K", "assertions": ["english-preserved", "zh-tw"]}
+{"id": "qwen4-mixed-zh-en-tech-005", "category": "mixed-zh-en-tech", "transcript": "這個APP有iOS跟Android版本，但是沒有macOS的", "expected": "這個 APP 有 iOS 跟 Android 版本，但是沒有 macOS 的", "assertions": ["english-preserved", "zh-tw"]}
+{"id": "qwen4-mixed-zh-en-tech-006", "category": "mixed-zh-en-tech", "transcript": "我在網路購物花了好幾千USD買了一台4K螢幕", "expected": "我在網路購物花了好幾千 USD 買了一台 4K 螢幕", "assertions": ["english-preserved", "zh-tw"]}
+{"id": "qwen4-mixed-zh-en-tech-007", "category": "mixed-zh-en-tech", "transcript": "拜託你把那個PDF檔案用PR轉出來再傳給我看", "expected": "拜託你把那個 PDF 檔案用 PR 轉出來再傳給我看", "assertions": ["english-preserved", "zh-tw"]}
+{"id": "qwen4-mixed-zh-en-tech-008", "category": "mixed-zh-en-tech", "transcript": "工程師說這個API的rate limit是每分鐘60次呼叫", "expected": "工程師說這個 API 的 rate limit 是每分鐘 60 次呼叫", "assertions": ["english-preserved", "zh-tw"]}
+{"id": "qwen4-mixed-zh-en-tech-009", "category": "mixed-zh-en-tech", "transcript": "我用Android手機錄的聲音檔要匯進Pro Tools裡做後製", "expected": "我用 Android 手機錄的聲音檔要匯進 Pro Tools 裡做後製", "assertions": ["english-preserved", "zh-tw"]}
+{"id": "qwen4-mixed-zh-en-tech-010", "category": "mixed-zh-en-tech", "transcript": "這個專案的CI/CD流程有設定自動部署到macOS環境", "expected": "這個專案的 CI/CD 流程有設定自動部署到 macOS 環境", "assertions": ["english-preserved", "zh-tw"]}
+{"id": "qwen4-mixed-zh-en-tech-011", "category": "mixed-zh-en-tech", "transcript": "你要不要去GitHub開一個issue來追蹤這個bug", "expected": "你要不要去 GitHub 開一個 issue 來追蹤這個 bug", "assertions": ["english-preserved", "zh-tw"]}
+{"id": "qwen4-mixed-zh-en-tech-012", "category": "mixed-zh-en-tech", "transcript": "這集的Podcast後製我用Pro Tools處理，輸出格式要48K的", "expected": "這集的 Podcast 後製我用 Pro Tools 處理，輸出格式要 48K 的", "assertions": ["english-preserved", "zh-tw"]}
+{"id": "qwen4-mixed-zh-en-tech-013", "category": "mixed-zh-en-tech", "transcript": "客戶要求交付的文件格式只能是PDF，不接受Word檔", "expected": "客戶要求交付的文件格式只能是 PDF，不接受 Word 檔", "assertions": ["english-preserved", "zh-tw"]}
+{"id": "qwen4-mixed-zh-en-tech-014", "category": "mixed-zh-en-tech", "transcript": "這支iPhone的螢幕更新率在iOS上面可以設定喔", "expected": "這支 iPhone 的螢幕更新率在 iOS 上面可以設定喔", "assertions": ["english-preserved", "zh-tw"]}
+{"id": "qwen4-mixed-zh-en-tech-015", "category": "mixed-zh-en-tech", "transcript": "我们用PR剪辑的时候素材的采样率是96K的", "expected": "我們用 PR 剪輯的時候，素材的採樣率是 96K 的", "assertions": ["english-preserved", "zh-tw"]}
+{"id": "qwen4-mixed-zh-en-tech-016", "category": "mixed-zh-en-tech", "transcript": "這個API回傳的格式是JSON，文件卻寫成PDF，很 weird", "expected": "這個 API 回傳的格式是 JSON，文件卻寫成 PDF，很 weird", "assertions": ["english-preserved", "zh-tw"]}
+{"id": "qwen4-mixed-zh-en-tech-017", "category": "mixed-zh-en-tech", "transcript": "我打算把開發環境從Windows換到macOS，這樣才能跑iOS模擬器", "expected": "我打算把開發環境從 Windows 換到 macOS，這樣才能跑 iOS 模擬器", "assertions": ["english-preserved", "zh-tw"]}
+{"id": "qwen4-mixed-zh-en-tech-018", "category": "mixed-zh-en-tech", "transcript": "這台筆電升級到4K螢幕之後用PR剪4K影片順很多", "expected": "這台筆電升級到 4K 螢幕之後，用 PR 剪 4K 影片順很多", "assertions": ["english-preserved", "zh-tw"]}
+{"id": "qwen4-mixed-zh-en-tech-019", "category": "mixed-zh-en-tech", "transcript": "這個SDK的官方說明文件只有英文的PDF可以下載", "expected": "這個 SDK 的官方說明文件只有英文的 PDF 可以下載", "assertions": ["english-preserved", "zh-tw"]}
+{"id": "qwen4-mixed-zh-en-tech-020", "category": "mixed-zh-en-tech", "transcript": "我在GitHub上面fork了一個開源專案，準備在iOS上面做測試", "expected": "我在 GitHub 上面 fork 了一個開源專案，準備在 iOS 上面做測試", "assertions": ["english-preserved", "zh-tw"]}

@@ -5,8 +5,26 @@ import SwiftUI
 struct UsageStatsView: View {
     let daily: [DailyUsage]
     let summary: UsageSummary
+    /// iPad：跟旁邊的引導卡同一種實心卡（並排時一張玻璃一張實心很亂）。iPhone 維持原本的薄玻璃。
+    var solidCard = false
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// 熱圖格子區的實際寬度（iPad 依寬度決定畫幾週、格子多大）。
+    @State private var gridWidth: CGFloat = 0
 
+    @ViewBuilder
     var body: some View {
+        if solidCard {
+            content
+                .auroraCard()
+        } else {
+            content
+                .padding(14)
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .padding(.horizontal, -2)
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("使用數據")
                 .font(.subheadline.weight(.semibold))
@@ -29,11 +47,48 @@ struct UsageStatsView: View {
                 stat(value: streakText, label: String(localized: "目前連續"))
             }
 
+            if !summary.failureCounts.isEmpty {
+                failuresSection
+            }
+
             heatmap
         }
-        .padding(14)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .padding(.horizontal, -2)
+    }
+
+    // MARK: - 失敗分類（診斷用）
+
+    /// 真機上到底是哪一種失敗最多：「麥克風被搶走」跟「沒聽見」要修的地方完全不同，
+    /// 混成「失敗 N 次」沒辦法決定先修哪一個。
+    private var failuresSection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("失敗紀錄")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .textCase(nil)
+            ForEach(failureRows, id: \.code) { row in
+                HStack {
+                    Text(row.label)
+                    Spacer()
+                    Text("\(row.count)")
+                        .foregroundStyle(.secondary)
+                }
+                .font(.footnote)
+            }
+        }
+    }
+
+    private struct FailureRow: Identifiable {
+        let code: String
+        let label: String
+        let count: Int
+        var id: String { code }
+    }
+
+    /// 次數多的先看。
+    private var failureRows: [FailureRow] {
+        summary.failureCounts
+            .map { FailureRow(code: $0.key, label: VoiceFailureLabels.label(for: $0.key), count: $0.value) }
+            .sorted { $0.count > $1.count }
     }
 
     // MARK: - 數字
@@ -85,8 +140,19 @@ struct UsageStatsView: View {
         return (0..<7).map { shown.contains($0) ? symbols[$0] : "" }
     }()
 
+    /// iPhone（compact）：固定 26 週、9 pt 格子，跟以前一模一樣。
+    /// iPad（regular）：格子約 12 pt，週數多到把卡片寬度填滿（26～53 週），不留半張空白。
+    private var grid: (weeks: Int, cell: CGFloat) {
+        guard sizeClass == .regular, gridWidth > 0 else { return (ActivityHeatmap.weeks, 9) }
+        let gap: CGFloat = 3, target: CGFloat = 12
+        let weeks = min(53, max(ActivityHeatmap.weeks, Int((gridWidth + gap) / (target + gap))))
+        let cell = ((gridWidth - gap * CGFloat(weeks - 1)) / CGFloat(weeks)).rounded(.down)
+        return (weeks, min(cell, 16))
+    }
+
     private var heatmap: some View {
-        let columns = ActivityHeatmap.leveled(daily)
+        let grid = grid
+        let columns = ActivityHeatmap.leveled(daily, weeks: grid.weeks)
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 3) {
                 // 週為欄、日為列；左邊標星期，讓 7 列看得出是星期。
@@ -96,7 +162,7 @@ struct UsageStatsView: View {
                         Text(d)
                             .font(.system(size: 8))
                             .foregroundStyle(.secondary)
-                            .frame(height: 9)
+                            .frame(height: grid.cell)
                     }
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -106,11 +172,11 @@ struct UsageStatsView: View {
                                 ForEach(column) { cell in
                                     // 今天之後的日子還沒到：不畫格子（否則看起來像「那天沒活動」）。
                                     if cell.isFuture {
-                                        Color.clear.frame(width: 9, height: 9)
+                                        Color.clear.frame(width: grid.cell, height: grid.cell)
                                     } else {
-                                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                        RoundedRectangle(cornerRadius: grid.cell > 10 ? 3 : 2, style: .continuous)
                                             .fill(color(for: cell.level))
-                                            .frame(width: 9, height: 9)
+                                            .frame(width: grid.cell, height: grid.cell)
                                             .accessibilityLabel(Text(String(localized: "\(cell.day)：\(cell.count)")))
                                     }
                                 }
@@ -118,6 +184,7 @@ struct UsageStatsView: View {
                         }
                     }
                 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
             }
             HStack(spacing: 4) {
                 Text("少")

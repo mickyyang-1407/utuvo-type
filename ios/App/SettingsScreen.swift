@@ -18,7 +18,15 @@ struct SettingsScreen: View {
     private var autoLearned: Set<String> { LearnedVocabulary.autoLearned }
     private enum DictionaryMode { case vocabulary, replacement }
     @AppStorage(KeyboardPresence.hantInputKey, store: KeyboardPresence.defaults) private var hantInput = "zhuyin"
+    // 只為了讓「打字鍵盤」那一列的摘要在改完回來時更新（值本身由 TypingSurfaces 讀）。
+    @AppStorage(TypingSurfaces.orderKey, store: KeyboardPresence.defaults) private var typingOrderRaw = ""
+    @AppStorage(TypingSurfaces.offKey, store: KeyboardPresence.defaults) private var typingOffRaw = ""
     @AppStorage(VoiceBridge.sessionMinutesKey) private var sessionMinutes = 3
+    /// 從我的修正自動學習（與鍵盤共用 App Group 的值）。
+    @AppStorage(AutoLearnSettings.settingKey, store: AutoLearnSettings.defaults) private var autoLearnDictionary = true
+    @AppStorage(VoiceAudioSession.bluetoothMicKey) private var bluetoothMic = false
+    /// 開麥克風後回到哪個 App（""＝不自動）。寫回 `ReturnApps`（App Group，鍵盤讀得到）。
+    @State private var returnAppID = ReturnApps.selectedID ?? ""
     @AppStorage(UIFeedback.enabledKey, store: KeyFeedback.defaults) private var uiHaptics = true
     /// 個人字典的詞一多，設定頁就長到找不到下面的東西（10-07 Micky）：清單預設收起來。
     ///
@@ -40,6 +48,27 @@ struct SettingsScreen: View {
     @State private var debugPath: [Int] = []
 
     /// 改期限：會刪東西（變短、含星號）才問；不刪的直接寫。
+    /// 從修正自動學習的開關（抽出來是為了讓 type-checker 不要在整個 body 裡死算）。
+    private var autoLearnToggle: some View {
+        Toggle(isOn: $autoLearnDictionary) {
+            Label("從我的修正自動學習", systemImage: "wand.and.stars")
+        }
+        .accessibilityIdentifier("autoLearnDictionaryToggle")
+        .feedbackOnChange(of: autoLearnDictionary)
+    }
+
+    /// 個人字典的說明（分成兩段：SwiftUI 的 Text 串接一多就會 type-check timeout）。
+    private var dictionaryFooter: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(dictionaryMode == .vocabulary
+                 ? "加入常講的專有名詞、術語（例：Atmos、Tonmeister），辨識時會優先聽成這些詞。app 與鍵盤共用同一份。"
+                 : "聽到左邊的詞一律改成右邊（例：「pik」→「Pik」）。app 與鍵盤共用同一份。")
+                + Text(" ")
+                + Text("登入同一個 iCloud 的 Mac 會自動同步；Android 用匯出／匯入字典檔。兩邊都改過的詞留最後改的那個。")
+            Text(AutoLearnSettings.helpText)
+        }
+    }
+
     private func requestRetentionChange(_ next: RetentionPolicy) {
         guard next != retention else { return }
         TapPulse.shared.fire()
@@ -146,23 +175,38 @@ struct SettingsScreen: View {
                 }
 
                 // 震動放根頁看得到的地方（10-07 Micky：「沒有看到哪裡可以設定震動」——原本藏在 鍵盤 → 打字手感）。
+                // iPad 沒有震動馬達：震動開關在 iPad 上按了也沒反應，不顯示，只留按鍵聲音（11-13）。
                 Section {
-                    Toggle(isOn: $uiHaptics) {
-                        Label("介面震動", systemImage: "iphone.radiowaves.left.and.right")
+                    if DeviceHaptics.available {
+                        Toggle(isOn: $uiHaptics) {
+                            Label("介面震動", systemImage: "iphone.radiowaves.left.and.right")
+                        }
+                        .accessibilityIdentifier("uiHaptics")
+                        .feedbackOnChange(of: uiHaptics)
                     }
-                    .accessibilityIdentifier("uiHaptics")
-                    .feedbackOnChange(of: uiHaptics)
                     NavigationLink {
                         KeyFeedbackScreen()
                             .pushHaptic()
                     } label: {
-                        Label("打字手感：按鍵震動、按鍵聲音", systemImage: "hand.tap")
+                        if DeviceHaptics.available {
+                            Label("打字手感：按鍵震動、按鍵聲音", systemImage: "hand.tap")
+                        } else {
+                            Label("按鍵聲音", systemImage: "hand.tap")
+                        }
                     }
                     .accessibilityIdentifier("keyFeedbackRow")
                 } header: {
-                    Text("震動與手感")
+                    if DeviceHaptics.available {
+                        Text("震動與手感")
+                    } else {
+                        Text("打字手感")
+                    }
                 } footer: {
-                    Text("點光球開始／停止、切換語言與鍵盤版面、App 裡切換任何設定時輕震一下。打字按鍵的震動在「打字手感」裡調。")
+                    if DeviceHaptics.available {
+                        Text("點光球開始／停止、切換語言與鍵盤版面、App 裡切換任何設定時輕震一下。打字按鍵的震動在「打字手感」裡調。")
+                    } else {
+                        Text("iPad 沒有震動馬達，這一區只有打字時的按鍵聲音。")
+                    }
                 }
 
                 Section("鍵盤") {
@@ -185,9 +229,30 @@ struct SettingsScreen: View {
                     Text("鍵盤第一次講話會跳到 UTUVO Type 開麥克風，之後在這段時間內都不用再跳。時間越長越少跳；期間麥克風保持開啟（狀態列有橘點），但只有你點光球時才會處理聲音。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                    Picker("開麥克風後回到", selection: $returnAppID) {
+                        Text("不自動（自己滑回去）").tag("")
+                        ForEach(ReturnApps.catalog) { app in
+                            Text(app.name).tag(app.id)
+                        }
+                    }
+                    .accessibilityIdentifier("returnAppPicker")
+                    .feedbackOnChange(of: returnAppID)
+                    .onChange(of: returnAppID) { _, id in ReturnApps.selectedID = id.isEmpty ? nil : id }
+                    .onAppear { returnAppID = ReturnApps.selectedID ?? "" }
+                    Text("iOS 不讓鍵盤知道你在哪個 App 裡講話，所以跳去 UTUVO Type 開麥克風後沒辦法自己回去。選一個你最常講話的 App，之後開好麥克風就自動跳回那裡；鍵盤上的「↩︎」也能隨時換。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                     Text("有選取文字時，鍵盤的光球會變成「說出要怎麼改」（轉成薰衣草色）；長按光球滑到語言、放開就翻譯。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                    NavigationLink {
+                        TypingKeyboardsView()
+                            .pushHaptic()
+                    } label: {
+                        LabeledContent("打字鍵盤", value: TypingKeyboardsView.summary(hantPinyin: hantInput == "pinyin",
+                                                                                order: typingOrderRaw, off: typingOffRaw))
+                    }
+                    .accessibilityIdentifier("typingKeyboardsRow")
                     Picker("「繁」鍵盤輸入法", selection: $hantInput) {
                         Text("注音").tag("zhuyin")
                         Text("拼音").tag("pinyin")
@@ -279,10 +344,17 @@ struct SettingsScreen: View {
                     }
                     .accessibilityIdentifier("quietModeToggle")
                     .feedbackOnChange(of: quietMode)
+                    Toggle(isOn: $bluetoothMic) {
+                        Label("用藍牙耳機的麥克風", systemImage: "airpods")
+                    }
+                    .accessibilityIdentifier("bluetoothMicToggle")
+                    .feedbackOnChange(of: bluetoothMic)
                 } header: {
                     Text("麥克風")
                 } footer: {
-                    Text("打開後會把錄到的聲音先放大（數位增益，約 +8 dB，放大後會限幅避免破音），同時把「這段算靜音」的判斷放寬，讓輕聲講也能被聽到。App 內聽寫與鍵盤講話都有效；iOS 沒有公開的麥克風硬體增益 API，所以是在軟體裡放大。")
+                    Text("小聲說話：") + Text("打開後會把錄到的聲音先放大（數位增益，約 +8 dB，放大後會限幅避免破音），同時把「這段算靜音」的判斷放寬，讓輕聲講也能被聽到。App 內聽寫與鍵盤講話都有效；iOS 沒有公開的麥克風硬體增益 API，所以是在軟體裡放大。")
+                    + Text(verbatim: "\n\n")
+                    + Text("藍牙耳機麥克風：預設關，錄音用手機本身的麥克風，耳機照常放高音質音樂。打開後戴 AirPods 等藍牙耳機時改用耳機上的麥克風（手機可以放口袋），但錄音期間耳機聲音會變成電話音質。下次開麥克風時生效。")
                 }
 
                 Section("語音處理路徑") {
@@ -308,6 +380,8 @@ struct SettingsScreen: View {
                     }
                     .pickerStyle(.segmented)
                     .feedbackOnChange(of: dictionaryMode)
+                    // 從修正自動學習（對標 Typeless 的 auto_add_dictionary）：使用者可以整個關掉。
+                    autoLearnToggle
                     HStack {
                         TextField(dictionaryMode == .vocabulary ? "要加入的詞" : "聽到的詞", text: $newSource)
                             .accessibilityIdentifier("dictionaryTerm")
@@ -440,11 +514,7 @@ struct SettingsScreen: View {
                 } header: {
                     Text("個人字典")
                 } footer: {
-                    Text(dictionaryMode == .vocabulary
-                         ? "加入常講的專有名詞、術語（例：Atmos、Tonmeister），辨識時會優先聽成這些詞。app 與鍵盤共用同一份。"
-                         : "聽到左邊的詞一律改成右邊（例：「pik」→「Pik」）。app 與鍵盤共用同一份。")
-                    + Text(" ")
-                    + Text("登入同一個 iCloud 的 Mac 會自動同步；Android 用匯出／匯入字典檔。兩邊都改過的詞留最後改的那個。")
+                    dictionaryFooter
                 }
 
                 Section {
@@ -467,9 +537,16 @@ struct SettingsScreen: View {
                     LabeledContent("辨識引擎", value: String(localized: "Apple Speech（裝置端優先）"))
                     LabeledContent("文字清理", value: "UTUVOTypeCore deterministic normalizer")
                     LabeledContent("鍵盤", value: String(localized: "同一套清理＋字典，寫回歷史"))
+                    if let latency = StopLatencyLog.summary() {
+                        LabeledContent("按停到辨識完成",
+                                       value: String(localized: "中位 \(latency.medianMs) ms（最近 \(latency.count) 次，按停就送雲端 \(latency.early) 次）"))
+                            .accessibilityIdentifier("stopLatencyRow")
+                    }
                 }
             }
             .navigationTitle("設定")
+            // iPad：分頁列已經寫著頁名，大標題又貼在最左邊、跟置中的內容對不齊——改成工具列上的小標。
+            .navigationBarTitleDisplayMode(UIDevice.current.userInterfaceIdiom == .pad ? .inline : .automatic)
             // 展開字典清單時把那一列捲到畫面上緣（2026-10-13）。
             // 這列常常正好停在浮動分頁列後面：展開之後新冒出來的每一列都落在分頁列底下、
             // 甚至畫面外，點開等於什麼都沒看到。捲上去之後展開的內容才真的看得到。
@@ -510,6 +587,8 @@ struct SettingsScreen: View {
             }
             }
         }
+        // iPad：設定頁與點進去的每一頁都收在可讀寬度置中（contentMargins 會往下傳給子頁的清單）。
+        .readableContentWidth(720)
     }
 
     /// 捲動定位用（「展開字典清單 → 把那一列捲到畫面上緣」）。
@@ -586,6 +665,13 @@ struct SettingsScreen: View {
     }
 }
 
+/// 這台裝置有沒有震動馬達（Taptic Engine）。iOS 18 支援的 iPhone 都有；iPad 都沒有。
+/// 用裝置類型判斷，不用 CoreHaptics 的偵測：模擬器上 CoreHaptics 一律回「沒有」，iPhone 截圖與 UI 測試會跟著變。
+@MainActor
+enum DeviceHaptics {
+    static let available = UIDevice.current.userInterfaceIdiom == .phone
+}
+
 /// 阿里雲百鍊 key（選配）：翻譯與智慧整理共用。值只存 Keychain、不回顯。
 struct CloudKeyScreen: View {
     @State private var apiKeyDraft = ""
@@ -656,20 +742,27 @@ struct KeyFeedbackScreen: View {
     var body: some View {
         Form {
             Section {
-                Picker("按鍵震動", selection: $strength) {
-                    Text("關").tag(KeyFeedback.Strength.off.rawValue)
-                    Text("輕").tag(KeyFeedback.Strength.light.rawValue)
-                    Text("中").tag(KeyFeedback.Strength.medium.rawValue)
-                    Text("強").tag(KeyFeedback.Strength.strong.rawValue)
+                // iPad 沒有震動馬達：不顯示按鍵震動（選了也不會震）。
+                if DeviceHaptics.available {
+                    Picker("按鍵震動", selection: $strength) {
+                        Text("關").tag(KeyFeedback.Strength.off.rawValue)
+                        Text("輕").tag(KeyFeedback.Strength.light.rawValue)
+                        Text("中").tag(KeyFeedback.Strength.medium.rawValue)
+                        Text("強").tag(KeyFeedback.Strength.strong.rawValue)
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("hapticStrength")
+                    .feedbackOnChange(of: strength)
                 }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("hapticStrength")
-                .feedbackOnChange(of: strength)
                 Toggle("按鍵聲音", isOn: $sound)
                     .accessibilityIdentifier("keySound")
                     .feedbackOnChange(of: sound)
             } footer: {
-                Text("按下去的當下就震（不是放開才震），選字、切換鍵盤也有。震動需要在系統設定打開「允許完整取用」（跟語音一樣），按鍵聲音不用；手機靜音或系統把觸覺回饋關掉時都不會有。")
+                if DeviceHaptics.available {
+                    Text("按下去的當下就震（不是放開才震），選字、切換鍵盤也有。震動需要在系統設定打開「允許完整取用」（跟語音一樣），按鍵聲音不用；手機靜音或系統把觸覺回饋關掉時都不會有。")
+                } else {
+                    Text("按鍵聲音不需要「允許完整取用」。iPad 沒有震動馬達，所以這裡沒有震動選項。")
+                }
             }
 
         }
@@ -777,4 +870,61 @@ extension View {
         self
         #endif
     }
+}
+
+/// 設定 → 鍵盤 → 打字鍵盤：拿掉用不到的、拖曳排順序（對齊 Typeless 的 Keyboards）。語音固定第一個。
+struct TypingKeyboardsView: View {
+    @State private var order = TypingSurfaces.order()
+    @State private var off = TypingSurfaces.off()
+    @AppStorage(KeyboardPresence.hantInputKey, store: KeyboardPresence.defaults) private var hantInput = "zhuyin"
+
+    static func title(_ kind: TypingSurfaces.Kind, hantPinyin: Bool) -> String {
+        switch kind {
+        case .english: return String(localized: "EN 英文")
+        case .hant: return hantPinyin ? String(localized: "繁 繁體拼音") : String(localized: "繁 注音")
+        case .hans: return String(localized: "简 简体拼音")
+        }
+    }
+
+    static func summary(hantPinyin: Bool, order: String, off: String) -> String {
+        let on = TypingSurfaces.enabled(order: TypingSurfaces.normalizedOrder(TypingSurfaces.split(order)),
+                                        off: Set(TypingSurfaces.split(off).compactMap(TypingSurfaces.Kind.init(rawValue:))))
+        guard !on.isEmpty else { return String(localized: "只用語音") }
+        return on.map { title($0, hantPinyin: hantPinyin).components(separatedBy: " ").first ?? "" }.joined(separator: "、")
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Label("語音（主要鍵盤）", systemImage: "waveform")
+                    .foregroundStyle(.secondary)
+            } footer: {
+                Text("叫出鍵盤時一定先到語音。")
+            }
+            Section {
+                ForEach(order, id: \.self) { kind in
+                    Toggle(Self.title(kind, hantPinyin: hantInput == "pinyin"), isOn: Binding(
+                        get: { !off.contains(kind) },
+                        set: { on in
+                            if on { off.remove(kind) } else { off.insert(kind) }
+                            save()
+                        }))
+                    .accessibilityIdentifier("typingKeyboard-\(kind.rawValue)")
+                }
+                .onMove { from, to in
+                    order.move(fromOffsets: from, toOffset: to)
+                    save()
+                }
+            } header: {
+                Text("打字鍵盤")
+            } footer: {
+                Text("左右滑、鍵盤上的切換鍵和語音面左側的按鈕，都照這個順序、只出現打開的。全部關掉就只剩語音。拖曳右邊的橫線可以排順序。")
+            }
+        }
+        .environment(\.editMode, .constant(.active))
+        .navigationTitle("打字鍵盤")
+        .feedbackOnChange(of: order)
+    }
+
+    private func save() { TypingSurfaces.save(order: order, off: off) }
 }

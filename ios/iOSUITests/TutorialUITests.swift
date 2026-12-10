@@ -126,9 +126,36 @@ final class TutorialUITests: XCTestCase {
 
     func testFirstUseTutorialPages() throws {
         let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW", "-utuvo.type.ios.language", "zh-TW"]
         app.launch()
         openTutorial("firstUse", app: app)
         XCTAssertEqual(pages(app, name: "tutorial-firstuse"), 5)
+    }
+
+    func testFirstUsePracticeOpensEditableField() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW",
+            "-utuvo.type.ios.language", "zh-TW",
+            "-AppleKeyboards", "(com.utuvo.type.ios.keyboard)",
+            "-utuvo.type.ios.keyboardGuideDismissed", "NO",
+        ]
+        app.launch()
+        let allowMic = app.buttons["允許麥克風"]
+        if allowMic.exists {
+            allowMic.tap()
+            let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            let allow = springboard.alerts.buttons.matching(NSPredicate(format: "label IN {'Allow', '允許'}")).firstMatch
+            if allow.waitForExistence(timeout: 4) { allow.tap() }
+        }
+        let practice = app.buttons["openKeyboardPractice"]
+        XCTAssertTrue(practice.waitForExistence(timeout: 8))
+        practice.tap()
+        let field = app.descendants(matching: .any)["keyboardPracticeField"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Practice result")
+        XCTAssertEqual(field.value as? String, "Practice result")
     }
 
     private func shot(_ name: String) {

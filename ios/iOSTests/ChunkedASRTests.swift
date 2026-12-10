@@ -353,7 +353,7 @@ final class ChunkedASRTests: XCTestCase {
         let live = LiveCloudASR(provider: provider, key: "fake-key", language: "zh-TW",
                                 hotwords: [], transport: responder(fake))
         await live.submit(fourSeconds(), sequence: 0)
-        let text = await live.finish(last: shortTail(), whole: fourSeconds(), log: noLog)
+        let text = try? await live.finish(last: shortTail(), whole: fourSeconds(), log: noLog).get()
         XCTAssertEqual(text, "前面那段好。", "0.4 秒的結尾要送，不因為短就被丟")
         XCTAssertEqual(fake.index, 2, "前面一段＋結尾一段，共兩次請求")
     }
@@ -375,7 +375,7 @@ final class ChunkedASRTests: XCTestCase {
         await live.submit(fourSeconds(), sequence: 2)
         await live.submit(fourSeconds(), sequence: 1)
         await live.submit(fourSeconds(), sequence: 0)
-        let text = await live.finish(last: nil, whole: fourSeconds(), log: noLog)
+        let text = try? await live.finish(last: nil, whole: fourSeconds(), log: noLog).get()
         // 「第一段第二段」夠 6 個字，接「第三段」時照停頓規則補「，」（ChunkedASR.pauseMark，2026-11-01）。
         XCTAssertEqual(text, "第一段第二段，第三段", "段號 2 先到也不能排在前面")
         XCTAssertEqual(fake.prompts.count, 3)
@@ -393,7 +393,7 @@ final class ChunkedASRTests: XCTestCase {
         await live.submit(fourSeconds(), sequence: 2)
         let fellBack = await live.fellBack
         XCTAssertTrue(fellBack, "429 之後要降級")
-        let text = await live.finish(last: nil, whole: fourSeconds(), log: noLog)
+        let text = try? await live.finish(last: nil, whole: fourSeconds(), log: noLog).get()
         XCTAssertEqual(text, "整段重送")
         XCTAssertEqual(fake.index, 2, "只有第一段（429）＋整段重送；後面兩段沒送出來")
     }
@@ -407,7 +407,7 @@ final class ChunkedASRTests: XCTestCase {
         // 連續送，模擬錄音執行緒上接連兩次停頓。
         for _ in 0..<2 { submitter.submit(fourSeconds()) }
         await submitter.drain()
-        let text = await live.finish(last: nil, whole: fourSeconds(), log: noLog)
+        let text = try? await live.finish(last: nil, whole: fourSeconds(), log: noLog).get()
         XCTAssertEqual(text, "甲乙", "發號器保證依序送出")
         XCTAssertEqual(fake.prompts.count, 2)
     }

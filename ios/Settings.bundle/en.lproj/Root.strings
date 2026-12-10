@@ -1,0 +1,2 @@
+"KeyboardSetupTitle" = "Enable UTUVO Type Keyboard";
+"KeyboardSetupFooter" = "1. Tap \"Keyboards\" above.\n2. Turn on \"UTUVO Type\".\n3. Turn on \"Allow Full Access\" (so the keyboard can hand off voice recording to the app).\n\nIf \"Keyboards\" does not appear, close the Settings app and reopen it.";

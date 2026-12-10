@@ -653,7 +653,27 @@ public struct Normalizer: Sendable {
     static let copulaSubjects = ["這些", "那些", "這個", "那個", "我們", "你們", "他們", "她們", "它們", "這", "那", "它", "他", "她", "我", "你", "您"]
         .joined(separator: "|")
 
+    // 星期和鐘點屬於同一個約定。逐個數字對齊會留下舊星期，卻換成新鐘點。
+    private static let appointmentTime = #"(?:上|下|這|本)?(?:週|周|星期|禮拜)[一二三四五六日天][ ]*(?:凌晨|清晨|早上|上午|中午|下午|傍晚|晚上)?[ ]*(?:[0-9]{1,2}[:：][0-9]{2}|[0-9一二三四五六七八九十兩]{1,3}[ ]*點(?:半|[0-9零一二三四五六七八九十]{1,3}分)?)"#
+    private static let revisedAppointment = try! NSRegularExpression(pattern:
+        #"^(我們|我們要|我|我跟你)?(?:原本|本來)?(?:約在|約|訂在)?("# + appointmentTime +
+        #")[ ]*(碰面|見面|開會|集合|出發|交件|交片)[，,、 ]*(?:[啊喔哦欸]?[，, ]*不對[，, ]*|[，,] *)改(?:到|成|約在)?[ ]*("# + appointmentTime +
+        #")(?=$|[。，,！？!?]|舊邀請|原邀請|先別|先不要|附件)"#)
+
+    public static func correctedAppointment(_ text: String) -> String? {
+        guard text.contains("改"), !text.contains("\n"),
+              let match = revisedAppointment.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
+        let source = text as NSString
+        let subject = match.range(at: 1).location == NSNotFound ? "" : source.substring(with: match.range(at: 1))
+        let time = source.substring(with: match.range(at: 4))
+        let action = source.substring(with: match.range(at: 3))
+        let rest = source.substring(from: NSMaxRange(match.range))
+        let separator = rest.first.map { "。，,！？!?".contains($0) ? "" : "，" } ?? ""
+        return subject + time + action + separator + rest
+    }
+
     public static func applySelfCorrection(_ text: String) -> String {
+        if let result = correctedAppointment(text) { return result }
         let out = repairAfterFiller(correctionMarkers(unpunctuatedCorrections(text), valueOnly: false))
         return applyExplicitNotCorrection(out)
     }
@@ -689,6 +709,8 @@ public struct Normalizer: Sendable {
     static let notRightWordFollowers: Set<Unicode.Scalar> = ["齊", "應", "勁", "稱", "外", "盤", "焦", "等", "頭", "味", "題", "口"]
     /// 補逗號規則（CleanupFidelity.unpunctuatedNotRightMarker）會一起收進「不對」的語氣詞。
     static let correctionInterjections: Set<Unicode.Scalar> = ["啊", "呃", "喔", "哦", "噢", "欸"]
+    /// 改口詞後面接逗號前允許的台灣口語語氣詞（「不是啦，」「不對呀，」）。
+    static let trailingCorrectionInterjections: Set<Unicode.Scalar> = ["啊", "呃", "喔", "哦", "噢", "欸", "啦", "呀"]
     /// 緊貼在改口詞前後就算有停頓的標點（另外任何空白也算）。
     static let correctionPausePunctuation: Set<Unicode.Scalar> = ["，", ",", "、", "。", "；", ";", "：", ":", "！", "!", "？", "?"]
     /// 遮改口詞用的字（WORD JOINER）：插在改口詞第一個字後面，補逗號的規則就對不到；改完再拿掉。
@@ -1028,6 +1050,9 @@ public struct Normalizer: Sendable {
             }
         }
 
+        // 星期無法整段對齊時，不能退而只換後面的數字，否則會組出沒說過的日期。
+        if !oldDays.isEmpty, !newDays.isEmpty { return nil }
+
         // Numeric and version tokens align when their non-numeric shape matches (48K → 96K, V3 → V4).
         // 小數是一整個值（C3）：44.1K → 48K、1.5倍 → 2倍、1.2 → 1.3，不能只換小數點後面那段（以前變 44.48K、1.2倍、1.1.3）。
         // 鐘點「3:30」也是一整個值（FX-6 T2）：以前在「:」拆開，「3:30，不對，4:00」→「3:4:00」；緊貼「數字:」的數字不單獨當一個值。
@@ -1035,7 +1060,7 @@ public struct Normalizer: Sendable {
         // 改口就落在小數裡面（還差一點五萬，不對，還差兩萬 → 還差一點20,000），或把「三點」當鐘點換掉（三點一萬塊，不對，四點 → 四點10,000塊）。
         // 小數點後面念零～九（不念兩），後面不再接數字（三點五千五百照舊拆）。形狀是「#點#」，只跟小數對齊（一點二萬 → 一點五萬）；
         // 小數對整數（兩萬）或整點（四點）對不上＝整句照講的留著。
-        let token = try! NSRegularExpression(pattern: "(?<![A-Za-z0-9_])(?<![0-9][:：])(?:[0-9]{1,2}[:：][0-9]{2}|[零〇一二三四五六七八九十兩两]+[點点][零〇一二三四五六七八九]{1,3}[百千萬万億亿](?![0-9零〇一二三四五六七八九十百千萬万億亿兩两])|[A-Za-z_]*[0-9]+(?:\\.[0-9]+)*[A-Za-z0-9_]*|[0-9零〇一二三四五六七八九十百千萬万億亿兩两]+(?:點|点|樓|楼|層|层|號|号|塊|块|元|K|k)?)(?![A-Za-z0-9_])(?![:：][0-9])")
+        let token = try! NSRegularExpression(pattern: "(?<![A-Za-z0-9_])(?<![0-9][:：])(?:(?:[0-9]{1,2}|[一二三四五六七八九十]{1,2}) ?月 ?(?:[0-9]{1,2}|[一二三四五六七八九十]{1,3}) ?[號号日]|[0-9]{1,2}[:：][0-9]{2}|[零〇一二三四五六七八九十兩两]+[點点][零〇一二三四五六七八九]{1,3}[百千萬万億亿](?![0-9零〇一二三四五六七八九十百千萬万億亿兩两])|[A-Za-z_]*[0-9]+(?:\\.[0-9]+)*[A-Za-z0-9_]*|[0-9零〇一二三四五六七八九十百千萬万億亿兩两]+(?:點|点|樓|楼|層|层|號|号|塊|块|元|K|k)?)(?![A-Za-z0-9_])(?![:：][0-9])")
         let numberRun = "[0-9]+(?:\\.[0-9]+)+|[0-9零〇一二三四五六七八九十百千萬万億亿兩两]+"
         let oldTokens = token.matches(in: old, range: oldRange)
         let newTokens = token.matches(in: replacement, range: newRange)
@@ -1044,6 +1069,7 @@ public struct Normalizer: Sendable {
                   !startsWithWeekdayDigit(replacement, newTokenRange) else { continue }
             let newToken = String(replacement[newTokenRange])
             let newShape = newToken.replacingOccurrences(of: numberRun, with: "#", options: .regularExpression).lowercased()
+            let newSuffix = String(replacement[newTokenRange.upperBound...])
             for oldMatch in oldTokens.reversed() {
                 guard var oldTokenRange = Range(oldMatch.range, in: old) else { continue }
                 // FX-8 D1：「禮拜五三點」的值是「三點」，星期幾那個字留在值外面（以前「禮拜五三點，不對，四點」→「禮拜四點」）。
@@ -1052,11 +1078,13 @@ public struct Normalizer: Sendable {
                 if startsWithWeekdayDigit(old, oldTokenRange) || hasOrdinalClock {
                     oldTokenRange = old.index(after: oldTokenRange.lowerBound)..<oldTokenRange.upperBound
                 }
+                if let monthDay = monthDayCorrection(old: old, oldTokenRange: oldTokenRange, newToken: newToken, newSuffix: newSuffix) {
+                    return monthDay
+                }
                 let oldToken = String(old[oldTokenRange])
                 let oldShape = oldToken.replacingOccurrences(of: numberRun, with: "#", options: .regularExpression).lowercased()
                 let sameNumberWithAddedUnit = newToken.hasPrefix(oldToken) && newToken.count > oldToken.count
                 guard oldShape == newShape || sameNumberWithAddedUnit else { continue }
-                let newSuffix = String(replacement[newTokenRange.upperBound...])
                 if let clock = clockHourCorrection(old: old, oldTokenRange: oldTokenRange, newToken: newToken, newSuffix: newSuffix) {
                     return clock
                 }
@@ -1160,6 +1188,34 @@ public struct Normalizer: Sendable {
                                  oldSuffix: String(String(oldRest).dropFirst(minutes.count)), suffix: String(newRest)))
     }
 
+    private static func monthDayCorrection(old: String, oldTokenRange: Range<String.Index>, newToken: String, newSuffix: String) -> String? {
+        let oldToken = old[oldTokenRange]
+        guard let unit = oldToken.last, "號号日".contains(unit),
+              let monthIdx = oldToken.firstIndex(of: "月"),
+              !newToken.contains("月") else { return nil }
+        let replacementDay: String
+        let remainingSuffix: String
+        if let nu = newToken.last, "號号日".contains(nu) {
+            replacementDay = newToken
+            remainingSuffix = newSuffix
+        } else if let su = newSuffix.first, "號号日".contains(su),
+                  !newToken.isEmpty,
+                  newToken.allSatisfy({ ($0.isASCII && $0.isNumber) || "零〇一二三四五六七八九十".contains($0) }) {
+            replacementDay = newToken + String(su)
+            remainingSuffix = String(newSuffix.dropFirst())
+        } else {
+            return nil
+        }
+        var dayStart = oldToken.index(after: monthIdx)
+        while dayStart < oldToken.endIndex, oldToken[dayStart] == " " {
+            dayStart = oldToken.index(after: dayStart)
+        }
+        return joinAligned(prefix: String(old[..<dayStart]), token: replacementDay,
+                           oldSuffix: String(old[oldTokenRange.upperBound...]), suffix: remainingSuffix)
+    }
+
+    static func hasCorrectionCue(_ text: String) -> Bool { findCorrection(text) != nil }
+
     private static func findCorrection(_ s: String) -> (String.Index, String.Index, String.Index)? {
         // 單獨的改口詞：「，不是，」→ 當成「應該說」處理（afterMarker 跳過後面的逗號）。
         for marker in standaloneCorrections {
@@ -1174,13 +1230,21 @@ public struct Normalizer: Sendable {
                     afterMarker = s.index(after: afterMarker)
                 }
                 let hasCommaBefore = beforeMarker > s.startIndex && "，,".contains(s[s.index(before: beforeMarker)])
-                let hasCommaAfter = afterMarker < s.endIndex && "，,".contains(s[afterMarker])
+                // 2026-10-26 + 2026-12-10：改口詞後面常黏語氣詞（「不是喔，是96K」「不是啦，」「不對呀，」）。
+                // 跳過語氣詞再找逗號；沒有逗號就不算改口（「不是喔？」照留）。
+                var probe = afterMarker
+                while probe < s.endIndex, let scalar = s[probe].unicodeScalars.first,
+                      trailingCorrectionInterjections.contains(scalar) {
+                    probe = s.index(after: probe)
+                    while probe < s.endIndex, isCorrectionWhitespace(s[probe]) { probe = s.index(after: probe) }
+                }
+                let hasCommaAfter = probe < s.endIndex && "，,".contains(s[probe])
                 if hasCommaBefore && hasCommaAfter {
                     let comma = s.index(before: beforeMarker)
                     let breakers: Set<Character> = ["，", ",", "。", "！", "？", "!", "?", "\r", "\n", "\r\n"]
                     var start = comma
                     while start > s.startIndex, !breakers.contains(s[s.index(before: start)]) { start = s.index(before: start) }
-                    if start < comma { return (start, comma, r.upperBound) }
+                    if start < comma { return (start, comma, probe) }
                 }
                 search = r.upperBound..<s.endIndex
             }
@@ -1937,7 +2001,7 @@ public struct Normalizer: Sendable {
     ///     引言（這句第一個「第N」前面；那裡沒有字就看前一句）的最後一個子句講了數量（N件事／N樣／N點／N個步驟／N項／N個重點）
     ///     而且 N 等於項數，或講了「以下／如下／清單」。
     /// (C) 「第N」後面接量詞（`ordinalMeasureWords`：第一軌、第一次、第一名、第三排…）＝序數名詞片語，不是序號。
-    static func ordinalList(_ sentence: String, previous: String?) -> (prefix: String, segments: [String], bodies: [String])? {
+    static func ordinalList(_ sentence: String, previous: String?, declaredTasks: Bool = false) -> (prefix: String, segments: [String], bodies: [String])? {
         guard sentence.contains("第"), let re = try? NSRegularExpression(pattern: ordinalCuePattern) else { return nil }
         let ns = sentence as NSString
         let cues = re.matches(in: sentence, range: NSRange(location: 0, length: ns.length)).map(\.range)
@@ -1947,9 +2011,9 @@ public struct Normalizer: Sendable {
         for (index, cue) in cues.enumerated() {
             let end = index + 1 < cues.count ? cues[index + 1].location : ns.length
             let segment = ns.substring(with: NSRange(location: cue.location, length: end - cue.location))
-            guard let item = parseOrdinalLine(segment), item.value == index + 1, item.body != nil else { return nil }
+            guard let item = parseOrdinalLine(segment, declaredTask: declaredTasks), item.value == index + 1, item.body != nil else { return nil }
             // (A) 第二項起：前一項的最後一個字要是分隔。
-            if index > 0, let last = segments[index - 1].last, !ordinalClauseDelimiters.contains(last) { return nil }
+            if !declaredTasks, index > 0, let last = segments[index - 1].last, !ordinalClauseDelimiters.contains(last) { return nil }
             segments.append(segment)
             items.append(item)
         }
@@ -1960,7 +2024,13 @@ public struct Normalizer: Sendable {
         if items.contains(where: \.direct) {
             let intro = prefix.contains(where: { $0.isLetter || $0.isNumber }) ? prefix : (previous ?? "")
             guard let count = ordinalListIntroCount(intro), count == 0 || count == cues.count,
-                  items.allSatisfy({ !$0.direct || isVerbLedItem($0.body ?? "") }) else { return nil }
+                  items.allSatisfy({ item in
+                      guard item.direct, let body = item.body else { return true }
+                      if isVerbLedItem(body) { return true }
+                      // 已明講工作項數時，「母帶確認好」和「補上清單」也能構成一項。
+                      return declaredTasks && (body.hasPrefix("補上") || body.hasPrefix("补上") ||
+                          ordinalListVerbs.contains { body.contains($0) && body.hasPrefix("把") || body.hasSuffix($0 + "好") })
+                  }) else { return nil }
         }
         return (prefix, segments, items.map { $0.body ?? "" })
     }
@@ -1969,7 +2039,7 @@ public struct Normalizer: Sendable {
     /// 後面接量詞時內容是 nil（整串不編號）；`direct`＝「第N」後面直接接內容（沒有分隔、空白，也不是「是」），要過 (B) 的關。
     /// 「是」拿掉，「是非／是否／是不是」的「是」留著（`ordinalShiWords`：意思會變、會少一個字；FX-7 L5）；
     /// 「第一是是非題」只拿掉一個「是」。「個是／點是／就是…」後面接這種詞時只拿掉「個／點／就…」。
-    static func parseOrdinalLine(_ line: String) -> (value: Int, body: String?, direct: Bool)? {
+    static func parseOrdinalLine(_ line: String, declaredTask: Bool = false) -> (value: Int, body: String?, direct: Bool)? {
         let trimmed = line.drop(while: { $0 == " " || $0 == "\t" })
         guard trimmed.first == "第" else { return nil }
         let afterDi = trimmed.dropFirst()
@@ -1986,7 +2056,7 @@ public struct Normalizer: Sendable {
             if !startsWithShiWord(rest) { rest = rest.dropFirst() }
         } else if let next = rest.first, ordinalSeparators.contains(next) {
             // 「第一，響度」：分隔在下面一起拿掉。
-        } else if ordinalMeasureWords.contains(where: { rest.hasPrefix($0) }) {
+        } else if ordinalMeasureWords.contains(where: { rest.hasPrefix($0) }), !(declaredTask && rest.hasPrefix("把")) {
             return (value, nil, false)
         } else if !spaced {
             direct = true

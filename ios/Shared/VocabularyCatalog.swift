@@ -106,6 +106,13 @@ enum VocabularyCatalog {
 protocol PackTermsSource {
     /// 讀 `id + ".txt"`；`id` 不在白名單、或檔案不存在，回 nil。
     func readTermsFile(packID: String) -> [String]?
+
+    /// 清除記憶體內已讀進來的詞庫快取（收到記憶體警告或低記憶體降載時呼叫）。
+    func clearCache()
+}
+
+extension PackTermsSource {
+    func clearCache() {}
 }
 
 final class BundlePackTermsSource: PackTermsSource, @unchecked Sendable {
@@ -141,6 +148,11 @@ final class BundlePackTermsSource: PackTermsSource, @unchecked Sendable {
         }
         cache[packID] = out
         return out
+    }
+
+    func clearCache() {
+        lock.lock(); defer { lock.unlock() }
+        cache.removeAll(keepingCapacity: false)
     }
 
     /// 只准六包固定 id，避免任意檔名讀入。

@@ -570,6 +570,2406 @@
     "taiwan" : "重點是 **不要** 翻譯 `code` 區塊。"
   },
   {
+    "cleaned" : "會議改到三點……不對，是四點啦",
+    "cleanedWithDictionary" : "會議改到三點……不對，是四點啦",
+    "input" : "會議改到三點……啊不對，是四點啦",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "會議改到三點……啊不對，是四點啦"
+  },
+  {
+    "cleaned" : "取樣率用96K",
+    "cleanedWithDictionary" : "取樣率用96K",
+    "input" : "取樣率用48K，不是啦，要用96K",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "取樣率用48K，不是啦，要用96K"
+  },
+  {
+    "cleaned" : "我約3:30，哎喲不對，4:30啦，4:30開會",
+    "cleanedWithDictionary" : "我約3:30，哎喲不對，4:30啦，4:30開會",
+    "input" : "我約三點半，哎喲不對，四點半啦，四點半開會",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "我約三點半，哎喲不對，四點半啦，四點半開會"
+  },
+  {
+    "cleaned" : "下週三交",
+    "cleanedWithDictionary" : "下週三交",
+    "input" : "下週二交，不對不對，是下週三",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "下週二交，不對不對，是下週三"
+  },
+  {
+    "cleaned" : "幫我買兩杯，不是三杯，兩杯就好",
+    "cleanedWithDictionary" : "幫我買兩杯，不是三杯，兩杯就好",
+    "input" : "幫我買兩杯，不是三杯，兩杯就好",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "幫我買兩杯，不是三杯，兩杯就好"
+  },
+  {
+    "cleaned" : "預算大概50,000塊好了……不對，80,000吧",
+    "cleanedWithDictionary" : "預算大概50,000塊好了……不對，80,000吧",
+    "input" : "預算大概五萬塊好了……嗯不對，八萬吧",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "預算大概五萬塊好了……嗯不對，八萬吧"
+  },
+  {
+    "cleaned" : "找小李纔對",
+    "cleanedWithDictionary" : "找小李纔對",
+    "input" : "找小陳好了，不對，找小李纔對",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "找小陳好了，不對，找小李纔對"
+  },
+  {
+    "cleaned" : "搭高鐵去，不是，改坐火車就好",
+    "cleanedWithDictionary" : "搭高鐵去，不是，改坐火車就好",
+    "input" : "搭高鐵去，啊不是，改坐火車就好",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "搭高鐵去，啊不是，改坐火車就好"
+  },
+  {
+    "cleaned" : "頻率調到200MHz",
+    "cleanedWithDictionary" : "頻率調到200MHz",
+    "input" : "頻率調到100MHz，不對，是200MHz",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "頻率調到100MHz，不對，是200MHz"
+  },
+  {
+    "cleaned" : "我要大杯的，不是中杯，大杯",
+    "cleanedWithDictionary" : "我要大杯的，不是中杯，大杯",
+    "input" : "我要大杯的，不是中杯，大杯大杯",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "我要大杯的，不是中杯，大杯大杯"
+  },
+  {
+    "cleaned" : "阻抗要用8歐姆，不是啦，4歐姆比較合适",
+    "cleanedWithDictionary" : "阻抗要用8歐姆，不是啦，4歐姆比較合适",
+    "input" : "阻抗要用8歐姆，啊不是啦，4歐姆比較合适",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "阻抗要用8歐姆，啊不是啦，4歐姆比較合适"
+  },
+  {
+    "cleaned" : "約在10月15號",
+    "cleanedWithDictionary" : "約在10月15號",
+    "input" : "約在10月5號，不對，10月15號",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "約在10月5號，不對，10月15號"
+  },
+  {
+    "cleaned" : "買三支就太多了，不對，兩支應該夠",
+    "cleanedWithDictionary" : "買三支就太多了，不對，兩支應該夠",
+    "input" : "買三支就太多了，不對，兩支應該夠",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "買三支就太多了，不對，兩支應該夠"
+  },
+  {
+    "cleaned" : "放星期六好了，不對，星期日大家比較有空",
+    "cleanedWithDictionary" : "放星期六好了，不對，星期日大家比較有空",
+    "input" : "放星期六好了，不對，星期日大家比較有空",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "放星期六好了，不對，星期日大家比較有空"
+  },
+  {
+    "cleaned" : "延遲要壓到2毫秒以下",
+    "cleanedWithDictionary" : "延遲要壓到2毫秒以下",
+    "input" : "延遲要壓到5毫秒以下，不對，2毫秒以下",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "延遲要壓到5毫秒以下，不對，2毫秒以下"
+  },
+  {
+    "cleaned" : "大概1,000塊吧，不對，2,000塊比較接近",
+    "cleanedWithDictionary" : "大概1,000塊吧，不對，2,000塊比較接近",
+    "input" : "大概一千塊吧，啊不對，兩千塊比較接近",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "大概一千塊吧，啊不對，兩千塊比較接近"
+  },
+  {
+    "cleaned" : "打給建宏好了，不是建宏，是志明啦",
+    "cleanedWithDictionary" : "打給建宏好了，不是建宏，是志明啦",
+    "input" : "打給建宏好了，不是建宏，是志明啦",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "打給建宏好了，不是建宏，是志明啦"
+  },
+  {
+    "cleaned" : "增益加到6dB，…不對，加3dB就好，別超過",
+    "cleanedWithDictionary" : "增益加到6dB，…不對，加3dB就好，別超過",
+    "input" : "增益加到6dB，嗯……不對，加3dB就好，別超過",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "增益加到6dB，嗯……不對，加3dB就好，別超過"
+  },
+  {
+    "cleaned" : "先預設三分鐘，不對，五分鐘啦",
+    "cleanedWithDictionary" : "先預設三分鐘，不對，五分鐘啦",
+    "input" : "先預設三分鐘，不對，五分鐘啦",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "先預設三分鐘，不對，五分鐘啦"
+  },
+  {
+    "cleaned" : "解析度要4K，不是8K，4K就夠了",
+    "cleanedWithDictionary" : "解析度要4K，不是8K，4K就夠了",
+    "input" : "解析度要4K，不是8K，4K就夠了",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "解析度要4K，不是8K，4K就夠了"
+  },
+  {
+    "cleaned" : "這件衣服的剪裁不對稱左邊跟右邊不一樣",
+    "cleanedWithDictionary" : "這件衣服的剪裁不對稱左邊跟右邊不一樣",
+    "input" : "這件衣服的剪裁不對稱左邊跟右邊不一樣",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這件衣服的剪裁不對稱左邊跟右邊不一樣"
+  },
+  {
+    "cleaned" : "你這樣講不對吧事情不是你想的那樣",
+    "cleanedWithDictionary" : "你這樣講不對吧事情不是你想的那樣",
+    "input" : "你這樣講不對吧事情不是你想的那樣",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "你這樣講不對吧事情不是你想的那樣"
+  },
+  {
+    "cleaned" : "是不是要先把檔案改成PDF格式才能上傳",
+    "cleanedWithDictionary" : "是不是要先把檔案改成PDF格式才能上傳",
+    "input" : "是不是要先把檔案改成PDF格式才能上傳",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "是不是要先把檔案改成PDF格式才能上傳"
+  },
+  {
+    "cleaned" : "我覺得不對勁好像哪裡怪怪的先停下來检查一下",
+    "cleanedWithDictionary" : "我覺得不對勁好像哪裡怪怪的先停下來检查一下",
+    "input" : "我覺得不對勁好像哪裡怪怪的先停下來检查一下",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "我覺得不對勁好像哪裡怪怪的先停下來检查一下"
+  },
+  {
+    "cleaned" : "這是系統設定的關係",
+    "cleanedWithDictionary" : "這是系統設定的關係",
+    "input" : "這不是我的問題是系統設定的關係",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這不是我的問題是系統設定的關係"
+  },
+  {
+    "cleaned" : "這個馬達的轉速跟負載不對應要重新校正一下",
+    "cleanedWithDictionary" : "這個馬達的轉速跟負載不對應要重新校正一下",
+    "input" : "這個馬達的轉速跟負載不對應要重新校正一下",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這個馬達的轉速跟負載不對應要重新校正一下"
+  },
+  {
+    "cleaned" : "你確定不是把密碼記錯了再試一次看看",
+    "cleanedWithDictionary" : "你確定不是把密碼記錯了再試一次看看",
+    "input" : "你確定不是把密碼記錯了再試一次看看",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "你確定不是把密碼記錯了再試一次看看"
+  },
+  {
+    "cleaned" : "不對我沒有說要全部刪掉我是說只留最後一頁就好",
+    "cleanedWithDictionary" : "不對我沒有說要全部刪掉我是說只留最後一頁就好",
+    "input" : "不對不對我沒有說要全部刪掉我是說只留最後一頁就好",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "不對不對我沒有說要全部刪掉我是說只留最後一頁就好"
+  },
+  {
+    "cleaned" : "這道菜的口味不對應該要更辣才對",
+    "cleanedWithDictionary" : "這道菜的口味不對應該要更辣才對",
+    "input" : "這道菜的口味不對應該要更辣才對",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這道菜的口味不對應該要更辣才對"
+  },
+  {
+    "cleaned" : "不對稱的圖形在設計上有时候反而更有韻律感",
+    "cleanedWithDictionary" : "不對稱的圖形在設計上有时候反而更有韻律感",
+    "input" : "不對稱的圖形在設計上有时候反而更有韻律感",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "不對稱的圖形在設計上有时候反而更有韻律感"
+  },
+  {
+    "cleaned" : "這個演算法的時間複雜度不對所以跑得比較慢",
+    "cleanedWithDictionary" : "這個演算法的時間複雜度不對所以跑得比較慢",
+    "input" : "這個演算法的時間複雜度不對所以跑得比較慢",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這個演演算法的時間複雜度不對所以跑得比較慢"
+  },
+  {
+    "cleaned" : "你是不是要把預算改成300,000",
+    "cleanedWithDictionary" : "你是不是要把預算改成300,000",
+    "input" : "你是不是要把預算改成三十萬",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "你是不是要把預算改成三十萬"
+  },
+  {
+    "cleaned" : "我的意思是說改成藍色而不是紅色你搞反了",
+    "cleanedWithDictionary" : "我的意思是說改成藍色而不是紅色你搞反了",
+    "input" : "我的意思是說改成藍色而不是紅色你搞反了",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "我的意思是說改成藍色而不是紅色你搞反了"
+  },
+  {
+    "cleaned" : "這支麥克風的頻率響應不對低頻少了許多",
+    "cleanedWithDictionary" : "這支麥克風的頻率響應不對低頻少了許多",
+    "input" : "這支麥克風的頻率響應不對低頻少了許多",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這支麥克風的頻率響應不對低頻少了許多"
+  },
+  {
+    "cleaned" : "不是嗎上次開會的時候老板也是這樣說的啊",
+    "cleanedWithDictionary" : "不是嗎上次開會的時候老板也是這樣說的啊",
+    "input" : "不是嗎上次開會的時候老板也是這樣說的啊",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "不是嗎上次開會的時候老板也是這樣說的啊"
+  },
+  {
+    "cleaned" : "這雙鞋子的尺寸不對應該要穿25号才對",
+    "cleanedWithDictionary" : "這雙鞋子的尺寸不對應該要穿25号才對",
+    "input" : "這雙鞋子的尺寸不對應該要穿25号才對",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這雙鞋子的尺寸不對應該要穿25号才對"
+  },
+  {
+    "cleaned" : "不對啊我明明就有寫在待辦事項裡面了你再看一下",
+    "cleanedWithDictionary" : "不對啊我明明就有寫在待辦事項裡面了你再看一下",
+    "input" : "不對啊我明明就有寫在待辦事項裡面了你再看一下",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "不對啊我明明就有寫在待辦事項裡面了你再看一下"
+  },
+  {
+    "cleaned" : "股票的成交量跟價格不對應量縮價漲這個訊號很詭異",
+    "cleanedWithDictionary" : "股票的成交量跟價格不對應量縮價漲這個訊號很詭異",
+    "input" : "股票的成交量跟價格不對應量縮價漲這個訊號很詭異",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "股票的成交量跟價格不對應量縮價漲這個訊號很詭異"
+  },
+  {
+    "cleaned" : "不對我改成說要把截止日往後延一個禮拜不是取消",
+    "cleanedWithDictionary" : "不對我改成說要把截止日往後延一個禮拜不是取消",
+    "input" : "不對我改成說要把截止日往後延一個禮拜不是取消",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "不對我改成說要把截止日往後延一個禮拜不是取消"
+  },
+  {
+    "cleaned" : "這樣講不太對吧我覺得還是應該用客气的語氣回覆對方",
+    "cleanedWithDictionary" : "這樣講不太對吧我覺得還是應該用客气的語氣回覆對方",
+    "input" : "這樣講不太對吧我覺得還是應該用客气的語氣回覆對方",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這樣講不太對吧我覺得還是應該用客气的語氣回覆對方"
+  },
+  {
+    "cleaned" : "這個專案的預算是1,500,000，但是實際上我們只動用了32,000",
+    "cleanedWithDictionary" : "這個專案的預算是1,500,000，但是實際上我們只動用了32,000",
+    "input" : "這個專案的預算是一百五十萬，但是實際上我們只動用了三點二萬",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這個專案的預算是一百五十萬，但是實際上我們只動用了三點二萬"
+  },
+  {
+    "cleaned" : "下午4:30開會，不要遲到",
+    "cleanedWithDictionary" : "下午4:30開會，不要遲到",
+    "input" : "下午四點半開會，不要遲到",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "下午四點半開會，不要遲到"
+  },
+  {
+    "cleaned" : "手機費每個月大概要21,000左右",
+    "cleanedWithDictionary" : "手機費每個月大概要21,000左右",
+    "input" : "手機費每個月大概要兩萬一左右",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "手機費每個月大概要兩萬一左右"
+  },
+  {
+    "cleaned" : "這首歌的BPM是一百二十八，快歌",
+    "cleanedWithDictionary" : "這首歌的BPM是一百二十八，快歌",
+    "input" : "這首歌的BPM是一百二十八，快歌",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這首歌的BPM是一百二十八，快歌"
+  },
+  {
+    "cleaned" : "去年12 月 25 號的聖誕晚會，我還記得那天有下雨",
+    "cleanedWithDictionary" : "去年12 月 25 號的聖誕晚會，我還記得那天有下雨",
+    "input" : "去年十二月二十五號的聖誕晚會，我還記得那天有下雨",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "去年十二月二十五號的聖誕晚會，我還記得那天有下雨"
+  },
+  {
+    "cleaned" : "這個軟體更新到v2.3.1之後就比較穩定了",
+    "cleanedWithDictionary" : "這個軟體更新到v2.3.1之後就比較穩定了",
+    "input" : "這個軟體更新到v2.3.1之後就比較穩定了",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這個軟體更新到v2.3.1之後就比較穩定了"
+  },
+  {
+    "cleaned" : "物價漲了15%，薪资漲了5%，差很多",
+    "cleanedWithDictionary" : "物價漲了15%，薪资漲了5%，差很多",
+    "input" : "物價漲了百分之十五，薪资漲了百分之五，差很多",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "物價漲了百分之十五，薪资漲了百分之五，差很多"
+  },
+  {
+    "cleaned" : "我電話是0912-345-678，加LINE",
+    "cleanedWithDictionary" : "我電話是0912-345-678，加LINE",
+    "input" : "我電話是零九一二三四五六七八，加LINE那個",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "我電話是零九一二三四五六七八，加LINE那個"
+  },
+  {
+    "cleaned" : "150,000,000的工程費，公司要分三年攤提",
+    "cleanedWithDictionary" : "150,000,000的工程費，公司要分三年攤提",
+    "input" : "一點五億的工程費，公司要分三年攤提",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "一點五億的工程費，公司要分三年攤提"
+  },
+  {
+    "cleaned" : "禮拜三早上8:00交件，禮拜五要給客戶看初稿",
+    "cleanedWithDictionary" : "禮拜三早上8:00交件，禮拜五要給客戶看初稿",
+    "input" : "禮拜三早上八點交件，禮拜五要給客戶看初稿",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "禮拜三早上八點交件，禮拜五要給客戶看初稿"
+  },
+  {
+    "cleaned" : "這件衣服網購打七折，原價1,280，折完大概九百",
+    "cleanedWithDictionary" : "這件衣服網購打七折，原價1,280，折完大概九百",
+    "input" : "這件衣服網購打七折，原價一千兩百八，折完大概九百",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這件衣服網購打七折，原價一千兩百八，折完大概九百"
+  },
+  {
+    "cleaned" : "第3章在講演算法的時間複雜度，大O符號",
+    "cleanedWithDictionary" : "第3章在講演算法的時間複雜度，大O符號",
+    "input" : "第3章在講演算法的時間複雜度，大O符號那個",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "第3章在講演演算法的時間複雜度，大O符號那個"
+  },
+  {
+    "cleaned" : "餐廳低消每人150塊，假日兩百",
+    "cleanedWithDictionary" : "餐廳低消每人150塊，假日兩百",
+    "input" : "餐廳低消每人一百五十塊，假日兩百",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "餐廳低消每人一百五十塊，假日兩百"
+  },
+  {
+    "cleaned" : "這個投資報酬率大概三點五趴，算不错了",
+    "cleanedWithDictionary" : "這個投資報酬率大概三點五趴，算不错了",
+    "input" : "這個投資報酬率大概三點五趴，算不错了",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這個投資報酬率大概三點五趴，算不错了"
+  },
+  {
+    "cleaned" : "高鐵訂票，1 月 15 號早上9點那班，靠窗",
+    "cleanedWithDictionary" : "高鐵訂票，1 月 15 號早上9點那班，靠窗",
+    "input" : "高鐵訂票，一月十五號早上九點那班，靠窗",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "高鐵訂票，一月十五號早上九點那班，靠窗"
+  },
+  {
+    "cleaned" : "25,000的案件報價，含稅要26,250",
+    "cleanedWithDictionary" : "25,000的案件報價，含稅要26,250",
+    "input" : "兩萬五的案件報價，含稅要兩萬六千二百五十",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "兩萬五的案件報價，含稅要兩萬六千二百五十"
+  },
+  {
+    "cleaned" : "電腦螢幕改成4K解析度，更新驅動程式之後就好了",
+    "cleanedWithDictionary" : "電腦螢幕改成4K解析度，更新驅動程式之後就好了",
+    "input" : "電腦螢幕改成4K解析度，更新驅動程式之後就好了",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "電腦螢幕改成4K解析度，更新驅動程式之後就好了"
+  },
+  {
+    "cleaned" : "明天下午三點十五跟牙醫約洗牙，記得帶健保卡",
+    "cleanedWithDictionary" : "明天下午三點十五跟牙醫約洗牙，記得帶健保卡",
+    "input" : "明天下午三點十五跟牙醫約洗牙，記得帶健保卡",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "明天下午三點十五跟牙醫約洗牙，記得帶健保卡"
+  },
+  {
+    "cleaned" : "這杯手搖飲大中杯115塊，加珍珠多10塊",
+    "cleanedWithDictionary" : "這杯手搖飲大中杯115塊，加珍珠多10塊",
+    "input" : "這杯手搖飲大中杯一百一十五塊，加珍珠多十塊",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這杯手搖飲大中杯一百一十五塊，加珍珠多十塊"
+  },
+  {
+    "cleaned" : "公司資本額50,000,000，不過實際上實收資本額120,000,000",
+    "cleanedWithDictionary" : "公司資本額50,000,000，不過實際上實收資本額120,000,000",
+    "input" : "公司資本額五千萬，不過實際上實收資本額一點二億",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "公司資本額五千萬，不過實際上實收資本額一點二億"
+  },
+  {
+    "cleaned" : "這個API的rate limit是多少啊",
+    "cleanedWithDictionary" : "這個API的rate limit是多少啊",
+    "input" : "這個API的rate limit是多少啊",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這個API的rate limit是多少啊"
+  },
+  {
+    "cleaned" : "我不知道他為什麼要這樣做",
+    "cleanedWithDictionary" : "我不知道他為什麼要這樣做",
+    "input" : "我不知道他為什麼要這樣做",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "我不知道他為什麼要這樣做"
+  },
+  {
+    "cleaned" : "天啊这也太扯了吧",
+    "cleanedWithDictionary" : "天啊这也太扯了吧",
+    "input" : "天啊这也太扯了吧",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "天啊这也太扯了吧"
+  },
+  {
+    "cleaned" : "請問一下明天幾點開會",
+    "cleanedWithDictionary" : "請問一下明天幾點開會",
+    "input" : "請問一下明天幾點開會",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "請問一下明天幾點開會"
+  },
+  {
+    "cleaned" : "恭喜你考上台清交",
+    "cleanedWithDictionary" : "恭喜你考上台清交",
+    "input" : "恭喜你考上台清交",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "恭喜你考上台清交"
+  },
+  {
+    "cleaned" : "什麼都可以啦我沒有意見",
+    "cleanedWithDictionary" : "什麼都可以啦我沒有意見",
+    "input" : "什麼都可以啦我沒有意見",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "什麼都可以啦我沒有意見"
+  },
+  {
+    "cleaned" : "你確定這樣做不會有問題嗎",
+    "cleanedWithDictionary" : "你確定這樣做不會有問題嗎",
+    "input" : "你確定這樣做不會有問題嗎",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "你確定這樣做不會有問題嗎"
+  },
+  {
+    "cleaned" : "問他幾點要到",
+    "cleanedWithDictionary" : "問他幾點要到",
+    "input" : "問他幾點要到",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "問他幾點要到"
+  },
+  {
+    "cleaned" : "這首歌的BPM大概一百二吧我覺得有點無聊",
+    "cleanedWithDictionary" : "這首歌的BPM大概一百二吧我覺得有點無聊",
+    "input" : "這首歌的BPM大概一百二吧我覺得有點無聊",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這首歌的BPM大概一百二吧我覺得有點無聊"
+  },
+  {
+    "cleaned" : "是不是又到了月底要繳費的時候了",
+    "cleanedWithDictionary" : "是不是又到了月底要繳費的時候了",
+    "input" : "是不是又到了月底要繳費的時候了",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "是不是又到了月底要繳費的時候了"
+  },
+  {
+    "cleaned" : "太好了我的bug修好了",
+    "cleanedWithDictionary" : "太好了我的bug修好了",
+    "input" : "太好了我的bug修好了",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "太好了我的bug修好了"
+  },
+  {
+    "cleaned" : "他問我願不愿意去台北工作",
+    "cleanedWithDictionary" : "他問我願不愿意去台北工作",
+    "input" : "他問我願不愿意去台北工作",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "他問我願不愿意去台北工作"
+  },
+  {
+    "cleaned" : "這個東西到底要怎麼用啊",
+    "cleanedWithDictionary" : "這個東西到底要怎麼用啊",
+    "input" : "這個東西到底要怎麼用啊",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這個東西到底要怎麼用啊"
+  },
+  {
+    "cleaned" : "我跟他說不用客氣",
+    "cleanedWithDictionary" : "我跟他說不用客氣",
+    "input" : "我跟他說不用客氣不用客氣",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "我跟他說不用客氣不用客氣"
+  },
+  {
+    "cleaned" : "幾點可以交機啊",
+    "cleanedWithDictionary" : "幾點可以交機啊",
+    "input" : "幾點可以交機啊",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "幾點可以交機啊"
+  },
+  {
+    "cleaned" : "我也不知道該選哪一個",
+    "cleanedWithDictionary" : "我也不知道該選哪一個",
+    "input" : "我也不知道該選哪一個",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "我也不知道該選哪一個"
+  },
+  {
+    "cleaned" : "拜託不要了啦",
+    "cleanedWithDictionary" : "拜託不要了啦",
+    "input" : "拜託不要了啦",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "拜託不要了啦"
+  },
+  {
+    "cleaned" : "你想吃什麼呢我都行",
+    "cleanedWithDictionary" : "你想吃什麼呢我都行",
+    "input" : "你想吃什麼呢我都行",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "你想吃什麼呢我都行"
+  },
+  {
+    "cleaned" : "他跟我說這個投資報酬率大概有8%",
+    "cleanedWithDictionary" : "他跟我說這個投資報酬率大概有8%",
+    "input" : "他跟我說這個投資報酬率大概有百分之八",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "他跟我說這個投資報酬率大概有百分之八"
+  },
+  {
+    "cleaned" : "這樣算起來我們是不是可以早點收工對吧",
+    "cleanedWithDictionary" : "這樣算起來我們是不是可以早點收工對吧",
+    "input" : "這樣算起來我們是不是可以早點收工對吧",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這樣算起來我們是不是可以早點收工對吧"
+  },
+  {
+    "cleaned" : "我需要再看一下那個報表的內容",
+    "cleanedWithDictionary" : "我需要再看一下那個報表的內容",
+    "input" : "呃那個就是說我需要再看一下那個報表的內容",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "呃那個就是說我需要再看一下那個報表的內容"
+  },
+  {
+    "cleaned" : "然後就是這個部分的預算要再討論一下",
+    "cleanedWithDictionary" : "然後就是這個部分的預算要再討論一下",
+    "input" : "嗯然後就是這個部分的預算要再討論一下",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "嗯然後就是這個部分的預算要再討論一下"
+  },
+  {
+    "cleaned" : "方案就是我們要的，數據也是對的",
+    "cleanedWithDictionary" : "方案就是我們要的，數據也是對的",
+    "input" : "那個方案就是我們要的，然後那個數據也是對的",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "那個方案就是我們要的，然後那個資料也是對的"
+  },
+  {
+    "cleaned" : "我想要那個就是訂一個外送，然後嗯要那個嗯嗯嗯鹹的",
+    "cleanedWithDictionary" : "我想要那個就是訂一個外送，然後嗯要那個嗯嗯嗯鹹的",
+    "input" : "呃我想要那個就是訂一個外送，然後嗯要那個嗯嗯嗯鹹的",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "呃我想要那個就是訂一個外送，然後嗯要那個嗯嗯嗯鹹的"
+  },
+  {
+    "cleaned" : "然後再確認一次時間跟地點",
+    "cleanedWithDictionary" : "然後再確認一次時間跟地點",
+    "input" : "然後再確認一次時間跟地點",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "然後再確認一次時間跟地點"
+  },
+  {
+    "cleaned" : "這個 API 的回傳格式要改成 JSON",
+    "cleanedWithDictionary" : "這個 API 的回傳格式要改成 JSON",
+    "input" : "就是說呃這個 API 的回傳格式要改成 JSON",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "就是說呃這個 API 的回傳格式要改成 JSON"
+  },
+  {
+    "cleaned" : "然後就是那個我要買那個網購的那個充電器",
+    "cleanedWithDictionary" : "然後就是那個我要買那個網購的那個充電器",
+    "input" : "那個然後就是那個我要買那個那個網購的那個充電器",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "那個然後就是那個我要買那個那個網購的那個充電器"
+  },
+  {
+    "cleaned" : "這個混音就是低音不夠，然後嗯高頻要再拉一點",
+    "cleanedWithDictionary" : "這個混音就是低音不夠，然後嗯高頻要再拉一點",
+    "input" : "這個混音就是低音不夠，然後嗯高頻要再拉一點",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這個混音就是低音不夠，然後嗯高頻要再拉一點"
+  },
+  {
+    "cleaned" : "我想要嗯那个改一下那个颜色",
+    "cleanedWithDictionary" : "我想要嗯那个改一下那个颜色",
+    "input" : "呃呃那個就是說我想要嗯那个嗯那个改一下那个那个那个那个那个颜色",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "呃呃那個就是說我想要嗯那个嗯那个改一下那个那个那个那个那个颜色"
+  },
+  {
+    "cleaned" : "然後他就是說下週三要交報告，就是進度已經落后了",
+    "cleanedWithDictionary" : "然後他就是說下週三要交報告，就是進度已經落后了",
+    "input" : "然後他就是說下週三要交報告，然後那個就是進度已經落后了",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "然後他就是說下週三要交報告，然後那個就是進度已經落后了"
+  },
+  {
+    "cleaned" : "我們需要把這個流程最佳化",
+    "cleanedWithDictionary" : "我們需要把這個流程最佳化",
+    "input" : "那個就是說我們需要把這個流程最佳化",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "那個就是說我們需要把這個流程最佳化"
+  },
+  {
+    "cleaned" : "我要那個訂那個桌位，四個人的",
+    "cleanedWithDictionary" : "我要那個訂那個桌位，四個人的",
+    "input" : "嗯我要那個那個那個訂那個那個那個那個桌位，嗯嗯，四個人的",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "嗯我要那個那個那個訂那個那個那個那個桌位，嗯嗯，四個人的"
+  },
+  {
+    "cleaned" : "這個 bug 修好了，可以 deploy 了",
+    "cleanedWithDictionary" : "這個 bug 修好了，可以 deploy 了",
+    "input" : "然後就是說這個 bug 呃修好了，可以 deploy 了",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "然後就是說這個 bug 呃修好了，可以 deploy 了"
+  },
+  {
+    "cleaned" : "我想問一下那個投資的那个风险",
+    "cleanedWithDictionary" : "我想問一下那個投資的那个风险",
+    "input" : "呃那個那個我想問一下那個投資的那个那个那个风险",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "呃那個那個我想問一下那個投資的那个那个那个风险"
+  },
+  {
+    "cleaned" : "就是\n最後一個問題，\n然後沒有Other問題了",
+    "cleanedWithDictionary" : "就是\n最後一個問題，\n然後沒有Other問題了",
+    "input" : "那個就是最後一個問題，然後沒有Other問題了",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "那個就是最後一個問題，然後沒有Other問題了"
+  },
+  {
+    "cleaned" : "我想要修改一下那個那个那個簡報的第三頁",
+    "cleanedWithDictionary" : "我想要修改一下那個那个那個簡報的第三頁",
+    "input" : "嗯嗯然後就是呃我想要修改一下那個那个那个那个那个那个那个那個簡報的第三頁",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "嗯嗯然後就是呃我想要修改一下那個那个那个那个那个那个那个那個簡報的第三頁"
+  },
+  {
+    "cleaned" : "這個演算法就是效率太差，然後需要重構",
+    "cleanedWithDictionary" : "這個演算法就是效率太差，然後需要重構",
+    "input" : "這個演算法就是效率太差，然後然後需要重構",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這個演演算法就是效率太差，然後然後需要重構"
+  },
+  {
+    "cleaned" : "我想要、退費、然後、",
+    "cleanedWithDictionary" : "我想要、退費、然後、",
+    "input" : "呃、呃、那個、就是說、我想要、那個、嗯、退費、然後、嗯、那個、嗯嗯",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "呃、呃、那個、就是說、我想要、那個、嗯、退費、然後、嗯、那個、嗯嗯"
+  },
+  {
+    "cleaned" : "這個版本的 UI 已經定案了",
+    "cleanedWithDictionary" : "這個版本的 UI 已經定案了",
+    "input" : "然後那個就是說這個版本的 UI 已經定案了",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "然後那個就是說這個版本的 UI 已經定案了"
+  },
+  {
+    "cleaned" : "就是那個我要那個補那個轮胎",
+    "cleanedWithDictionary" : "就是那個我要那個補那個轮胎",
+    "input" : "就是就是就是那個那個那個我要我要那個那個補那個那個補那個轮胎",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "就是就是就是那個那個那個我要我要那個那個補那個那個補那個轮胎"
+  },
+  {
+    "cleaned" : "這個API的文件格式是PDF的，你要去GitHub上面找原始碼",
+    "cleanedWithDictionary" : "這個API的文件格式是PDF的，你要去GitHub上面找原始碼",
+    "input" : "這個API的文件格式是PDF的，你要去GitHub上面找原始碼",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這個API的文件格式是PDF的，你要去GitHub上面找原始碼"
+  },
+  {
+    "cleaned" : "我新買了一支iPhone 15 Pro，拍照可以拍4K影片",
+    "cleanedWithDictionary" : "我新買了一支iPhone 15 Pro，拍照可以拍4K影片",
+    "input" : "我新買了一支iPhone 15 Pro，拍照可以拍4K影片",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "我新買了一支iPhone 15 Pro，拍照可以拍4K影片"
+  },
+  {
+    "cleaned" : "我們團隊的原始碼都放在GitHub上面，用macOS開發的",
+    "cleanedWithDictionary" : "我們團隊的原始碼都放在GitHub上面，用macOS開發的",
+    "input" : "我們團隊的原始碼都放在GitHub上面，用macOS開發的",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "我們團隊的原始碼都放在GitHub上面，用macOS開發的"
+  },
+  {
+    "cleaned" : "这首歌用Pro Tools混音之后采样率要设成96K",
+    "cleanedWithDictionary" : "这首歌用Pro Tools混音之后采样率要设成96K",
+    "input" : "这首歌用Pro Tools混音之后采样率要设成96K",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "这首歌用Pro Tools混音之后采样率要设成96K"
+  },
+  {
+    "cleaned" : "這個APP有iOS跟Android版本，但是沒有macOS的",
+    "cleanedWithDictionary" : "這個APP有iOS跟Android版本，但是沒有macOS的",
+    "input" : "這個APP有iOS跟Android版本，但是沒有macOS的",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這個APP有iOS跟Android版本，但是沒有macOS的"
+  },
+  {
+    "cleaned" : "我在網路購物花了好幾千USD買了一台4K螢幕",
+    "cleanedWithDictionary" : "我在網路購物花了好幾千USD買了一台4K螢幕",
+    "input" : "我在網路購物花了好幾千USD買了一台4K螢幕",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "我在網路購物花了好幾千USD買了一台4K螢幕"
+  },
+  {
+    "cleaned" : "拜託你把那個PDF檔案用PR轉出來再傳給我看",
+    "cleanedWithDictionary" : "拜託你把那個PDF檔案用PR轉出來再傳給我看",
+    "input" : "拜託你把那個PDF檔案用PR轉出來再傳給我看",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "拜託你把那個PDF檔案用PR轉出來再傳給我看"
+  },
+  {
+    "cleaned" : "工程師說這個API的rate limit是每分鐘60次呼叫",
+    "cleanedWithDictionary" : "工程師說這個API的rate limit是每分鐘60次呼叫",
+    "input" : "工程師說這個API的rate limit是每分鐘60次呼叫",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "工程師說這個API的rate limit是每分鐘60次呼叫"
+  },
+  {
+    "cleaned" : "我用Android手機錄的聲音檔要匯進Pro Tools裡做後製",
+    "cleanedWithDictionary" : "我用Android手機錄的聲音檔要匯進Pro Tools裡做後製",
+    "input" : "我用Android手機錄的聲音檔要匯進Pro Tools裡做後製",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "我用Android手機錄的聲音檔要匯進Pro Tools裡做後製"
+  },
+  {
+    "cleaned" : "這個專案的CI/CD流程有設定自動部署到macOS環境",
+    "cleanedWithDictionary" : "這個專案的CI/CD流程有設定自動部署到macOS環境",
+    "input" : "這個專案的CI/CD流程有設定自動部署到macOS環境",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這個專案的CI/CD流程有設定自動部署到macOS環境"
+  },
+  {
+    "cleaned" : "你要不要去GitHub開一個issue來追蹤這個bug",
+    "cleanedWithDictionary" : "你要不要去GitHub開一個issue來追蹤這個bug",
+    "input" : "你要不要去GitHub開一個issue來追蹤這個bug",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "你要不要去GitHub開一個issue來追蹤這個bug"
+  },
+  {
+    "cleaned" : "這集的Podcast後製我用Pro Tools處理，輸出格式要48K的",
+    "cleanedWithDictionary" : "這集的Podcast後製我用Pro Tools處理，輸出格式要48K的",
+    "input" : "這集的Podcast後製我用Pro Tools處理，輸出格式要48K的",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這集的Podcast後製我用Pro Tools處理，輸出格式要48K的"
+  },
+  {
+    "cleaned" : "客戶要求交付的文件格式只能是PDF，不接受Word檔",
+    "cleanedWithDictionary" : "客戶要求交付的文件格式只能是PDF，不接受Word檔",
+    "input" : "客戶要求交付的文件格式只能是PDF，不接受Word檔",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "客戶要求交付的文件格式只能是PDF，不接受Word檔"
+  },
+  {
+    "cleaned" : "這支iPhone的螢幕更新率在iOS上面可以設定喔",
+    "cleanedWithDictionary" : "這支iPhone的螢幕更新率在iOS上面可以設定喔",
+    "input" : "這支iPhone的螢幕更新率在iOS上面可以設定喔",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這支iPhone的螢幕更新率在iOS上面可以設定喔"
+  },
+  {
+    "cleaned" : "我们用PR剪辑的时候素材的采样率是96K的",
+    "cleanedWithDictionary" : "我们用PR剪辑的时候素材的采样率是96K的",
+    "input" : "我们用PR剪辑的时候素材的采样率是96K的",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "我们用PR剪辑的时候素材的采样率是96K的"
+  },
+  {
+    "cleaned" : "這個API回傳的格式是JSON，文件卻寫成PDF，很 weird",
+    "cleanedWithDictionary" : "這個API回傳的格式是JSON，文件卻寫成PDF，很 weird",
+    "input" : "這個API回傳的格式是JSON，文件卻寫成PDF，很 weird",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這個API回傳的格式是JSON，文件卻寫成PDF，很 weird"
+  },
+  {
+    "cleaned" : "我打算把開發環境從Windows換到macOS，這樣才能跑iOS模擬器",
+    "cleanedWithDictionary" : "我打算把開發環境從Windows換到macOS，這樣才能跑iOS模擬器",
+    "input" : "我打算把開發環境從Windows換到macOS，這樣才能跑iOS模擬器",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "我打算把開發環境從Windows換到macOS，這樣才能跑iOS模擬器"
+  },
+  {
+    "cleaned" : "這台筆電升級到4K螢幕之後用PR剪4K影片順很多",
+    "cleanedWithDictionary" : "這台筆電升級到4K螢幕之後用PR剪4K影片順很多",
+    "input" : "這台筆電升級到4K螢幕之後用PR剪4K影片順很多",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這台筆電升級到4K螢幕之後用PR剪4K影片順很多"
+  },
+  {
+    "cleaned" : "這個SDK的官方說明文件只有英文的PDF可以下載",
+    "cleanedWithDictionary" : "這個SDK的官方說明文件只有英文的PDF可以下載",
+    "input" : "這個SDK的官方說明文件只有英文的PDF可以下載",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這個SDK的官方說明文件只有英文的PDF可以下載"
+  },
+  {
+    "cleaned" : "我在GitHub上面fork了一個開源專案，準備在iOS上面做測試",
+    "cleanedWithDictionary" : "我在GitHub上面fork了一個開源專案，準備在iOS上面做測試",
+    "input" : "我在GitHub上面fork了一個開源專案，準備在iOS上面做測試",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "我在GitHub上面fork了一個開源專案，準備在iOS上面做測試"
+  },
+  {
     "cleaned" : "你好",
     "cleanedWithDictionary" : "你好",
     "input" : "   你好   ",
@@ -14348,6 +16748,226 @@
       "paragraph"
     ],
     "taiwan" : "今天不對明天晚安了"
+  },
+  {
+    "cleaned" : "取樣率用96K",
+    "cleanedWithDictionary" : "取樣率用96K",
+    "input" : "取樣率用48K，不是喔，是96K",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "取樣率用48K，不是喔，是96K"
+  },
+  {
+    "cleaned" : "取樣率用96K",
+    "cleanedWithDictionary" : "取樣率用96K",
+    "input" : "取樣率用48K，不對喔，是96K",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "取樣率用48K，不對喔，是96K"
+  },
+  {
+    "cleaned" : "這樣不是喔。",
+    "cleanedWithDictionary" : "這樣不是喔。",
+    "input" : "這樣不是喔。",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這樣不是喔。"
+  },
+  {
+    "cleaned" : "你確定不是喔？",
+    "cleanedWithDictionary" : "你確定不是喔？",
+    "input" : "你確定不是喔？",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "你確定不是喔？"
+  },
+  {
+    "cleaned" : "取樣率用96K",
+    "cleanedWithDictionary" : "取樣率用96K",
+    "input" : "取樣率用48K，不是啦，是96K",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "取樣率用48K，不是啦，是96K"
+  },
+  {
+    "cleaned" : "取樣率用96K",
+    "cleanedWithDictionary" : "取樣率用96K",
+    "input" : "取樣率用48K，不對呀，是96K",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "取樣率用48K，不對呀，是96K"
+  },
+  {
+    "cleaned" : "這樣不是啦。",
+    "cleanedWithDictionary" : "這樣不是啦。",
+    "input" : "這樣不是啦。",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "這樣不是啦。"
+  },
+  {
+    "cleaned" : "約在6月3號",
+    "cleanedWithDictionary" : "約在6月3號",
+    "input" : "約在5月3號，不對，6月3號",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "約在5月3號，不對，6月3號"
+  },
+  {
+    "cleaned" : "約在10月15號",
+    "cleanedWithDictionary" : "約在10月15號",
+    "input" : "約在10月5號，不對，15號",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "約在10月5號，不對，15號"
+  },
+  {
+    "cleaned" : "2026 年 10 月 15 日",
+    "cleanedWithDictionary" : "2026 年 10 月 15 日",
+    "input" : "2026年10月5日，不對，10月15日",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "2026年10月5日，不對，10月15日"
+  },
+  {
+    "cleaned" : "約在10 月 15 號",
+    "cleanedWithDictionary" : "約在10 月 15 號",
+    "input" : "約在十月五號，不對，十月十五號",
+    "steps" : [
+      "trim",
+      "spelled-letters",
+      "filler",
+      "repeat",
+      "self-correction",
+      "number-date-amount",
+      "list",
+      "punctuation",
+      "particles",
+      "mood",
+      "collapse-whitespace",
+      "paragraph"
+    ],
+    "taiwan" : "約在十月五號，不對，十月十五號"
   },
   {
     "cleaned" : "他的報告書不對他的同事公開",

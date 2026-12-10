@@ -94,7 +94,7 @@ final class AppModelC2Tests: XCTestCase {
         model.cleanupRunner = { raw, _ in box.log("cleanup:\(raw)"); return "合成測試文字。" }
         model.cloudTranslationRunner = { system, text, route in
             box.log("cloud:\(text)")
-            XCTAssertEqual(system, TranslatePrompt.system(targetZh: "英文", targetEn: "English"))
+            XCTAssertEqual(system, TranslatePrompt.system(targetZh: "英文", targetEn: "English", targetCode: "en"))
             XCTAssertEqual(route.key, key)
             return "```\nSynthetic test text.\n```"
         }
@@ -106,7 +106,7 @@ final class AppModelC2Tests: XCTestCase {
         let context = try IsolatedContext.make(); defer { context.tearDown() }
         let (model, box) = translationModel(context, cleanupEnabled: true, key: "synthetic-key")
         await model.completeSyntheticDictation("合成測試文字", translation: .english)
-        XCTAssertEqual(box.order, ["keychain", "cleanup:合成測試文字", "cloud:合成測試文字。"],
+        XCTAssertEqual(box.order, ["keychain", "cleanup:合成測試文字", "cloud:" + TranslatePrompt.user("合成測試文字。")],
                        "先整理（同一道把關），再用共用提示詞翻譯")
         let record = try XCTUnwrap(model.preferences.historyRecords.first)
         XCTAssertEqual(record.output, "Synthetic test text.", "譯文不過整理把關；code fence 拿掉")
@@ -162,6 +162,19 @@ final class AppModelC2Tests: XCTestCase {
         let record = try XCTUnwrap(model.preferences.historyRecords.first)
         XCTAssertEqual(record.output, "合成測試文字。", "雲端翻不了：輸出整理過的原文")
         XCTAssertTrue(record.note?.contains(model.preferences.tr("翻譯未完成", "Translation did not complete")) == true)
+    }
+
+    /// 11-17：模型把講的話當問題去回答（一大段）＝不收，跟雲端失敗一樣往下一條引擎走。
+    func testCloudAnswerInsteadOfTranslationFallsThrough() async throws {
+        let context = try IsolatedContext.make(); defer { context.tearDown() }
+        let (model, box) = translationModel(context, cleanupEnabled: true, key: "synthetic-key")
+        model.cloudTranslationRunner = { _, _, _ in
+            box.log("cloud-answer")
+            return String(repeating: "This is a long answer about something else entirely. ", count: 10)
+        }
+        await model.completeSyntheticDictation("合成測試文字", translation: .english)
+        XCTAssertEqual(box.order, ["keychain", "cleanup:合成測試文字", "cloud-answer", "system"])
+        XCTAssertFalse(model.preferences.historyRecords.first?.output.contains("long answer") ?? true)
     }
 
     func testTranslationOffNeverTouchesTranslators() async throws {

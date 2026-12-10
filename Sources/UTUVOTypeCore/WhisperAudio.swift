@@ -9,6 +9,8 @@ public enum WhisperAudio {
     public static let openAIEndpoint = URL(string: "https://api.openai.com/v1/audio/transcriptions")!
     /// 2026-11-02 實測 20 秒中文：gpt-4o-transcribe 1.7 s、繁體一字不差；gpt-transcribe 吐簡體、gpt-4o-mini-transcribe 用半形逗號。
     public static let openAIModel = "gpt-4o-transcribe"
+    /// OpenAI 已排定 gpt-4o-transcribe 於 2027-02-26 退役；接替模型（需搭配 OpenCC 繁轉台，見 2026-11-02 實測）。
+    public static let openAIReplacementModel = "gpt-transcribe"
     /// iOS 切段用的門檻（20 ms 一格的峰值）；`trimSilence` 預設也用它。
     public static let silenceThreshold: Float = 0.012
 
@@ -91,22 +93,27 @@ public enum WhisperAudio {
 
     // MARK: - Groq 請求／解析
 
-    /// `context`＝前一段的辨識結果（邊錄邊傳）；nil＝整段一次送。
+    /// `context`＝前一段的辨識結果（邊錄邊傳）；nil＝整段一次送。支援傳入壓縮音檔（如 `audio.m4a`／`audio/mp4`）。
     public static func groqRequest(key: String, wav: Data, language: String, hotwords: [String],
-                                   context: String? = nil) -> URLRequest {
-        transcriptionRequest(endpoint: groqEndpoint, model: groqModel, key: key, wav: wav, language: language,
-                             hotwords: hotwords, context: context)
+                                   context: String? = nil,
+                                   filename: String = "audio.wav",
+                                   mimeType: String = "audio/wav") -> URLRequest {
+        transcriptionRequest(endpoint: groqEndpoint, model: groqModel, key: key, audio: wav, language: language,
+                             hotwords: hotwords, context: context, filename: filename, mimeType: mimeType)
     }
 
     /// OpenAI 雲端辨識：欄位、prompt、解析都跟 Groq 一樣，只換端點和模型（回應同樣是 `{"text": …}`，用 `parseGroq`）。
     public static func openAIRequest(key: String, wav: Data, language: String, hotwords: [String],
-                                     context: String? = nil) -> URLRequest {
-        transcriptionRequest(endpoint: openAIEndpoint, model: openAIModel, key: key, wav: wav, language: language,
-                             hotwords: hotwords, context: context)
+                                     context: String? = nil,
+                                     filename: String = "audio.wav",
+                                     mimeType: String = "audio/wav") -> URLRequest {
+        transcriptionRequest(endpoint: openAIEndpoint, model: openAIModel, key: key, audio: wav, language: language,
+                             hotwords: hotwords, context: context, filename: filename, mimeType: mimeType)
     }
 
-    private static func transcriptionRequest(endpoint: URL, model: String, key: String, wav: Data, language: String,
-                                             hotwords: [String], context: String?) -> URLRequest {
+    private static func transcriptionRequest(endpoint: URL, model: String, key: String, audio: Data, language: String,
+                                             hotwords: [String], context: String?,
+                                             filename: String, mimeType: String) -> URLRequest {
         let boundary = "----UTUVOCloudASR\(UUID().uuidString)"
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
@@ -120,11 +127,11 @@ public enum WhisperAudio {
         appendField("response_format", "json", boundary: boundary, to: &body)
         appendField("temperature", "0", boundary: boundary, to: &body)
         appendField("prompt", prompt, boundary: boundary, to: &body)
-        // file part（filename 固定 audio.wav，Content-Type audio/wav）
+        // file part（預設 audio.wav，長錄音可帶入 audio.m4a / audio/mp4 縮小上傳體積）
         body.append(contentsOf: "--\(boundary)\r\n".utf8)
-        body.append(contentsOf: "Content-Disposition: form-data; name=\"file\"; filename=\"audio.wav\"\r\n".utf8)
-        body.append(contentsOf: "Content-Type: audio/wav\r\n\r\n".utf8)
-        body.append(wav)
+        body.append(contentsOf: "Content-Disposition: form-data; name=\"file\"; filename=\"\(filename)\"\r\n".utf8)
+        body.append(contentsOf: "Content-Type: \(mimeType)\r\n\r\n".utf8)
+        body.append(audio)
         body.append(contentsOf: "\r\n".utf8)
         body.append(contentsOf: "--\(boundary)--\r\n".utf8)
         request.httpBody = body

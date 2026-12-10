@@ -80,6 +80,16 @@ final class SentenceMoodTests: XCTestCase {
         XCTAssertEqual(SentenceMood.finish("I will be there."), "I will be there.")   // 英文句點照英文習慣留著
     }
 
+    /// 2026-10-26：整句只有一個句號時不能拿掉，否則短聽寫會變成完全沒有標點的一串字。
+    func testFinishKeepsTheOnlyPeriodInASentence() {
+        XCTAssertEqual(SentenceMood.finish("取樣率用九十六K。"), "取樣率用九十六K。")
+        XCTAssertEqual(SentenceMood.finish("我這邊沒有收到你的檔案。"), "我這邊沒有收到你的檔案。")
+        XCTAssertEqual(SentenceMood.finish("金額是一萬兩千塊。"), "金額是一萬兩千塊。")
+        XCTAssertEqual(SentenceMood.finish("我們約4:00開會，地點在三樓。"), "我們約4:00開會，地點在三樓")
+        XCTAssertEqual(SentenceMood.finish("好。"), "好")
+        XCTAssertEqual(SentenceMood.finish("謝謝。"), "謝謝")
+    }
+
     /// 句尾吊著的逗號／頓號（Groq 講到一半停住）一起拿掉；句中的不動，英文逗號不動。
     func testFinishDropsDanglingComma() {
         XCTAssertEqual(SentenceMood.finish("幫我準備四樣東西，播放器、耳機、線材、還有轉接頭，"),
@@ -109,6 +119,7 @@ final class SentenceMoodTests: XCTestCase {
         XCTAssertEqual(SentenceMood.continuationPrefix(before: "I will be there.", previous: "I will be there."), "")
         XCTAssertEqual(SentenceMood.continuationPrefix(before: nil, previous: "我到了"), "")             // 讀不到游標前文字
         XCTAssertEqual(SentenceMood.continuationPrefix(before: "別的內容", previous: "我到了"), "")       // 游標移走了
+        XCTAssertEqual(SentenceMood.continuationPrefix(before: "我到了\n", previous: "我到了"), "")          // 2026-10-26：已換行，不要把句號丟到下一行開頭
     }
 
     /// 管線裡真的有這一步（sentinel）。

@@ -9,21 +9,28 @@ import Foundation
 /// 都找不到就退回 9（跟以前一樣）。
 enum KeyboardLayoutKeyCode {
     static let ansiV = CGKeyCode(kVK_ANSI_V)
+    static let ansiZ = CGKeyCode(kVK_ANSI_Z)
 
-    /// 純函式：`translate(keyCode)` 回傳那顆鍵在按著 ⌘ 時打出的字（小寫比對）；找不到 `character` 就回 ANSI V。
-    static func resolve(character: Character, translate: (CGKeyCode) -> String?) -> CGKeyCode {
+    /// 純函式：`translate(keyCode)` 回傳那顆鍵在按著 ⌘ 時打出的字（小寫比對）；找不到就回預設 keycode。
+    static func resolve(character: Character, fallback: CGKeyCode = ansiV, translate: (CGKeyCode) -> String?) -> CGKeyCode {
         let wanted = String(character).lowercased()
-        if translate(ansiV)?.lowercased() == wanted { return ansiV }
-        for code in 0..<CGKeyCode(128) where code != ansiV {
+        if translate(fallback)?.lowercased() == wanted { return fallback }
+        for code in 0..<CGKeyCode(128) where code != fallback {
             if translate(code)?.lowercased() == wanted { return code }
         }
-        return ansiV
+        return fallback
     }
 
     /// 目前輸入來源上「⌘V」該按的 keycode。
     static func commandV() -> CGKeyCode {
         guard let layout = currentLayoutData() else { return ansiV }
-        return resolve(character: "v") { code in translate(code, layout: layout, modifiers: UInt32(cmdKey >> 8)) }
+        return resolve(character: "v", fallback: ansiV) { code in translate(code, layout: layout, modifiers: UInt32(cmdKey >> 8)) }
+    }
+
+    /// 目前輸入來源上「⌘Z」該按的 keycode。
+    static func commandZ() -> CGKeyCode {
+        guard let layout = currentLayoutData() else { return ansiZ }
+        return resolve(character: "z", fallback: ansiZ) { code in translate(code, layout: layout, modifiers: UInt32(cmdKey >> 8)) }
     }
 
     private static func currentLayoutData() -> Data? {

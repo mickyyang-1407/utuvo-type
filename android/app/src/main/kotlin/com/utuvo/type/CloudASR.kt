@@ -32,7 +32,7 @@ object CloudASR {
     const val LOG_KEY = "cloudAsrLog"
 
     private const val PREF = "smart"
-    private const val SAMPLE_RATE = 16_000
+    internal const val SAMPLE_RATE = 16_000
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
 
@@ -56,6 +56,29 @@ object CloudASR {
             if (!key.isNullOrEmpty()) return p to key
         }
         return null
+    }
+
+    /** Returns backup ASR `(provider, key)` pairs according to `SmartCleanup.fallbackProvider(c)`. */
+    fun configuredBackups(c: Context, primary: SmartCleanup.Provider): List<Pair<SmartCleanup.Provider, String>> {
+        val setting = SmartCleanup.fallbackProvider(c)
+        if (setting == "off") return emptyList()
+        val order = listOf(
+            SmartCleanup.Provider.GROQ,
+            SmartCleanup.Provider.OPENAI,
+            SmartCleanup.Provider.GEMINI,
+            SmartCleanup.Provider.DASHSCOPE
+        )
+        return if (setting == "auto") {
+            order.filter { it != primary && supports(it) }
+                .mapNotNull { candidate ->
+                    val key = SmartCleanup.key(c, candidate)
+                    if (key.isNullOrEmpty()) null else candidate to key
+                }
+        } else {
+            val match = order.firstOrNull { it.id == setting && it != primary && supports(it) } ?: return emptyList()
+            val key = SmartCleanup.key(c, match)
+            if (key.isNullOrEmpty()) emptyList() else listOf(match to key)
+        }
     }
 
     /** 兩段語音指示（zh 與 en）共用這個語言代碼；其他語言回 null＝不用雲端。 */
@@ -122,13 +145,15 @@ object CloudASR {
     @JvmOverloads
     fun makeRequest(provider: SmartCleanup.Provider, key: String, wav: ByteArray,
                     language: String, hotwords: List<String>, boundary: String = defaultBoundary(),
-                    context: String? = null): Request {
+                    context: String? = null,
+                    filename: String = "audio.wav", mimeType: String = "audio/wav"): Request {
         return when (provider) {
-            SmartCleanup.Provider.GROQ -> groqRequest(key, wav, language, hotwords, boundary, context)
+            SmartCleanup.Provider.GROQ -> groqRequest(key, wav, language, hotwords, boundary, context,
+                filename = filename, mimeType = mimeType)
             // OpenAI 跟 Groq 同一種 multipart 格式（Groq 本來就照 OpenAI 做），只換端點和模型（同 iOS／Mac）。
             SmartCleanup.Provider.OPENAI -> groqRequest(key, wav, language, hotwords, boundary, context,
-                OPENAI_ASR_ENDPOINT, OPENAI_ASR_MODEL)
-            SmartCleanup.Provider.GEMINI -> geminiRequest(key, wav, language, hotwords, true, provider, context)
+                OPENAI_ASR_ENDPOINT, OPENAI_ASR_MODEL, filename = filename, mimeType = mimeType)
+            SmartCleanup.Provider.GEMINI -> geminiRequest(key, wav, language, hotwords, true, provider, context, mimeType)
             SmartCleanup.Provider.DASHSCOPE -> dashscopeRequest(key, wav, language, hotwords, provider, context)
             SmartCleanup.Provider.CLAUDE, SmartCleanup.Provider.CUSTOM -> throw Unsupported()
         }
@@ -139,7 +164,8 @@ object CloudASR {
     private fun groqRequest(key: String, wav: ByteArray, language: String, hotwords: List<String>,
                             boundary: String, context: String? = null,
                             endpoint: String = "https://api.groq.com/openai/v1/audio/transcriptions",
-                            model: String = "whisper-large-v3"): Request {
+                            model: String = "whisper-large-v3",
+                            filename: String = "audio.wav", mimeType: String = "audio/wav"): Request {
         val body = ByteArrayOutputStream()
         fun field(name: String, value: String) {
             body.write("--$boundary\r\n".toByteArray(Charsets.UTF_8))
@@ -153,10 +179,10 @@ object CloudASR {
         field("response_format", "json")
         field("temperature", "0")
         field("prompt", prompt)
-        // file part（filename 固定 audio.wav，Content-Type audio/wav）
+        // file part（預設 audio.wav，長句壓縮時傳入 audio.m4a / audio/mp4）
         body.write("--$boundary\r\n".toByteArray(Charsets.UTF_8))
-        body.write("Content-Disposition: form-data; name=\"file\"; filename=\"audio.wav\"\r\n".toByteArray(Charsets.UTF_8))
-        body.write("Content-Type: audio/wav\r\n\r\n".toByteArray(Charsets.UTF_8))
+        body.write("Content-Disposition: form-data; name=\"file\"; filename=\"$filename\"\r\n".toByteArray(Charsets.UTF_8))
+        body.write("Content-Type: $mimeType\r\n\r\n".toByteArray(Charsets.UTF_8))
         body.write(wav)
         body.write("\r\n".toByteArray(Charsets.UTF_8))
         body.write("--$boundary--\r\n".toByteArray(Charsets.UTF_8))
@@ -205,14 +231,14 @@ object CloudASR {
 
     private fun geminiRequest(key: String, wav: ByteArray, language: String, hotwords: List<String>,
                                includeThinkingConfig: Boolean, provider: SmartCleanup.Provider,
-                               context: String? = null): Request {
+                               context: String? = null, mimeType: String = "audio/wav"): Request {
         val model = geminiAsrModel(provider)
         val generationConfig = JSONObject().put("temperature", 0)
-        if (includeThinkingConfig) generationConfig.put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
+        if (includeThinkingConfig) generationConfig.put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal"))
         val parts = JSONArray()
             .put(JSONObject().put("text", geminiInstruction(language, hotwords, context)))
             .put(JSONObject().put("inline_data", JSONObject()
-                .put("mime_type", "audio/wav")
+                .put("mime_type", mimeType)
                 .put("data", java.util.Base64.getEncoder().encodeToString(wav))))
         val body = JSONObject()
             .put("contents", JSONArray().put(JSONObject()
@@ -407,7 +433,8 @@ object CloudASR {
                    transport: Transport = HttpTransport,
                    log: Log = NO_LOG,
                    guard: Guard = Guard(::trimGuard),
-                   maxBudgetMs: Long? = null): String? {
+                   maxBudgetMs: Long? = null,
+                   fallbackProviders: List<Pair<SmartCleanup.Provider, String>> = emptyList()): String? {
         val seconds = samples.size / 16_000.0
         // 太短（< 0.25 秒）不打網路。
         if (seconds < 0.25) return null
@@ -423,51 +450,108 @@ object CloudASR {
         }
         val budgetMs = minOf((timeLimit(seconds) * 1000).toLong(), maxBudgetMs ?: Long.MAX_VALUE).coerceAtLeast(1)
         val deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(budgetMs)
-        val audio = wav(trimSilence(samples))
-        val providerId = provider.id
+        val trimmed = trimSilence(samples)
+        val wavAudio by lazy { wav(trimmed) }
+        val encodedAudio by lazy { CloudAudioEncoder.encode(trimmed) }
 
-        // 回傳型別：String＝成功文字；Outcome＝失敗分類；null＝被取消（預算用完）。
-        val future = budgetExecutor.submit<Any?> {
-            var response: Response
-            try {
-                response = transport.send(makeRequest(provider, key, audio, language, hotwords), remainingMs(deadlineNanos))
-            } catch (e: Exception) {
-                return@submit if (e is InterruptedException) null else Outcome.Transport
+        fun audioFor(target: SmartCleanup.Provider): CloudAudioEncoder.EncodedAudio =
+            if (target == SmartCleanup.Provider.DASHSCOPE) {
+                CloudAudioEncoder.EncodedAudio(wavAudio, "audio.wav", "audio/wav", compressed = false)
+            } else {
+                encodedAudio
             }
-            // Gemini 思考預算不被接受時拿掉重送一次（同一預算）。
-            if (response.code == 400 && provider == SmartCleanup.Provider.GEMINI) {
-                val retry = runCatching { geminiRequest(key, audio, language, hotwords, false, provider) }
-                    .getOrNull() ?: return@submit Outcome.Http(400)
-                try {
-                    response = transport.send(retry, remainingMs(deadlineNanos))
-                } catch (e: Exception) {
-                    return@submit if (e is InterruptedException) null else Outcome.Transport
+
+        fun shouldFailover(outcome: Outcome): Boolean = when (outcome) {
+            is Outcome.Http -> outcome.code in setOf(401, 403, 408, 429) || outcome.code in 500..599
+            Outcome.Transport -> true
+            else -> false
+        }
+
+        val candidates = buildList {
+            add(provider to key)
+            for ((backupProvider, backupKey) in fallbackProviders) {
+                if (backupProvider != provider && supports(backupProvider) && backupKey.isNotEmpty()) {
+                    add(backupProvider to backupKey)
                 }
-                if (response.code != 200) return@submit Outcome.Http(response.code)
-            } else if (response.code != 200) {
-                return@submit Outcome.Http(response.code)
-            }
-            return@submit try { parse(response.body, provider) } catch (e: Exception) {
-                if (e is Unsupported) Outcome.Error else Outcome.Malformed
             }
         }
 
-        val outcome = try {
+        // 回傳型別：Pair<SmartCleanup.Provider, Any>（String＝成功文字；Outcome＝失敗分類）；null＝被取消（預算用完）。
+        val future = budgetExecutor.submit<Pair<SmartCleanup.Provider, Any>?> {
+            for ((index, candidate) in candidates.withIndex()) {
+                val candProvider = candidate.first
+                val candKey = candidate.second
+                val candAudio = audioFor(candProvider)
+                var response: Response
+                try {
+                    response = transport.send(
+                        makeRequest(
+                            candProvider, candKey, candAudio.bytes, language, hotwords,
+                            filename = candAudio.filename, mimeType = candAudio.mimeType
+                        ),
+                        remainingMs(deadlineNanos)
+                    )
+                } catch (e: Exception) {
+                    if (e is InterruptedException) return@submit null
+                    if (index + 1 < candidates.size && remainingMs(deadlineNanos) >= 1500L) {
+                        log.record(start, System.currentTimeMillis() - start, candProvider.id, "transport", seconds, 0)
+                        continue
+                    }
+                    return@submit candProvider to Outcome.Transport
+                }
+                // Gemini 思考預算不被接受時拿掉重送一次（同一預算）。
+                if (response.code == 400 && candProvider == SmartCleanup.Provider.GEMINI) {
+                    val retry = runCatching {
+                        geminiRequest(candKey, candAudio.bytes, language, hotwords, false, candProvider, mimeType = candAudio.mimeType)
+                    }.getOrNull() ?: return@submit candProvider to Outcome.Http(400)
+                    try {
+                        response = transport.send(retry, remainingMs(deadlineNanos))
+                    } catch (e: Exception) {
+                        if (e is InterruptedException) return@submit null
+                        if (index + 1 < candidates.size && remainingMs(deadlineNanos) >= 1500L) {
+                            log.record(start, System.currentTimeMillis() - start, candProvider.id, "transport", seconds, 0)
+                            continue
+                        }
+                        return@submit candProvider to Outcome.Transport
+                    }
+                }
+                if (response.code != 200) {
+                    val failure = Outcome.Http(response.code)
+                    if (index + 1 < candidates.size && shouldFailover(failure) && remainingMs(deadlineNanos) >= 1500L) {
+                        log.record(start, System.currentTimeMillis() - start, candProvider.id, "http:${response.code}", seconds, 0)
+                        continue
+                    }
+                    return@submit candProvider to failure
+                }
+                val parsed = try {
+                    parse(response.body, candProvider)
+                } catch (e: Exception) {
+                    return@submit candProvider to if (e is Unsupported) Outcome.Error else Outcome.Malformed
+                }
+                return@submit candProvider to parsed
+            }
+            return@submit provider to Outcome.Error
+        }
+
+        val outcomePair = try {
             future.get(budgetMs, TimeUnit.MILLISECONDS)
         } catch (e: TimeoutException) {
             future.cancel(true)
-            log.record(start, System.currentTimeMillis() - start, providerId, "timeout", seconds, 0)
+            log.record(start, System.currentTimeMillis() - start, provider.id, "timeout", seconds, 0)
             return null
         } catch (e: Exception) {
-            log.record(start, System.currentTimeMillis() - start, providerId, "error", seconds, 0)
+            log.record(start, System.currentTimeMillis() - start, provider.id, "error", seconds, 0)
             return null
         }
         val elapsedMs = System.currentTimeMillis() - start
 
-        if (outcome == null) {           // 被取消 → budget 用完
-            log.record(start, elapsedMs, providerId, "timeout", seconds, 0)
+        if (outcomePair == null) {           // 被取消 → budget 用完
+            log.record(start, elapsedMs, provider.id, "timeout", seconds, 0)
             return null
         }
+        val resolvedProvider = outcomePair.first
+        val resolvedId = resolvedProvider.id
+        val outcome = outcomePair.second
         if (outcome !is String) {
             val label = when (outcome) {
                 is Outcome.Http -> "http:${outcome.code}"
@@ -475,20 +559,20 @@ object CloudASR {
                 Outcome.Malformed -> "malformed"
                 else -> "error"
             }
-            log.record(start, elapsedMs, providerId, label, seconds, 0)
+            log.record(start, elapsedMs, resolvedId, label, seconds, 0)
             return null
         }
-        val cleaned = if (provider == SmartCleanup.Provider.GEMINI) stripCodeFence(outcome) else outcome
+        val cleaned = if (resolvedProvider == SmartCleanup.Provider.GEMINI) stripCodeFence(outcome) else outcome
         val accepted = runCatching { guard.accept(cleaned, language, seconds) }.getOrNull()
         if (accepted.isNullOrEmpty()) {
-            log.record(start, elapsedMs, providerId, "empty", seconds, 0)
+            log.record(start, elapsedMs, resolvedId, "empty", seconds, 0)
             return null
         }
         if (looksLooping(accepted, seconds)) {
-            log.record(start, elapsedMs, providerId, "loop", seconds, accepted.length)
+            log.record(start, elapsedMs, resolvedId, "loop", seconds, accepted.length)
             return null
         }
-        log.record(start, elapsedMs, providerId, "ok", seconds, accepted.length)
+        log.record(start, elapsedMs, resolvedId, "ok", seconds, accepted.length)
         return accepted
     }
 

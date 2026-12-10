@@ -1,4 +1,5 @@
 import Foundation
+import UTUVOTypeCore
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -61,19 +62,51 @@ enum OnDeviceAssistant {
         return try await run(system: system, user: user)
     }
 
-    /// 翻譯成目標語言，只回翻譯。系統翻譯（已裝語言包）優先，再來 Apple Intelligence／雲端 key。
+    /// 翻譯成目標語言，只回翻譯。一條失敗就換下一條（2026-11-17 Micky：按住光球滑到英文講中文常常失敗）：
+    /// - 本機模式：系統翻譯（已裝語言包）→ Apple Intelligence／雲端 key
+    /// - 雲端模式：雲端 key（品質較好）→ Apple Intelligence → **系統翻譯**（以前雲端模式完全不試系統翻譯）
+    /// 全部失敗、而且系統翻譯是因為沒下載語言包，就把「去哪裡下載」講出來。
     @MainActor
     static func translate(_ text: String, to target: TranslationTarget, sourceRaw: String) async throws -> String {
-        if DictationRouteSettings.mode == .local, let fast = try? await FastTranslator.shared.translate(text, sourceRaw: sourceRaw, targetCode: target.code) {
-            return fast
+        try await translateChain(
+            mode: DictationRouteSettings.mode,
+            system: { try await FastTranslator.shared.translate(text, sourceRaw: sourceRaw, targetCode: target.code) },
+            model: { try await translate(text, to: target) },
+            packMissing: { await FastTranslator.shared.needsDownload(sourceRaw: sourceRaw, targetCode: target.code) })
+    }
+
+    /// 翻譯引擎的先後順序（純邏輯，單元測試直接餵假的引擎）。
+    @MainActor
+    static func translateChain(mode: DictationProcessingMode,
+                               system: @MainActor () async throws -> String,
+                               model: @MainActor () async throws -> String,
+                               packMissing: @MainActor () async -> Bool) async throws -> String {
+        func trySystem() async -> String? {
+            guard let out = try? await system(), !out.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            return out
         }
-        return try await translate(text, to: target)
+        if mode == .local, let out = await trySystem() { return out }
+        let modelError: Error
+        do {
+            let out = try await model()
+            if !out.isEmpty { return out }
+            modelError = AssistantError.emptyOutput
+        } catch {
+            if Task.isCancelled { throw CancellationError() }
+            modelError = error
+        }
+        if mode != .local, let out = await trySystem() { return out }
+        if await packMissing() { throw AssistantError.translationPackMissing }
+        throw modelError
     }
 
     /// 翻譯成目標語言，只回翻譯（LLM 路徑）。
+    /// 提示詞、包 <<< >>>、長度把關都在 core `TranslatePrompt`（三平台同一份；11-17 翻譯變成「回答」的修正）。
     static func translate(_ text: String, to target: TranslationTarget) async throws -> String {
-        let system = "你是翻譯引擎。把使用者的文字翻成\(target.zh)（\(target.en)），只輸出翻譯本身，不要解釋、不要引號。"
-        return try await run(system: system, user: text)
+        let out = TranslatePrompt.cleanOutput(try await run(system: TranslatePrompt.system(targetZh: target.zh, targetEn: target.en, targetCode: target.code),
+                                                            user: TranslatePrompt.user(text)))
+        guard TranslatePrompt.accepts(source: text, output: out, targetCode: target.code) else { throw AssistantError.notATranslation }
+        return out
     }
 
     // MARK: - 鍵盤三模式（Help me write／Speak to edit／Ask anything）
@@ -207,6 +240,8 @@ enum OnDeviceAssistant {
         case emptyOutput
         case onDeviceFailed(detail: String)
         case cloudFailed(detail: String, afterOnDevice: Bool)
+        case translationPackMissing
+        case notATranslation
 
         var errorDescription: String? {
             switch self {
@@ -220,7 +255,12 @@ enum OnDeviceAssistant {
                 return afterOnDevice
                     ? String(localized: "Apple Intelligence 和雲端都失敗：\(detail)")
                     : detail
+            case .notATranslation:
+                return String(localized: "翻譯結果不對（AI 在回答而不是翻譯），已擋下")
+            case .translationPackMissing:
+                return String(localized: "翻譯失敗：到 iPhone 設定→App→翻譯 下載語言")
             }
         }
     }
 }
+

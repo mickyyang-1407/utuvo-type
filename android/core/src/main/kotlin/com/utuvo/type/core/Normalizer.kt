@@ -393,6 +393,7 @@ class Normalizer(val options: NormalizerOptions = NormalizerOptions()) {
 
         private val correctionMarkerWords = listOf("我的意思是", "應該說", "我是說", "应该说")
         private val standaloneCorrections = listOf("啊不對", "喔不對", "哦不對", "噢不對", "不對不對", "不對", "不是不是", "不是", "說錯了", "講錯了", "说错了")
+        private val correctionInterjections = setOf('啊', '呃', '喔', '哦', '噢', '欸', '啦', '呀')
         private val copulaSubjects = listOf("這些", "那些", "這個", "那個", "我們", "你們", "他們", "她們", "它們", "這", "那", "它", "他", "她", "我", "你", "您")
         private val weekdayModifiers = listOf(
             "大後天的", "明天的", "昨天的", "後天的",
@@ -492,12 +493,15 @@ class Normalizer(val options: NormalizerOptions = NormalizerOptions()) {
                 }
             }
 
+            // 星期無法整段對齊時，不能退而只換後面的數字，否則會組出沒說過的日期（同 Swift 61a8cd8）。
+            if (oldDays.isNotEmpty() && newDays.isNotEmpty()) return null
+
             // Numeric and version tokens align when their non-numeric shape matches (48K → 96K, V3 → V4).
             // 小數是一整個值（C3，同 Swift）：44.1K → 48K、1.5倍 → 2倍、1.2 → 1.3。
             // 鐘點「3:30」也是一整個值（同 Swift，FX-6 T2）；緊貼「數字:」的數字不單獨當一個值。
             // 小數＋位值也是一整個值（同 Swift，FX-8 D2／D4）：「一點五萬」「三點五千」「兩點八百」不拆成「一點」＋「五萬」，
             // 形狀「#點#」只跟小數對齊；小數對整數（兩萬）或整點（四點）對不上＝整句照講的留著。
-            val token = Regex("""(?<![A-Za-z0-9_])(?<![0-9][:：])(?:[0-9]{1,2}[:：][0-9]{2}|[零〇一二三四五六七八九十兩两]+[點点][零〇一二三四五六七八九]{1,3}[百千萬万億亿](?![0-9零〇一二三四五六七八九十百千萬万億亿兩两])|[A-Za-z_]*[0-9]+(?:\.[0-9]+)*[A-Za-z0-9_]*|[0-9零〇一二三四五六七八九十百千萬万億亿兩两]+(?:點|点|樓|楼|層|层|號|号|塊|块|元|K|k)?)(?![A-Za-z0-9_])(?![:：][0-9])""")
+            val token = Regex("""(?<![A-Za-z0-9_])(?<![0-9][:：])(?:(?:[0-9]{1,2}|[一二三四五六七八九十]{1,2}) ?月 ?(?:[0-9]{1,2}|[一二三四五六七八九十]{1,3}) ?[號号日]|[0-9]{1,2}[:：][0-9]{2}|[零〇一二三四五六七八九十兩两]+[點点][零〇一二三四五六七八九]{1,3}[百千萬万億亿](?![0-9零〇一二三四五六七八九十百千萬万億亿兩两])|[A-Za-z_]*[0-9]+(?:\.[0-9]+)*[A-Za-z0-9_]*|[0-9零〇一二三四五六七八九十百千萬万億亿兩两]+(?:點|点|樓|楼|層|层|號|号|塊|块|元|K|k)?)(?![A-Za-z0-9_])(?![:：][0-9])""")
             val numberRun = Regex("""[0-9]+(?:\.[0-9]+)+|[0-9零〇一二三四五六七八九十百千萬万億亿兩两]+""")
             val oldTokens = token.findAll(old).toList()
             val newTokens = token.findAll(replacement).toList()
@@ -505,17 +509,18 @@ class Normalizer(val options: NormalizerOptions = NormalizerOptions()) {
                 if (startsWithWeekdayDigit(replacement, newMatch.range)) continue
                 val newToken = newMatch.value
                 val newShape = newToken.replace(numberRun, "#").lowercase()
+                val newSuffix = replacement.substring(newMatch.range.last + 1)
                 for (oldMatch in oldTokens.asReversed()) {
                     // FX-8 D1（同 Swift）：「禮拜五三點」的值是「三點」，星期幾那個字留在值外面。
                     // FX-12 C1（同 Swift）：第N 後接鐘點時，序數的一～九也留在值外面；第十N／第二十照舊。
                     val hasOrdinalClock = startsWithOrdinalClockDigit(old, oldMatch.range)
                     val oldRange = if (startsWithWeekdayDigit(old, oldMatch.range) || hasOrdinalClock)
                         (oldMatch.range.first + 1)..oldMatch.range.last else oldMatch.range
+                    monthDayCorrection(old, oldRange, newToken, newSuffix)?.let { return it }
                     val oldToken = old.substring(oldRange.first, oldRange.last + 1)
                     val oldShape = oldToken.replace(numberRun, "#").lowercase()
                     val sameNumberWithAddedUnit = newToken.startsWith(oldToken) && newToken.length > oldToken.length
                     if (oldShape != newShape && !sameNumberWithAddedUnit) continue
-                    val newSuffix = replacement.substring(newMatch.range.last + 1)
                     clockHourCorrection(old, oldRange, newToken, newSuffix)?.let { return it.result }
                     replaceAlignedToken(old, oldRange, newToken, newSuffix)?.let {
                         // C1（同 Swift）：鐘點先獨立讀完，避免序數又被數字關併入鐘點。
@@ -621,6 +626,32 @@ class Normalizer(val options: NormalizerOptions = NormalizerOptions()) {
             return ClockCorrection(joinAligned(old.substring(0, oldRange.first), "$nh:00", oldRest.substring(minutes.length), newRest))
         }
 
+        private fun monthDayCorrection(old: String, oldRange: IntRange, newToken: String, newSuffix: String): String? {
+            val oldToken = old.substring(oldRange.first, oldRange.last + 1)
+            val unit = oldToken.lastOrNull() ?: return null
+            if (unit !in "號号日") return null
+            val monthRel = oldToken.indexOf('月')
+            if (monthRel < 0 || '月' in newToken) return null
+            val replacementDay: String
+            val remainingSuffix: String
+            if (newToken.lastOrNull()?.let { it in "號号日" } == true) {
+                replacementDay = newToken
+                remainingSuffix = newSuffix
+            } else if (newSuffix.firstOrNull()?.let { it in "號号日" } == true &&
+                newToken.isNotEmpty() && newToken.all { (it in '0'..'9') || it in "零〇一二三四五六七八九十" }
+            ) {
+                replacementDay = newToken + newSuffix[0]
+                remainingSuffix = newSuffix.substring(1)
+            } else {
+                return null
+            }
+            var dayStart = oldRange.first + monthRel + 1
+            while (dayStart <= oldRange.last && old[dayStart] == ' ') dayStart++
+            return joinAligned(old.substring(0, dayStart), replacementDay, old.substring(oldRange.last + 1), remainingSuffix)
+        }
+
+        internal fun hasCorrectionCue(text: String): Boolean = findCorrection(text) != null
+
         private fun findCorrection(s: String): Triple<Int, Int, Int>? {
             val breakers = setOf('，', ',', '。', '！', '？', '!', '?', '\r', '\n')
             for (marker in standaloneCorrections) {
@@ -634,12 +665,18 @@ class Normalizer(val options: NormalizerOptions = NormalizerOptions()) {
                     var afterMarker = end
                     while (afterMarker < s.length && isCorrectionWhitespace(s[afterMarker])) afterMarker++
                     val before = beforeMarker > 0 && (s[beforeMarker - 1] == '，' || s[beforeMarker - 1] == ',')
-                    val after = afterMarker < s.length && (s[afterMarker] == '，' || s[afterMarker] == ',')
+                    // 2026-10-26 + 2026-12-10：改口詞後面常黏語氣詞（「不是喔，是96K」「不是啦，」「不對呀，」）。
+                    var probe = afterMarker
+                    while (probe < s.length && s[probe] in correctionInterjections) {
+                        probe++
+                        while (probe < s.length && isCorrectionWhitespace(s[probe])) probe++
+                    }
+                    val after = probe < s.length && (s[probe] == '，' || s[probe] == ',')
                     if (before && after) {
                         val comma = beforeMarker - 1
                         var start = comma
                         while (start > 0 && s[start - 1] !in breakers) start--
-                        if (start < comma) return Triple(start, comma, end)
+                        if (start < comma) return Triple(start, comma, probe)
                     }
                     from = end
                 }
@@ -717,8 +754,26 @@ class Normalizer(val options: NormalizerOptions = NormalizerOptions()) {
             return applyRegex(text, timeShape) { g -> if (g[0] in times) "${g[1]}:${g[2]}" else g[0] }
         }
 
+        private const val APPOINTMENT_TIME =
+            """(?:上|下|這|本)?(?:週|周|星期|禮拜)[一二三四五六日天][ ]*(?:凌晨|清晨|早上|上午|中午|下午|傍晚|晚上)?[ ]*(?:[0-9]{1,2}[:：][0-9]{2}|[0-9一二三四五六七八九十兩]{1,3}[ ]*點(?:半|[0-9零一二三四五六七八九十]{1,3}分)?)"""
+        private val revisedAppointment = Regex(
+            """^(我們|我們要|我|我跟你)?(?:原本|本來)?(?:約在|約|訂在)?($APPOINTMENT_TIME)[ ]*(碰面|見面|開會|集合|出發|交件|交片)[，,、 ]*(?:[啊喔哦欸]?[，, ]*不對[，, ]*|[，,] *)改(?:到|成|約在)?[ ]*($APPOINTMENT_TIME)(?=${'$'}|[。，,！？!?]|舊邀請|原邀請|先別|先不要|附件)"""
+        )
+
+        fun correctedAppointment(text: String): String? {
+            if ('改' !in text || '\n' in text) return null
+            val match = revisedAppointment.find(text) ?: return null
+            val subject = match.groups[1]?.value ?: ""
+            val time = match.groups[4]?.value ?: return null
+            val action = match.groups[3]?.value ?: return null
+            val rest = text.substring(match.range.last + 1)
+            val separator = rest.firstOrNull()?.let { if (it in "。，,！？!?") "" else "，" } ?: ""
+            return subject + time + action + separator + rest
+        }
+
         fun applySelfCorrection(text: String): String =
-            applyExplicitNotCorrection(repairAfterFiller(correctionMarkers(unpunctuatedCorrections(text), valueOnly = false)))
+            correctedAppointment(text)
+                ?: applyExplicitNotCorrection(repairAfterFiller(correctionMarkers(unpunctuatedCorrections(text), valueOnly = false)))
 
         /**
          * 改口詞後面沒停頓（「48k，不對是96k」）：借把關的補逗號規則，對得齊、改得掉才採用；否則原樣。同 Swift。

@@ -512,6 +512,8 @@ final class AudioCaptureSession: @unchecked Sendable {
         engine.stop()
         // 一定要在 stop 之後拆：引擎還在跑就動 graph 會踩到正在跑的 render cycle。
         detachFormatNegotiationNode()
+        // 停完立刻放掉輸入裝置（2026-11-18 P0）：藍牙耳機要等沒人開它的麥克風才會切回立體聲。
+        engine.reset()
         voiceLevel.clear()
         restoreOutputMute()
 
@@ -556,6 +558,7 @@ final class AudioCaptureSession: @unchecked Sendable {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         detachFormatNegotiationNode()
+        engine.reset()
         channelActivity.reset()
         voiceLevel.clear()
         restoreOutputMute()

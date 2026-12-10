@@ -43,6 +43,8 @@ struct HistoryListView: View {
             .background(Aurora.Backdrop())
             .scrollContentBackground(.hidden)
             .navigationTitle("歷史")
+            // iPad：分頁列已經寫著頁名，大標題又貼在最左邊、跟置中的內容對不齊——改成工具列上的小標。
+            .navigationBarTitleDisplayMode(UIDevice.current.userInterfaceIdiom == .pad ? .inline : .automatic)
             .searchable(text: $query, prompt: "搜尋歷史")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -96,6 +98,8 @@ struct HistoryListView: View {
                 reload()
             }
         }
+        // iPad：每筆紀錄收在可讀寬度置中，不要一行拉滿整個橫向螢幕。
+        .readableContentWidth(760)
     }
 
     private var list: some View {

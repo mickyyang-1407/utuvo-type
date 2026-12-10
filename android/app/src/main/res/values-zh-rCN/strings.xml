@@ -18,6 +18,7 @@
     <string name="status_todo">还没完成</string>
     <string name="try_here">试着打几个字</string>
     <string name="try_hint">点这里，按光球开始说话</string>
+    <string name="try_instructions">点下方输入框，再点光球。用键盘右上角显示的语言说一句，说完再点一次。想换语言，先点键盘上的语言标签。</string>
     <string name="orb">听写</string>
     <string name="hint_idle">点一下开始说</string>
     <string name="hint_listening">再点一下完成</string>
@@ -438,6 +439,15 @@
     <string name="smart_style_explain">精简：像 Typeless，把口语浓缩成简洁的句子、修正错字、自动列表；数字、人名、人称不会被改。忠实：每个字都保留，只拿掉赘词。只套用在云端整理；手机上的模型一律用忠实。</string>
     <string name="smart_auto_list">自动列表</string>
     <string name="smart_auto_list_explain">讲步骤、流程或几个重点时，整理成 1. 2. 3.；关掉就只分段。用 Claude 效果最好。</string>
+    <string name="smart_failover_toggle">自动备用切换</string>
+    <string name="smart_failover_explain">主服务遇到 429、5xx 或网络失败时，自动改用已保存的其他 key 服务继续整理。</string>
+    <string name="smart_preset_title">整理模式</string>
+    <string name="smart_preset_explain">按场景切换输出格式与语气；选“普通听写”保留默认口语整理效果。</string>
+    <string name="smart_preset_default">普通听写</string>
+    <string name="smart_preset_email">专业书信</string>
+    <string name="smart_preset_notes">重点条列</string>
+    <string name="smart_preset_chat">自然聊天</string>
+    <string name="smart_preset_social">社交贴文</string>
     <string name="smart_endpoint_invalid">端点须为 HTTPS，且不能包含账号密码、密钥参数或 #。</string>
     <string name="typing_keyboards_title">打字键盘</string>
     <string name="typing_keyboards_explain">语音永远是第一个。左右滑、键盘上的切换键和语音面左侧的按钮，都照这个顺序、只出现打勾的；全部取消就只剩语音。用 ↑↓ 排顺序。</string>

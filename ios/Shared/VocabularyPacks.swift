@@ -43,7 +43,7 @@ enum VocabularyPacks {
              // 站名以外全帶（23bfd10 之前的行為）；前 8 詞原本全是站名，被站名過濾後整包歸零
              defaultOn: true, seedCount: .max),
         Pack(id: "audio", name: String(localized: "音樂與音訊製作"), summary: "Atmos、Pro Tools、stem、LUFS…",
-             terms: ["Dolby Atmos", "Atmos", "Pro Tools", "Logic Pro", "Ableton", "Cubase", "Nuendo", "DaVinci Resolve",
+             terms: ["Dolby Atmos", "Atmos", "Pro Tools", "Stem Balance", "Logic Pro", "Ableton", "Cubase", "Nuendo", "DaVinci Resolve",
                      "ADM", "BWF", "binaural", "stem", "stems", "LUFS", "True Peak", "bed", "object", "renderer",
                      "mixing", "mastering", "混音", "母帶", "分軌", "錄音室", "Tonmeister", "Apple Music", "Spotify"],
              defaultOn: false),
@@ -74,6 +74,11 @@ enum VocabularyPacks {
     /// 注入測試 seam：合成 pack terms（id -> terms）。
     static func setTermsSourceForTest(_ source: PackTermsSource) {
         self.termsSource = source
+    }
+
+    /// 釋放延遲載入並快取在記憶體內的 catalog 詞表（下次用到會自動從磁碟重讀）。
+    static func clearLoadedTermsCache() {
+        termsSource.clearCache()
     }
 
     /// 重新解析並快取 catalog（設定頁 onAppear 用）；失敗時維持原值（既有三包仍可用）。

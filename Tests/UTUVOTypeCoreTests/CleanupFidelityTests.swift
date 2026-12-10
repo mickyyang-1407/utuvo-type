@@ -583,6 +583,40 @@ final class CleanupFidelityTests: XCTestCase {
 
     // MARK: - 2026-10-22 cleanup-semantics-v2：對比句不能被翻成只剩後半
 
+    func testConciseCleanupDoesNotDropProhibition() {
+        let rejected: [(String, String)] = [
+            ("這版不要送給客戶", "這版要送給客戶。"),
+            ("這版不要送給客戶", "這版送給客戶。"),
+            ("這版我不要", "這版我要。"),
+            ("這版我不要", "這版我。"),
+            ("週五下午三點……不對，週六三點。檔名是Final V4，舊版先不要寄。", "週六三點。檔名是 Final V4，舊版先要寄。"),
+            ("週五下午三點……不對，週六三點。檔名是Final V4，舊版先不要寄。", "週六三點。檔名是 Final V4，舊版先寄。"),
+            ("到Pro Tools確認Stem Balance，匯出48kHz的版本，先別改檔名。", "到 Pro Tools 確認 Stem Balance，匯出 48kHz 的版本，先改檔名。"),
+            ("舊版不要寄，也別改檔名", "舊版不要寄，也改檔名。"),
+            ("這個不能改", "這個能改。"),
+            ("這版不要送給客戶，你確認一下是不是最新版", "這版送給客戶，你確認一下是不是最新版。")
+        ]
+        for (original, cleaned) in rejected {
+            XCTAssertFalse(CleanupCandidateGate.accepts(original: original, cleaned: cleaned, relaxed: true),
+                           "不應放行丟掉禁止／否定的整理：\(original) → \(cleaned)")
+        }
+
+        let accepted: [(String, String)] = [
+            ("這版不要送給客戶", "這版，不要送給客戶。"),
+            ("這版不要不要送給客戶", "這版不要送給客戶。"),
+            ("先別改檔名", "先不要改檔名。"),
+            ("這版不要送給客戶", "這版別送給客戶。"),
+            ("週五下午三點……不對，週六三點。檔名是Final V4，舊版先不要寄。", "週六三點。檔名是 Final V4，舊版先不要寄。"),
+            ("舊版不要寄，不對，還是寄給他", "舊版還是寄給他。"),
+            ("你能不能幫我確認這是不是最新版？", "你可以幫我確認這是不是最新版？"),
+            ("這件事特別重要，跟別人說一聲", "這件事很重要，跟對方說一聲。")
+        ]
+        for (original, cleaned) in accepted {
+            XCTAssertTrue(CleanupCandidateGate.accepts(original: original, cleaned: cleaned, relaxed: true),
+                          "應放行合理的禁止保留或改寫：\(original) → \(cleaned)")
+        }
+    }
+
     func testRelaxedGateRejectsInvertedContrast() {
         let inverted: [(String, String)] = [
             ("我要的是三點不是四點", "我要的是四點。"),

@@ -70,17 +70,20 @@ enum CloudASR {
     /// `context`＝前一段的辨識結果（Q3 邊錄邊傳）。Whisper 的 prompt／Gemini 的指示都會帶它，
     /// 避免斷句處用字不一致；nil＝整段一次送（舊行為）。
     static func makeRequest(provider: SmartCleanup.Provider, key: String, wav: Data,
-                           language: String, hotwords: [String], context: String? = nil) throws -> URLRequest {
+                           language: String, hotwords: [String], context: String? = nil,
+                           filename: String = "audio.wav", mimeType: String = "audio/wav") throws -> URLRequest {
         switch provider {
         case .groq: return try makeGroqRequest(key: key, wav: wav, language: language,
-                                               hotwords: hotwords, context: context)
+                                               hotwords: hotwords, context: context,
+                                               filename: filename, mimeType: mimeType)
         case .gemini: return try makeGeminiRequest(key: key, wav: wav, language: language,
                                                    hotwords: hotwords, context: context,
-                                                   includeThinkingConfig: true)
+                                                   includeThinkingConfig: true, mimeType: mimeType)
         case .dashscope: return try makeDashscopeRequest(key: key, wav: wav, language: language,
                                                          hotwords: hotwords, context: context)
         case .openai: return WhisperAudio.openAIRequest(key: key, wav: wav, language: language,
-                                                        hotwords: hotwords, context: context)
+                                                        hotwords: hotwords, context: context,
+                                                        filename: filename, mimeType: mimeType)
         case .claude, .custom:
             throw NSError(domain: "CloudASR", code: -1,
                           userInfo: [NSLocalizedDescriptionKey: String(localized: "自訂服務不支援雲端辨識")])
@@ -88,8 +91,10 @@ enum CloudASR {
     }
 
     private static func makeGroqRequest(key: String, wav: Data, language: String, hotwords: [String],
-                                    context: String? = nil) throws -> URLRequest {
-        WhisperAudio.groqRequest(key: key, wav: wav, language: language, hotwords: hotwords, context: context)
+                                    context: String? = nil,
+                                    filename: String = "audio.wav", mimeType: String = "audio/wav") throws -> URLRequest {
+        WhisperAudio.groqRequest(key: key, wav: wav, language: language, hotwords: hotwords, context: context,
+                                 filename: filename, mimeType: mimeType)
     }
 
     private static func isSimplifiedChinese(_ language: String) -> Bool {
@@ -98,20 +103,20 @@ enum CloudASR {
 
     private static func makeGeminiRequest(key: String, wav: Data, language: String,
                                           hotwords: [String], context: String? = nil,
-                                          includeThinkingConfig: Bool) throws -> URLRequest {
+                                          includeThinkingConfig: Bool,
+                                          mimeType: String = "audio/wav") throws -> URLRequest {
         let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(SmartCleanup.Provider.gemini.defaultModel):generateContent")!
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let langCode = languageCode(for: language) ?? "zh"
         let instruction = geminiInstruction(originalLanguage: language, hotwords: hotwords, context: context)
         var generationConfig: [String: Any] = ["temperature": 0]
-        if includeThinkingConfig { generationConfig["thinkingConfig"] = ["thinkingBudget": 0] }
+        if includeThinkingConfig { generationConfig["thinkingConfig"] = ["thinkingLevel": "minimal"] }
         let body: [String: Any] = [
             "contents": [["role": "user",
                           "parts": [["text": instruction],
-                                    ["inline_data": ["mime_type": "audio/wav", "data": wav.base64EncodedString()]]]]],
+                                    ["inline_data": ["mime_type": mimeType, "data": wav.base64EncodedString()]]]]],
             "generationConfig": generationConfig
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
@@ -235,7 +240,7 @@ enum CloudASR {
 
     /// 預算內每次嘗試的結果：成功帶文字、失敗帶分類（給 log 與測試用）。
     enum Outcome: Error, Sendable {
-        case transport
+        case transport(VoiceFailure)
         case http(Int)
         case malformed
 
@@ -251,80 +256,186 @@ enum CloudASR {
     typealias Log = @Sendable (_ start: Date, _ elapsedMs: Int, _ provider: String,
                                _ outcome: String, _ audioSeconds: Double, _ outputChars: Int) -> Void
 
+    /// Returns backup ASR `(provider, key)` pairs according to `SmartCleanup.fallbackProviderSetting`.
+    static func configuredBackups(excluding primary: SmartCleanup.Provider) -> [(SmartCleanup.Provider, String)] {
+        let setting = SmartCleanup.fallbackProviderSetting
+        let asrOrder = CloudFailoverPolicy.defaultASROrder + [SmartCleanup.Provider.dashscope.rawValue]
+        let candidateIDs = CloudFailoverPolicy.orderedCandidates(
+            primary: primary.rawValue,
+            fallbackSetting: setting,
+            order: asrOrder,
+            hasKey: { raw in
+                guard let candidate = SmartCleanup.Provider(rawValue: raw), supports(candidate) else { return false }
+                return !SmartCleanup.key(for: candidate).isEmpty
+            }
+        ).dropFirst()
+        return candidateIDs.compactMap { raw in
+            guard let candidate = SmartCleanup.Provider(rawValue: raw), supports(candidate) else { return nil }
+            let key = SmartCleanup.key(for: candidate)
+            return key.isEmpty ? nil : (candidate, key)
+        }
+    }
+
+    private struct AttemptLog: Sendable {
+        let elapsedMs: Int
+        let provider: String
+        let outcome: String
+        let outputChars: Int
+    }
+
+    private struct BudgetOutcome: Sendable {
+        let result: Result<String, ProviderFailure>
+        let logs: [AttemptLog]
+    }
+
+    private struct ProviderFailure: Error, Sendable {
+        let provider: SmartCleanup.Provider
+        let outcome: Outcome
+    }
+
+    private static func shouldFailover(_ outcome: Outcome) -> Bool {
+        switch outcome {
+        case .http(let code): return CloudFailoverPolicy.shouldFailover(httpStatus: code)
+        case .transport: return true
+        case .malformed: return false
+        }
+    }
+
+    private static func attempt(trimmed: [Float], language: String, hotwords: [String],
+                                provider: SmartCleanup.Provider, key: String,
+                                wavData: Data, compressed: CloudAudioEncoder.EncodedAudio,
+                                budget: CleanupBudget,
+                                transport: @escaping SmartCleanup.Transport) async throws -> Result<String, Outcome> {
+        let encoded = provider == .dashscope
+            ? CloudAudioEncoder.EncodedAudio(data: wavData, filename: "audio.wav", mimeType: "audio/wav", compressed: false)
+            : compressed
+        try budget.check()
+        let request = try makeRequest(provider: provider, key: key, wav: encoded.data,
+                                      language: language, hotwords: hotwords,
+                                      filename: encoded.filename, mimeType: encoded.mimeType)
+        let data: Data
+        let response: URLResponse
+        do { (data, response) = try await transport(request) }
+        catch { return .failure(.transport(VoiceFailure.cloudTransportFailure(error))) }
+        try budget.check()
+
+        if let http = response as? HTTPURLResponse {
+            if http.statusCode == 400, provider == .gemini {
+                // Gemini 思考預算不被接受時拿掉重送一次（同一預算）。
+                let retry = try makeGeminiRequest(key: key, wav: encoded.data, language: language,
+                                                  hotwords: hotwords, includeThinkingConfig: false,
+                                                  mimeType: encoded.mimeType)
+                let data2: Data
+                let response2: URLResponse
+                do { (data2, response2) = try await transport(retry) }
+                catch { return .failure(.transport(VoiceFailure.cloudTransportFailure(error))) }
+                try budget.check()
+                if let http2 = response2 as? HTTPURLResponse, http2.statusCode != 200 {
+                    return .failure(.http(http2.statusCode))
+                }
+                do { return .success(try parse(data2, provider: provider)) }
+                catch { return .failure(.malformed) }
+            }
+            if http.statusCode != 200 { return .failure(.http(http.statusCode)) }
+        }
+
+        do { return .success(try parse(data, provider: provider)) }
+        catch { return .failure(.malformed) }
+    }
+
     static func transcribe(_ samples: [Float], language: String, hotwords: [String],
                            provider: SmartCleanup.Provider, key: String,
+                           fallbackProviders: [(SmartCleanup.Provider, String)] = [],
                            transport: @escaping SmartCleanup.Transport = { try await StrictCleanupSession.shared.send($0) },
                            log: Log = defaultLog) async -> String? {
+        let result = await transcribeResult(samples, language: language, hotwords: hotwords, provider: provider,
+                                            key: key, fallbackProviders: fallbackProviders,
+                                            transport: transport, log: log)
+        return try? result.get()
+    }
+
+    static func transcribeResult(_ samples: [Float], language: String, hotwords: [String],
+                                 provider: SmartCleanup.Provider, key: String,
+                                 fallbackProviders: [(SmartCleanup.Provider, String)] = [],
+                                 transport: @escaping SmartCleanup.Transport = { try await StrictCleanupSession.shared.send($0) },
+                                 log: Log = defaultLog) async -> Result<String, VoiceFailure> {
         let seconds = Double(samples.count) / 16_000
         // 太短（< 0.25 秒）不打網路。
-        if seconds < 0.25 { return nil }
+        if seconds < 0.25 { return .failure(.cloudRecognitionFailed) }
         // 百鍊 base64 後上限 10 MB，其他家 5 分鐘；逾時一律不打。
         let maxSeconds: Double = provider == .dashscope ? 210 : 300
-        if seconds > maxSeconds { return nil }
+        if seconds > maxSeconds { return .failure(.cloudRecognitionFailed) }
 
         let start = Date()
-        let budget = CleanupBudget(seconds: timeLimit(seconds: seconds))
-        let audio = wav(trimSilence(samples))
+        let totalLimit = timeLimit(seconds: seconds)
+        let budget = CleanupBudget(seconds: totalLimit)
+        let trimmed = trimSilence(samples)
+        let wavData = wav(trimmed)
+        let compressed = CloudAudioEncoder.encode(trimmed)
 
         do {
-            let outcome = try await budget.run { () -> Result<String, Outcome>? in
-                try budget.check()
-                let request = try makeRequest(provider: provider, key: key, wav: audio,
-                                              language: language, hotwords: hotwords)
-                let data: Data
-                let response: URLResponse
-                do { (data, response) = try await transport(request) }
-                catch { return .failure(.transport) }
-                try budget.check()
-
-                if let http = response as? HTTPURLResponse {
-                    if http.statusCode == 400, provider == .gemini {
-                        // Gemini 思考預算不被接受時拿掉重送一次（同一預算）。
-                        let retry = try makeGeminiRequest(key: key, wav: audio, language: language,
-                                                          hotwords: hotwords, includeThinkingConfig: false)
-                        let data2: Data
-                        let response2: URLResponse
-                        do { (data2, response2) = try await transport(retry) }
-                        catch { return .failure(.transport) }
-                        try budget.check()
-                        if let http2 = response2 as? HTTPURLResponse, http2.statusCode != 200 {
-                            return .failure(.http(http2.statusCode))
-                        }
-                        do { return .success(try parse(data2, provider: provider)) }
-                        catch { return .failure(.malformed) }
-                    }
-                    if http.statusCode != 200 { return .failure(.http(http.statusCode)) }
+            let outcome = try await budget.run { () -> BudgetOutcome? in
+                var candidates: [(SmartCleanup.Provider, String)] = [(provider, key)]
+                for (backupProvider, backupKey) in fallbackProviders where backupProvider != provider && supports(backupProvider) && !backupKey.isEmpty {
+                    candidates.append((backupProvider, backupKey))
                 }
+                var logs: [AttemptLog] = []
 
-                do { return .success(try parse(data, provider: provider)) }
-                catch { return .failure(.malformed) }
+                for (index, candidate) in candidates.enumerated() {
+                    let result = try await attempt(trimmed: trimmed, language: language, hotwords: hotwords,
+                                                   provider: candidate.0, key: candidate.1,
+                                                   wavData: wavData, compressed: compressed,
+                                                   budget: budget, transport: transport)
+                    switch result {
+                    case .success(var cleaned):
+                        if candidate.0 == .gemini { cleaned = stripCodeFence(cleaned) }
+                        guard let text = TranscriptGuard.clean(cleaned, language: language), !text.isEmpty else {
+                            let elapsedMs = Int(Date().timeIntervalSince(start) * 1000)
+                            logs.append(AttemptLog(elapsedMs: elapsedMs, provider: candidate.0.rawValue, outcome: "empty", outputChars: 0))
+                            return BudgetOutcome(result: .failure(ProviderFailure(provider: candidate.0, outcome: .malformed)), logs: logs)
+                        }
+                        if TranscriptGuard.looksLooping(text, seconds: seconds) {
+                            let elapsedMs = Int(Date().timeIntervalSince(start) * 1000)
+                            logs.append(AttemptLog(elapsedMs: elapsedMs, provider: candidate.0.rawValue, outcome: "loop", outputChars: text.count))
+                            return BudgetOutcome(result: .failure(ProviderFailure(provider: candidate.0, outcome: .malformed)), logs: logs)
+                        }
+                        let elapsedMs = Int(Date().timeIntervalSince(start) * 1000)
+                        logs.append(AttemptLog(elapsedMs: elapsedMs, provider: candidate.0.rawValue, outcome: "ok", outputChars: text.count))
+                        return BudgetOutcome(result: .success(text), logs: logs)
+                    case .failure(let reason):
+                        let elapsed = Date().timeIntervalSince(start)
+                        let remaining = totalLimit - elapsed
+                        let elapsedMs = Int(elapsed * 1000)
+                        if index + 1 < candidates.count, shouldFailover(reason), remaining >= 2.0 {
+                            logs.append(AttemptLog(elapsedMs: elapsedMs, provider: candidate.0.rawValue, outcome: reason.logValue, outputChars: 0))
+                            continue
+                        }
+                        logs.append(AttemptLog(elapsedMs: elapsedMs, provider: candidate.0.rawValue, outcome: reason.logValue, outputChars: 0))
+                        return BudgetOutcome(result: .failure(ProviderFailure(provider: candidate.0, outcome: reason)), logs: logs)
+                    }
+                }
+                return BudgetOutcome(result: .failure(ProviderFailure(provider: provider, outcome: .malformed)), logs: logs)
             }
 
             let elapsedMs = Int(Date().timeIntervalSince(start) * 1000)
-            switch outcome {
-            case .none:
+            guard let outcome else {
                 // budget.run 因為預算用完或 cancellation 解析為 nil → 當成逾時／取消。
                 if Task.isCancelled {
                     log(start, elapsedMs, provider.rawValue, "cancelled", seconds, 0)
                 } else {
                     log(start, elapsedMs, provider.rawValue, "timeout", seconds, 0)
                 }
-                return nil
-            case .some(.failure(let reason)):
-                log(start, elapsedMs, provider.rawValue, reason.logValue, seconds, 0)
-                return nil
-            case .some(.success(var cleaned)):
-                if provider == .gemini { cleaned = stripCodeFence(cleaned) }
-                guard let text = TranscriptGuard.clean(cleaned, language: language), !text.isEmpty else {
-                    log(start, elapsedMs, provider.rawValue, "empty", seconds, 0)
-                    return nil
-                }
-                if TranscriptGuard.looksLooping(text, seconds: seconds) {
-                    log(start, elapsedMs, provider.rawValue, "loop", seconds, text.count)
-                    return nil
-                }
-                log(start, elapsedMs, provider.rawValue, "ok", seconds, text.count)
-                return text
+                return .failure(.cloudRecognitionFailed)
+            }
+            for entry in outcome.logs {
+                log(start, entry.elapsedMs, entry.provider, entry.outcome, seconds, entry.outputChars)
+            }
+            switch outcome.result {
+            case .failure(let providerFailure):
+                if case .transport(let failure) = providerFailure.outcome { return .failure(failure) }
+                return .failure(.cloudRecognitionFailed)
+            case .success(let text):
+                return .success(text)
             }
         } catch {
             let elapsedMs = Int(Date().timeIntervalSince(start) * 1000)
@@ -335,7 +446,7 @@ enum CloudASR {
             } else {
                 log(start, elapsedMs, provider.rawValue, "error", seconds, 0)
             }
-            return nil
+            return .failure(.cloudRecognitionFailed)
         }
     }
 

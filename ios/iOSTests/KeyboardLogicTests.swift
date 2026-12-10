@@ -158,6 +158,31 @@ final class KeyboardLogicTests: XCTestCase {
                        "介面顯示名跟著介面語言走（跟產品同一條解析路徑，測試主機語言不影響紅綠）")
     }
 
+    /// 11-13 Micky：iPad 桌面模式的 Muse 把第三方鍵盤的換行當送出。只換行用 U+2028，偵測「換行後整框清空」。
+    func testNewlineGuardDetectsHostThatSendsOnNewline() {
+        XCTAssertEqual(NewlineGuard.softLineBreak.unicodeScalars.map(\.value), [0x2028])
+        XCTAssertNotEqual(NewlineGuard.softLineBreak, "\n")
+        XCTAssertFalse(NewlineGuard.softLineBreak.contains("\n"))
+        // 只在按鍵寫「換行」時盯：送出／搜尋鍵本來就該送出。
+        XCTAssertTrue(NewlineGuard.watchesReturn(nil))
+        XCTAssertTrue(NewlineGuard.watchesReturn(.default))
+        XCTAssertFalse(NewlineGuard.watchesReturn(.send))
+        XCTAssertFalse(NewlineGuard.watchesReturn(.search))
+        // 被送出：原本有字、同一個框、換行後整框空了。
+        XCTAssertTrue(NewlineGuard.hostSentOnNewline(before: "第一行", nowBefore: "", nowAfter: nil, sameDocument: true))
+        XCTAssertTrue(NewlineGuard.hostSentOnNewline(before: "hi", nowBefore: nil, nowAfter: "", sameDocument: true))
+        // 正常換行：游標前多了一行。
+        XCTAssertFalse(NewlineGuard.hostSentOnNewline(before: "第一行", nowBefore: "第一行\n", nowAfter: nil, sameDocument: true))
+        // 本來就是空框（換行後還是空的）不算。
+        XCTAssertFalse(NewlineGuard.hostSentOnNewline(before: "", nowBefore: "", nowAfter: nil, sameDocument: true))
+        XCTAssertFalse(NewlineGuard.hostSentOnNewline(before: " \n", nowBefore: "", nowAfter: nil, sameDocument: true))
+        XCTAssertFalse(NewlineGuard.hostSentOnNewline(before: nil, nowBefore: "", nowAfter: nil, sameDocument: true))
+        // 換到另一個框（例如提醒事項換行＝新的一條）不算。
+        XCTAssertFalse(NewlineGuard.hostSentOnNewline(before: "買牛奶", nowBefore: "", nowAfter: nil, sameDocument: false))
+        // 游標後面還有字＝沒被清空。
+        XCTAssertFalse(NewlineGuard.hostSentOnNewline(before: "第一行", nowBefore: "", nowAfter: "第二行", sameDocument: true))
+    }
+
     func testReturnKeyLabels() {
         // 驗的是「returnKeyType 映射到哪一句」，不是句子長什麼樣——測試主機語言不該決定這條測試的紅綠。
         assertLocalizedEquals("送出", ReturnKeyLabel.text(for: .send))

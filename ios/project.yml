@@ -32,8 +32,8 @@ settings:
     SWIFT_VERSION: "6.0"
     DEVELOPMENT_TEAM: "RPNT54P79S"
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "0.3.3"
-    CURRENT_PROJECT_VERSION: "45"
+    MARKETING_VERSION: "0.3.9"
+    CURRENT_PROJECT_VERSION: "63"
     # LiteRT-LM 官方 xcframework 的模擬器只有 arm64（2026-10-11）；generic 模擬器建置不要再連 x86_64。
     "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
 
@@ -50,6 +50,9 @@ targets:
       # 2026-09-20 runtime 票：可選專業詞庫（catalog.json + six pack .txt；CONTRACT-V2 schema 2）。
       # folder reference — xcodegen 會建 blue folder，runtime 端從 Bundle.main/vocabulary/ 讀。
       - path: ../data/vocabulary
+        type: folder
+      # 系統「設定 → UTUVO Type」第一層引導（只給主 app，不給鍵盤 extension）
+      - path: Settings.bundle
         type: folder
     dependencies:
       - package: UTUVOType
@@ -73,6 +76,8 @@ targets:
         CFBundleDevelopmentRegion: zh-Hant
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # 2026-11-12 iPad 版：iPhone 照舊只直式；iPad 四個方向都要（沒有 UIRequiresFullScreen 時 iPad 多工規定四向都支援）。
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSMicrophoneUsageDescription: "UTUVO Type 在你聽寫、或從 UTUVO Type 鍵盤開啟語音時使用麥克風，把語音轉成文字。"
         NSSpeechRecognitionUsageDescription: "UTUVO Type 使用 iOS 語音辨識把你的口述轉成文字。"
         ITSAppUsesNonExemptEncryption: false
@@ -86,8 +91,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.utuvo.type.ios
-        # 首發只上 iPhone（iPad 版面與鍵盤沒驗過；之後要上改 "1,2" 並補 iPad 截圖）。要寫在每個 target 才生效。
-        TARGETED_DEVICE_FAMILY: "1"
+        # 2026-11-12 起 iPhone＋iPad 通用（原本只上 iPhone，iPad 跑成放大的 iPhone 窄窗、不能轉橫）。
+        # 送審前要補 13 吋 iPad 截圖。要寫在每個 target 才生效。
+        TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
 
@@ -130,8 +136,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.utuvo.type.ios.keyboard
-        # 首發只上 iPhone（iPad 版面與鍵盤沒驗過；之後要上改 "1,2" 並補 iPad 截圖）。要寫在每個 target 才生效。
-        TARGETED_DEVICE_FAMILY: "1"
+        # 2026-11-12 起 iPhone＋iPad 通用（原本只上 iPhone，iPad 跑成放大的 iPhone 窄窗、不能轉橫）。
+        # 送審前要補 13 吋 iPad 截圖。要寫在每個 target 才生效。
+        TARGETED_DEVICE_FAMILY: "1,2"
         # 與 legacy host-arbiter shim 保持建置相容；目前送審版本只使用公開 API。
         SWIFT_OBJC_BRIDGING_HEADER: Keyboard/UTUVOKeyboard-Bridging-Header.h
 

@@ -11,8 +11,8 @@ android {
         applicationId = "com.utuvo.type"
         minSdk = 29
         targetSdk = 36
-        versionCode = 15
-        versionName = "0.3.9"
+        versionCode = 20
+        versionName = "0.3.14"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -36,6 +36,10 @@ android {
     androidResources { noCompress += "txt" }
     // 0c 重排模型（ORT 格式）直接 mmap，不壓縮。
     androidResources { noCompress += "ort" }
+
+    // Google Play 的 AAB 預設依手機系統語言只下發一種介面字串；App 內有自己的介面語言選單
+    // （繁／简／EN），所以三種語言都要留在主套件裡，否則在 App 內切語言會沒有字可換。
+    bundle { language { enableSplit = false } }
 
     buildTypes {
         release {

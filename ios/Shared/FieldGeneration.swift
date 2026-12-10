@@ -26,3 +26,30 @@ struct FieldGeneration: Equatable, Sendable {
         return documentIdentifier == currentIdentifier
     }
 }
+
+enum FieldChangeRecovery {
+    /// 使用者在整理期間切換輸入欄位時，不把字插進錯誤欄位，但若未關閉歷史保留，仍存進歷史讓使用者找得到。
+    @discardableResult
+    static func recover(
+        raw: String,
+        cleaned: String,
+        duration: Double?,
+        retentionPolicy: RetentionPolicy = RetentionSettings.policy,
+        store: HistoryStore = .shared
+    ) -> Bool {
+        let trimmedCleaned = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedRaw = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let textToSave = trimmedCleaned.isEmpty ? trimmedRaw : trimmedCleaned
+        guard !textToSave.isEmpty, retentionPolicy != .none else { return false }
+        store.append(
+            DictationRecord(
+                raw: trimmedRaw.isEmpty ? textToSave : trimmedRaw,
+                cleaned: textToSave,
+                source: .keyboard,
+                duration: duration
+            ),
+            retentionPolicy: retentionPolicy
+        )
+        return true
+    }
+}

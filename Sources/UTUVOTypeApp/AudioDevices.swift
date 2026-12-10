@@ -104,6 +104,31 @@ enum AudioDeviceCatalog {
         return value == kAudioDeviceTransportTypeBluetooth || value == kAudioDeviceTransportTypeBluetoothLE
     }
 
+    /// 麥克風候選清單（含連接方式），給 `MicrophoneRouting` 挑輸入裝置用。
+    static func inputCandidates() -> [MicrophoneCandidate] {
+        let defaultUID = defaultInputUID()
+        return deviceIDs().compactMap { deviceID in
+            guard channelCount(deviceID: deviceID, scope: kAudioObjectPropertyScopeInput) > 0,
+                  let uid = stringProperty(kAudioDevicePropertyDeviceUID, deviceID: deviceID),
+                  let name = stringProperty(kAudioObjectPropertyName, deviceID: deviceID) else { return nil }
+            return MicrophoneCandidate(uid: uid, name: name,
+                                       transport: .init(coreAudio: transportType(deviceID: deviceID)),
+                                       isDefault: uid == defaultUID)
+        }
+    }
+
+    private static func transportType(deviceID: AudioDeviceID) -> UInt32 {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyTransportType,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var value: UInt32 = 0
+        var dataSize = UInt32(MemoryLayout<UInt32>.size)
+        guard AudioObjectGetPropertyData(deviceID, &address, 0, nil, &dataSize, &value) == noErr else { return 0 }
+        return value
+    }
+
     static func outputMuted(uid: String) -> Bool? {
         guard let deviceID = deviceID(for: uid) else { return nil }
         return muteProperty(deviceID: deviceID)
@@ -277,5 +302,95 @@ enum AudioDeviceCatalog {
             AudioObjectGetPropertyData(deviceID, &address, 0, nil, &dataSize, pointer)
         }
         return status == noErr ? value != 0 : nil
+    }
+
+    /// 對齊 Typeless「偵測到更好的麥克風」提示：
+    /// 目前作用中的麥克風是內建或藍牙、而系統上接有外接 USB／獨立麥克風時，回傳第一支建議切換的外接麥克風。
+    static func betterMicrophoneSuggestion(currentUID: String?, candidates: [MicrophoneCandidate]) -> MicrophoneCandidate? {
+        let trimmedUID = currentUID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let active: MicrophoneCandidate? = !trimmedUID.isEmpty
+            ? candidates.first(where: { $0.uid == trimmedUID })
+            : candidates.first(where: { $0.isDefault })
+        guard let active, active.transport == .builtIn || active.transport == .bluetooth else {
+            return nil
+        }
+        if let usb = candidates.first(where: { $0.transport == .usb && $0.uid != active.uid }) {
+            return usb
+        }
+        return candidates.first(where: {
+            $0.transport == .other && $0.uid != active.uid && !$0.name.localizedCaseInsensitiveContains("iPhone")
+        })
+    }
+}
+
+/// 一支麥克風與它的連接方式（只用來決定要不要避開藍牙耳機麥克風）。
+struct MicrophoneCandidate: Hashable, Sendable {
+    enum Transport: Hashable, Sendable {
+        case builtIn, usb, bluetooth, virtual, other
+
+        init(coreAudio value: UInt32) {
+            switch value {
+            case kAudioDeviceTransportTypeBuiltIn: self = .builtIn
+            case kAudioDeviceTransportTypeUSB: self = .usb
+            case kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE: self = .bluetooth
+            case kAudioDeviceTransportTypeVirtual, kAudioDeviceTransportTypeAggregate,
+                 kAudioDeviceTransportTypeAutoAggregate: self = .virtual
+            default: self = .other
+            }
+        }
+    }
+
+    let uid: String
+    let name: String
+    let transport: Transport
+    let isDefault: Bool
+}
+
+/// 這次錄音要用哪一支麥克風（2026-11-18 Micky P0：開 Type 聽寫，藍牙耳機被切成「電話模式」）。
+///
+/// macOS 只要有 App 開藍牙耳機的**麥克風**，耳機就從 A2DP（立體聲高音質）切到 HFP
+/// （單聲道、16／24 kHz 的通話音質），講完還要幾秒才切回來。Type 閒置時本來就不開麥克風；
+/// 會切過去，是因為「系統預設」麥克風在耳機連上時常被系統換成耳機自己的麥克風。
+///
+/// 規則：
+/// 1. 使用者在設定裡**指定**的麥克風還在 → 照用（就算是藍牙，那是他自己選的）。
+/// 2. 指定的那支不在了（例如 USB 麥克風拔掉）→ 改走自動，不再直接報錯。
+/// 3. 自動：預設麥克風是藍牙、而且「保持藍牙耳機音質」開著 → 改用別的實體麥克風
+///    （內建 > USB > 其他；虛擬／聚集裝置不算）。找不到別支才只好用藍牙。
+enum MicrophoneRouting {
+    struct Decision: Equatable, Sendable {
+        /// nil＝照系統預設（不另外指定裝置）。
+        var uid: String?
+        /// 原本會用藍牙耳機麥克風，改用了別支。
+        var avoidedBluetooth = false
+        /// 只剩藍牙耳機麥克風可用：這次錄音耳機會短暫變成通話音質。
+        var onlyBluetoothAvailable = false
+        /// 設定裡指定的麥克風不在了，改走自動。
+        var preferredMissing = false
+    }
+
+    static func resolve(preferredUID: String, keepHeadphoneQuality: Bool,
+                        candidates: [MicrophoneCandidate]) -> Decision {
+        var decision = Decision()
+        if !preferredUID.isEmpty {
+            if candidates.contains(where: { $0.uid == preferredUID }) {
+                decision.uid = preferredUID
+                return decision
+            }
+            decision.preferredMissing = true
+        }
+        guard let systemDefault = candidates.first(where: { $0.isDefault }),
+              systemDefault.transport == .bluetooth else { return decision }
+        guard keepHeadphoneQuality else { return decision }
+        let rank: [MicrophoneCandidate.Transport] = [.builtIn, .usb, .other]
+        for transport in rank {
+            if let pick = candidates.first(where: { $0.transport == transport }) {
+                decision.uid = pick.uid
+                decision.avoidedBluetooth = true
+                return decision
+            }
+        }
+        decision.onlyBluetoothAvailable = true
+        return decision
     }
 }

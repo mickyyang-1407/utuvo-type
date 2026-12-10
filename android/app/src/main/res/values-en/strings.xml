@@ -14,6 +14,7 @@
     <string name="status_todo">Not set up</string>
     <string name="try_here">Try it here</string>
     <string name="try_hint">Tap here, then tap the orb to start</string>
+    <string name="try_instructions">Tap the field below, then tap the orb. Say a sentence in the language shown at the top right of the keyboard, then tap again to finish. Tap the language badge to switch.</string>
 
     <string name="orb">Dictate</string>
     <string name="hint_idle">Tap to start</string>
@@ -453,6 +454,15 @@
     <string name="smart_style_explain">Concise: like Typeless, tightens speech into clean sentences, fixes misheard words and makes lists; numbers, names and who-said-what stay unchanged. Faithful: keeps every word and only removes fillers. Applies to cloud cleanup; the on-device model always uses Faithful.</string>
     <string name="smart_auto_list">Auto lists</string>
     <string name="smart_auto_list_explain">When you talk through steps or key points, format them as 1. 2. 3.; off keeps paragraphs. Works best with Claude.</string>
+    <string name="smart_failover_toggle">Auto backup failover</string>
+    <string name="smart_failover_explain">When the primary provider fails with 429, 5xx, or a network error, automatically retry using another saved key.</string>
+    <string name="smart_preset_title">Cleanup mode</string>
+    <string name="smart_preset_explain">Adjust tone and formatting for the task; Standard keeps default dictation cleanup.</string>
+    <string name="smart_preset_default">Standard</string>
+    <string name="smart_preset_email">Professional email</string>
+    <string name="smart_preset_notes">Bullet notes</string>
+    <string name="smart_preset_chat">Casual chat</string>
+    <string name="smart_preset_social">Social post</string>
     <string name="smart_endpoint_invalid">Use an HTTPS endpoint without credentials, key parameters or a fragment.</string>
     <string name="typing_keyboards_title">Typing keyboards</string>
     <string name="typing_keyboards_explain">Voice always comes first. Swiping, the switch key and the buttons on the left of the voice keyboard follow this order and show only the checked ones; uncheck them all to keep voice only. Use ↑↓ to reorder.</string>

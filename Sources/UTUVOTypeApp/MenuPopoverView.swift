@@ -63,6 +63,9 @@ struct MenuPopoverView: View {
                     }
                     statusCard
                     modeGrid
+                    if preferences.cleanupEnabled {
+                        cleanupPresetBar
+                    }
                     primaryAction
                     quickActions
                     shortcutsCard
@@ -619,12 +622,37 @@ struct MenuPopoverView: View {
         .disabled(model.isRecording || model.isProcessing)
     }
 
+    private var cleanupPresetBar: some View {
+        HStack(spacing: 8) {
+            Label(preferences.tr("整理模式", "Mode"), systemImage: "wand.and.stars")
+                .font(AppBrand.ui(11, weight: .semibold))
+                .foregroundStyle(AppBrand.retroMuted)
+            Spacer()
+            Picker("", selection: $preferences.activeCleanupPresetID) {
+                ForEach(preferences.allCleanupPresets) { preset in
+                    Text(preset.localizedName(zh: preferences.isChineseUI)).tag(preset.id)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .popoverCard(cornerRadius: 12)
+    }
+
     private var recentResult: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Label(preferences.tr("最近結果", "Recent result"), systemImage: "text.alignleft")
                     .font(.subheadline.weight(.semibold))
                 Spacer()
+                if model.canUndoLastDictation {
+                    Button(preferences.tr("還原貼上", "Undo paste")) { _ = model.undoLastDictation() }
+                        .font(.caption.weight(.medium))
+                        .buttonStyle(.borderless)
+                }
                 Button(preferences.tr("複製", "Copy")) { model.copyLastOutput() }
                     .font(.caption.weight(.medium))
                     .buttonStyle(.borderless)

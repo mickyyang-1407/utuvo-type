@@ -41,6 +41,12 @@ extension View {
         }
     }
 
+    /// iPad／寬視窗：清單與表單收在可讀寬度置中（Apple 自家 iPad app 的做法），
+    /// 不讓一列拉滿 1,300 pt。iPhone（compact 寬度）完全不動。
+    func readableContentWidth(_ maxWidth: CGFloat = 720) -> some View {
+        modifier(ReadableContentWidth(maxWidth: maxWidth))
+    }
+
     /// 內容卡片：實心、不描邊、連續圓角。
     func auroraCard(cornerRadius: CGFloat = 22, padding: CGFloat = 16) -> some View {
         modifier(AuroraCard(cornerRadius: cornerRadius, padding: padding))
@@ -62,6 +68,22 @@ extension View {
         } else {
             self.buttonStyle(.bordered)
         }
+    }
+}
+
+struct ReadableContentWidth: ViewModifier {
+    var maxWidth: CGFloat
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        // 量的是外框寬度；邊距＝多出來的一半。iPhone（compact）或多出來不夠寬時傳 nil＝系統預設邊距
+        //（傳 0 會把 iPhone 設定頁的卡片邊距整個吃掉、貼齊螢幕邊——11-12 回歸比對抓到）。
+        let extra = (width - maxWidth) / 2
+        let margin: CGFloat? = sizeClass == .regular && extra >= 24 ? extra : nil
+        content
+            .contentMargins(.horizontal, margin, for: .scrollContent)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 }
 

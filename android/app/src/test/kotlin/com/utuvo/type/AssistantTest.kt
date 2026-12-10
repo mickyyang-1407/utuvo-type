@@ -259,7 +259,43 @@ class AssistantTest {
         val s = Assistant.translateSystem("日文", "Japanese")
         assertTrue(s.contains("日文"))
         assertTrue(s.contains("Japanese"))
-        assertTrue(s.contains("只輸出翻譯本身"))
+        assertTrue(s.contains("只輸出譯文"))
+        assertTrue(s.contains("不要回答"))
+    }
+
+    /** 11-17：模型去回答而不是翻譯（iOS 實測最長 623 字）要被擋；正常譯文要過。 */
+    @Test
+    fun translationGateBlocksAnswersAndKeepsTranslations() {
+        assertTrue(Assistant.acceptsTranslation("明天下午三點在公司開會，記得帶耳機和硬碟",
+            "Tomorrow at 3 p.m., we have a meeting at the office. Remember to bring your headphones and hard drive."))
+        assertTrue(Assistant.acceptsTranslation("謝謝你", "Thank you"))
+        val answer = "杜比全景聲（Dolby Atmos）是杜比實驗室推出的一種沉浸式環繞音效技術。它的核心概念是「物件導向音訊」：" +
+            "傳統的環繞音效是把聲音預先混合到固定的聲道上，例如 5.1 或 7.1 聲道，每個聲道對應一支喇叭；而杜比全景聲則把每個聲音視為一個獨立的物件。"
+        assertFalse(Assistant.acceptsTranslation("請你解釋一下什麼是杜比全景聲", answer))
+        assertFalse(Assistant.acceptsTranslation("低頻太多怎麼辦", "好的，常見處理方式：\n\n1. 高通濾波\n2. 動態 EQ\n3. 側鏈壓縮"))
+        assertFalse(Assistant.acceptsTranslation("你好", ""))
+    }
+
+    /** 11-17 二輪：範例附在提示詞後；文字種類對不上目標語言＝不收（同 core TranslatePromptParityTests.testScriptGate）。 */
+    @Test
+    fun examplesAndScriptGate() {
+        assertTrue(Assistant.translateSystem("日文", "Japanese", "ja").contains("<<<幫我寫一封信給老闆說我明天請假>>> → 上司に"))
+        assertTrue(Assistant.translateSystem("中文", "Chinese", "zh").contains("→ 幫我寫一封信"))
+        assertEquals(Assistant.translateBaseSystem("X", "Y"), Assistant.translateSystem("X", "Y", "xx"))
+        assertFalse(Assistant.acceptsTranslation("幫我翻譯成日文", "日本語に翻訳してください", "fr"))
+        assertFalse(Assistant.acceptsTranslation("你好嗎", "你好嗎", "ja"))
+        assertFalse(Assistant.acceptsTranslation("幫我翻譯成日文", "日本語に翻訳して", "zh"))
+        assertTrue(Assistant.acceptsTranslation("請你解釋一下什麼是杜比全景聲", "ドルビーアトモス（Dolby Atmos）とは何か説明してください。", "ja"))
+        assertTrue(Assistant.acceptsTranslation("你是誰", "Who are you?", "en"))
+        assertTrue(Assistant.acceptsTranslation("謝謝你", "谢谢你", "zh"))
+        assertTrue(Assistant.acceptsTranslation("謝謝", "Danke", "de"))
+    }
+
+    @Test
+    fun translationUserIsWrappedAndOutputCleaned() {
+        assertEquals("<<<\n幫我寫信\n>>>", Assistant.translateUser("幫我寫信"))
+        assertEquals("Hello there", Assistant.cleanTranslation("<<<\nHello there\n>>>"))
+        assertEquals("Is this price tax-inclusive?", Assistant.cleanTranslation("\"Is this price tax-inclusive?\""))
     }
 
     // MARK: - 模式判定與提示

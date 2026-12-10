@@ -850,6 +850,33 @@ class MainSections(private val a: Activity) {
             text = a.getString(R.string.smart_style_explain); textSize = 12f
             setTextColor(0xFF8A8A8A.toInt()); setPadding(0, dp(2), 0, dp(8))
         })
+        col.addView(TextView(a).apply { text = a.getString(R.string.smart_preset_title); textSize = 15f; setPadding(0, dp(4), 0, 0) })
+        val presetGroup = RadioGroup(a).apply { orientation = RadioGroup.VERTICAL; contentDescription = "smartPreset" }
+        val presetOptions = listOf(
+            SmartCleanup.Preset.DEFAULT to R.string.smart_preset_default,
+            SmartCleanup.Preset.EMAIL to R.string.smart_preset_email,
+            SmartCleanup.Preset.NOTES to R.string.smart_preset_notes,
+            SmartCleanup.Preset.CHAT to R.string.smart_preset_chat,
+            SmartCleanup.Preset.SOCIAL to R.string.smart_preset_social
+        )
+        val presetButtonIds = presetOptions.associate { (preset, labelRes) ->
+            val btn = RadioButton(a).apply {
+                id = View.generateViewId()
+                text = a.getString(labelRes)
+                contentDescription = "smartPreset_${preset.id}"
+            }
+            presetGroup.addView(btn)
+            preset to btn.id
+        }
+        presetButtonIds[SmartCleanup.preset(a)]?.let { presetGroup.check(it) }
+        presetGroup.setOnCheckedChangeListener { _, checked ->
+            presetButtonIds.entries.firstOrNull { it.value == checked }?.key?.let { SmartCleanup.setPreset(a, it) }
+        }
+        col.addView(presetGroup)
+        col.addView(TextView(a).apply {
+            text = a.getString(R.string.smart_preset_explain); textSize = 12f
+            setTextColor(0xFF8A8A8A.toInt()); setPadding(0, dp(2), 0, dp(8))
+        })
         // 自動條列（同 iOS／Mac，預設開）。
         col.addView(Switch(a).apply {
             text = a.getString(R.string.smart_auto_list); textSize = 15f
@@ -859,6 +886,16 @@ class MainSections(private val a: Activity) {
         })
         col.addView(TextView(a).apply {
             text = a.getString(R.string.smart_auto_list_explain); textSize = 12f
+            setTextColor(0xFF8A8A8A.toInt()); setPadding(0, dp(2), 0, dp(8))
+        })
+        col.addView(Switch(a).apply {
+            text = a.getString(R.string.smart_failover_toggle); textSize = 15f
+            contentDescription = "smartFailoverToggle"
+            isChecked = SmartCleanup.fallbackProvider(a) != "off"
+            setOnCheckedChangeListener { _, on -> SmartCleanup.setFallbackProvider(a, if (on) "auto" else "off") }
+        })
+        col.addView(TextView(a).apply {
+            text = a.getString(R.string.smart_failover_explain); textSize = 12f
             setTextColor(0xFF8A8A8A.toInt()); setPadding(0, dp(2), 0, dp(8))
         })
         // 雲端辨識：用戶自己的 key 送去辨識（跟上面那個「讓系統服務走網路」是兩件事，音訊的提供者不同）。

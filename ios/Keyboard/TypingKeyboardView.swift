@@ -22,6 +22,10 @@ protocol TypingKeyboardDelegate: AnyObject {
     /// 「繁」鍵盤在注音與拼音之間切換。
     func typingToggleHantInput()
     func typingReturn()
+    /// 按住 return：只換行、不送出（見 NewlineGuard）。
+    func typingSoftReturn()
+    /// iPad 底排「收起鍵盤」。
+    func typingDismissKeyboard()
     func typingDidSwitchToLetters()
 }
 
@@ -36,6 +40,13 @@ final class TypingKeyboardView: UIView, UIInputViewAudioFeedback {
     /// 宿主 app 的 return 鍵文案（傳送／前往／換行…）。
     var returnTitle = String(localized: "換行") { didSet { returnKey?.setTitle(returnTitle, for: .normal) } }
 
+    /// iPad：底排放地球鍵（換輸入法）。iPhone 由 iOS 26 的系統地球列提供，不畫。
+    var showsGlobe = false { didSet { if showsGlobe != oldValue { rebuild() } } }
+    /// 地球鍵要把觸控交給 `UIInputViewController.handleInputModeList(from:with:)`（按一下換、按住出清單）。
+    weak var inputModeController: UIInputViewController?
+    /// iPad：底排最右邊放「收起鍵盤」（跟 iPad 系統鍵盤同位置）。
+    var showsDismiss = false { didSet { if showsDismiss != oldValue { rebuild() } } }
+
     private var keyLayer: Layer = .letters
     private var shift: Shift = .off
     private var lastShiftTap: CFTimeInterval = 0
@@ -43,6 +54,9 @@ final class TypingKeyboardView: UIView, UIInputViewAudioFeedback {
     private weak var returnKey: KeyButton?
     private var letterKeys: [KeyButton] = []
     private var deleteRepeat: Timer?
+    /// 鍵盤上方短暫浮出的一句提示（例：換行被宿主當成送出時，教使用者按住 return）。
+    private let notice = UIButton(configuration: .filled())
+    private var noticeHide: DispatchWorkItem?
 
     var enableInputClicksWhenVisible: Bool { true }
 
@@ -59,7 +73,41 @@ final class TypingKeyboardView: UIView, UIInputViewAudioFeedback {
             rowsStack.topAnchor.constraint(equalTo: topAnchor, constant: 4),
             rowsStack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4),
         ])
+        notice.isUserInteractionEnabled = false
+        notice.alpha = 0
+        notice.configuration?.cornerStyle = .capsule
+        // 不透明底＋陰影：浮在按鍵上面也讀得清楚（半透明會跟底下的字母疊在一起）。
+        notice.configuration?.baseBackgroundColor = .systemBackground
+        notice.configuration?.baseForegroundColor = .label
+        notice.configuration?.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 14, bottom: 8, trailing: 14)
+        notice.layer.shadowColor = UIColor.black.cgColor
+        notice.layer.shadowOpacity = 0.22
+        notice.layer.shadowRadius = 8
+        notice.layer.shadowOffset = CGSize(width: 0, height: 2)
+        notice.configuration?.titleLineBreakMode = .byTruncatingTail
+        notice.translatesAutoresizingMaskIntoConstraints = false
+        notice.accessibilityIdentifier = "typingNotice"
+        addSubview(notice)
+        NSLayoutConstraint.activate([
+            notice.centerXAnchor.constraint(equalTo: centerXAnchor),
+            notice.topAnchor.constraint(equalTo: topAnchor, constant: 6),
+            notice.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -24),
+        ])
         rebuild()
+    }
+
+    /// 浮出一句提示，4 秒後淡出。
+    func showNotice(_ text: String) {
+        var title = AttributedString(text)
+        title.font = .systemFont(ofSize: 13, weight: .medium)
+        notice.configuration?.attributedTitle = title
+        notice.accessibilityLabel = text
+        bringSubviewToFront(notice)
+        noticeHide?.cancel()
+        UIView.animate(withDuration: 0.2) { self.notice.alpha = 1 }
+        let hide = DispatchWorkItem { [weak self] in UIView.animate(withDuration: 0.3) { self?.notice.alpha = 0 } }
+        noticeHide = hide
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: hide)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -182,6 +230,8 @@ final class TypingKeyboardView: UIView, UIInputViewAudioFeedback {
         space.onUndo = { [weak self] in self?.delegate?.typingUndoSpace() }
         let ret = KeyButton(title: returnTitle, style: .special, fontSize: 15)
         ret.onTap = { [weak self] in self?.delegate?.typingReturn() }
+        ret.onHold = { [weak self] began in if began { self?.delegate?.typingSoftReturn() } }
+        ret.accessibilityHint = String(localized: "按住：只換行，不送出")
         returnKey = ret
         var keys = [layerKey, space, ret]
         // 繁：底排多一顆「拼／注」切換輸入法（選擇存 App Group，主 app 設定頁也能改）。
@@ -192,11 +242,32 @@ final class TypingKeyboardView: UIView, UIInputViewAudioFeedback {
             hantToggle.accessibilityLabel = layout == .zhuyin ? String(localized: "改用拼音") : String(localized: "改用注音")
             keys.insert(hantToggle, at: 1)
         }
+        // iPad：地球鍵排在「123」右邊（跟 iPad 系統鍵盤同位置）。
+        var globe: KeyButton?
+        if showsGlobe, let controller = inputModeController {
+            let key = KeyButton(title: nil, symbol: "globe", style: .special, fontSize: 18)
+            key.accessibilityLabel = String(localized: "下一個鍵盤")
+            key.accessibilityIdentifier = KeyboardViewController.globeIdentifier
+            key.addTarget(controller, action: #selector(UIInputViewController.handleInputModeList(from:with:)), for: .allTouchEvents)
+            keys.insert(key, at: 1)
+            globe = key
+        }
+        var dismiss: KeyButton?
+        if showsDismiss {
+            let key = KeyButton(title: nil, symbol: "keyboard.chevron.compact.down", style: .special, fontSize: 18)
+            key.accessibilityLabel = String(localized: "收起鍵盤")
+            key.accessibilityIdentifier = KeyboardViewController.dismissIdentifier
+            key.onTap = { [weak self] in self?.delegate?.typingDismissKeyboard() }
+            keys.append(key)
+            dismiss = key
+        }
         let row = UIStackView(arrangedSubviews: keys)
         row.spacing = 6
         row.distribution = .fill
+        dismiss?.widthAnchor.constraint(equalTo: row.widthAnchor, multiplier: 0.09).isActive = true
         layerKey.widthAnchor.constraint(equalTo: row.widthAnchor, multiplier: 0.2).isActive = true
         hantToggle?.widthAnchor.constraint(equalTo: row.widthAnchor, multiplier: 0.11).isActive = true
+        globe?.widthAnchor.constraint(equalTo: row.widthAnchor, multiplier: 0.09).isActive = true
         ret.widthAnchor.constraint(equalTo: row.widthAnchor, multiplier: 0.24).isActive = true
         rowsStack.addArrangedSubview(row)
     }
@@ -312,6 +383,8 @@ final class KeyButton: UIButton {
     private let style: Style
     private var downPoint: CGPoint = .zero
     private var holdTimer: Timer?
+    /// 這一次觸控已經觸發過長按（onHold）：放開時不再算一次 tap（按住 return＝只換行，不能再補一個 "\n"）。
+    private var holdFired = false
     /// 這一次觸控已經在按下時做過動作了（放開時就不要再做一次）。
     private var firedOnDown = false
     /// 觸控已被收回（滑開 > 20pt 或系統取消）；之後 touchesEnded 不再做任何動作。
@@ -359,6 +432,7 @@ final class KeyButton: UIButton {
         super.touchesBegan(touches, with: event)
         downPoint = touches.first?.location(in: self) ?? .zero
         cancelled = false
+        holdFired = false
         // 手感：按下去的當下就震＋出聲（在插入文字、重算候選字之前），跟系統鍵盤一樣。
         #if DEBUG
         KeyPerf.measure("feedback") { KeyFeedback.down(style == .special ? .special : .character, hasFullAccess: KeyButton.hasFullAccess) }
@@ -373,7 +447,10 @@ final class KeyButton: UIButton {
         #endif
         if onHold != nil {
             holdTimer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: false) { [weak self] _ in
-                MainActor.assumeIsolated { self?.onHold?(true) }
+                MainActor.assumeIsolated {
+                    self?.holdFired = true
+                    self?.onHold?(true)
+                }
             }
         }
     }
@@ -415,8 +492,8 @@ final class KeyButton: UIButton {
             }
             return
         }
-        // 沒有 onDown 的鍵（Return 等）：只在原位 release 才算 tap。
-        guard offset < 20 else { return }
+        // 沒有 onDown 的鍵（Return 等）：只在原位 release 才算 tap；已經算長按的不再 tap。
+        guard offset < 20, !holdFired else { return }
         #if DEBUG
         KeyPerf.measure("key-action") { onTap?() }
         #else

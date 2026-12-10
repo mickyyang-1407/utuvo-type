@@ -355,7 +355,8 @@ final class DictationModel: NSObject, ObservableObject {
                         case .cloud:
                             if let route = CloudASR.route() {
                                 refined = await CloudASR.transcribe(samples, language: lang, hotwords: hotwords,
-                                                                     provider: route.provider, key: route.key)
+                                                                     provider: route.provider, key: route.key,
+                                                                     fallbackProviders: CloudASR.configuredBackups(excluding: route.provider))
                             } else {
                                 refined = nil
                             }

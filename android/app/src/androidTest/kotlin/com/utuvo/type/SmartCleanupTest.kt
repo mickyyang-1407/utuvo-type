@@ -123,9 +123,9 @@ class SmartCleanupTest {
 
     @Test
     fun requestShape() {
-        val body = JSONObject(SmartCleanup.body("gemini-3.8-flash", SmartCleanup.system(listOf("Gemini", "Claude Code")), "今天", SmartCleanup.Provider.GEMINI.extra()))
-        assertEquals("gemini-3.8-flash", body.getString("model"))
-        assertEquals("low", body.getString("reasoning_effort"))
+        val body = JSONObject(SmartCleanup.body("gemini-3.5-flash-lite", SmartCleanup.system(listOf("Gemini", "Claude Code")), "今天", SmartCleanup.Provider.GEMINI.extra()))
+        assertEquals("gemini-3.5-flash-lite", body.getString("model"))
+        assertEquals("minimal", body.getString("reasoning_effort"))
         assertEquals(0, body.getInt("temperature"))
         val msgs = body.getJSONArray("messages")
         assertTrue(msgs.getJSONObject(0).getString("content").endsWith("Gemini、Claude Code"))

@@ -2,19 +2,8 @@
 
 ![UTUVO Type — Liquid Glass popover beside the brand mark](docs/assets/hero-readme.png)
 
-**一個還不錯的語音輸入。** 免費、開源（MIT），iPhone、Android、Mac都能用。說話，打出整理好的文字，不用註冊帳號。
 
-| 📱 iPhone | 🤖 Android | 💻 Mac |
-|---|---|---|
-| [App Store 免費下載](https://apps.apple.com/app/id6813380439) | [Google Play](https://play.google.com/store/apps/details?id=com.utuvo.type) | [DMG（Apple Silicon）](https://github.com/mickyyang-1407/utuvo-type/releases/latest) |
-
-- 🎙 **光球鍵盤**：注音（簡拼、不打聲調）、拼音、聯想詞，點一下光球就能用說的
-- ✍️ **自動整理**：看語意下標點、中英文之間自動留空格
-- 🔒 **本機優先**：Mac 可以完全在本機跑；要用雲端時，用的是你自己填的 key
-- 💬 有問題或想許願，到 [Discussions](https://github.com/mickyyang-1407/utuvo-type/discussions) 留言
-- ⭐ 覺得好用的話，幫我按一顆星，對獨立開發者幫助很大
-
-> **Mac 版**：全本機可用、deterministic-first 的 macOS menu bar 語音輸入 App。
+> 全本機可用、deterministic-first 的 macOS menu bar 語音輸入 App。
 > 雲端只在你自己選擇雲端 provider 並提供憑證時啟用。
 
 🇹🇼 中文（本檔）｜[English](README.en.md)
@@ -41,7 +30,7 @@ App 第一次啟動會依硬體判定建議路徑（Apple Silicon＋8 GB 以上�
    落在 `~/Library/Application Support/UTUVO Type/engine/`。安裝前仍可用雲端模式。
 3. 依提示授權麥克風與輔助使用，按 ⌥Space 開始聽寫。
 
-**Mac 0.1.16 已可下載：**[直接下載 DMG](https://github.com/mickyyang-1407/utuvo-type/releases/download/v0.1.16/UTUVO-Type-0.1.16-macOS-arm64.dmg)（Developer ID 簽章＋Apple 公證）。本版新增智慧整理「整理風格」（設定 → 智慧整理）：預設「精簡」，像 Typeless 一樣把口語濃縮成簡潔的句子、依上下文修正聽錯的字、講步驟或重點時自動條列；數字、人名、人稱與「是A不是B」不會被改，問句照樣是問句。想要每個字都保留，選「忠實」（＝0.1.15 的做法）。只套用在雲端整理，本機整理維持忠實。App 內自動更新已啟用：0.1.13 以後的版本會在背景下載新版、結束 App 時安裝；更舊的版本請手動下載這一次。
+**Mac 0.1.21 已可下載：**[直接下載 DMG](https://github.com/mickyyang-1407/utuvo-type/releases/download/v0.1.21/UTUVO-Type-0.1.21-macOS-arm64.dmg)（Developer ID 簽章＋Apple 公證）。本版強化雲端語音壓縮上傳與多供應商自動備援、預設切換 Gemini 3.5 Flash-Lite 加速、「精簡」整理升級 v2（預設把口語濃縮成簡潔句子並修聽錯字，選「忠實」保留每個字），並修復日期改口重複月份與台灣口語「啦／呀」自我修正。App 內自動更新已啟用：0.1.13 以後的版本會在背景下載新版、結束 App 時安裝；更舊的版本請手動下載這一次。
 
 ## iPhone（App Store）
 
@@ -68,7 +57,7 @@ App Store 版提供：注音邊打邊出候選（簡拼、不打聲調）、拼�
 
 新安裝請從 [Google Play](https://play.google.com/store/apps/details?id=com.utuvo.type) 下載。需要 **Android 10 以上**。打開App後，允許麥克風、啟用UTUVO Type鍵盤，再切換成UTUVO Type。聽寫預設使用手機的語音服務，也可以在設定裡加入自己的雲端辨識金鑰。
 
-**已安裝GitHub APK的使用者請先保留原版。** Google Play版和[GitHub APK](https://github.com/mickyyang-1407/utuvo-type/releases/tag/android-v0.3.9)的簽章不同，無法直接覆蓋升級。如果你想換版，先到「設定 → 個人字典 → 匯出字典檔」，把檔案存到下載項目等App外的位置，確認存好了再考慮換裝。裝好Play版後，在同一頁選「匯入字典檔」。卸載會清除App的本機資料，字典檔只包含字典，聽寫歷史不會跟著轉移。
+**已安裝GitHub APK的使用者請先保留原版。** Google Play版和[GitHub APK](https://github.com/mickyyang-1407/utuvo-type/releases/tag/android-v0.3.14)的簽章不同，無法直接覆蓋升級。如果你想換版，先到「設定 → 個人字典 → 匯出字典檔」，把檔案存到下載項目等App外的位置，確認存好了再考慮換裝。裝好Play版後，在同一頁選「匯入字典檔」。卸載會清除App的本機資料，字典檔只包含字典，聽寫歷史不會跟著轉移。
 
 鍵盤功能與 iPhone 版同步：注音（簡拼、不打聲調）、拼音、聯想詞、整頁候選、英文建議列、選取文字後說出要怎麼改、長按光球翻譯、語言徽章。
 

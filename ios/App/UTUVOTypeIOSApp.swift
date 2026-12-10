@@ -35,6 +35,8 @@ struct RootView: View {
         return 0
     }
     @ObservedObject private var voiceHost = KeyboardVoiceHost.shared
+    /// 動作按鈕／Siri／捷徑的「用 UTUVO Type 聽寫」：一律切到聽寫分頁（聽寫畫面自己開始錄）。
+    @ObservedObject private var systemRequests = SystemDictationRequests.shared
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -135,6 +137,23 @@ struct RootView: View {
         }
         // 鍵盤叫起主 app：utuvotype://voice?lang=…&id=…
         // 鍵盤左上品牌區：utuvotype://settings → 設定分頁。
+        .onChange(of: systemRequests.requestCount) { _, _ in tab = 0 }
+        #if DEBUG
+        // UI 測試：`-utuvo.type.debug.systemDictate YES` 等同動作按鈕／捷徑執行一次「用 UTUVO Type 聽寫」
+        //（App Intent 的 perform 只做 requestToggle，這裡走同一條）。
+        .task {
+            // UI 測試：`-utuvo.type.debug.recordingLimitSeconds 20` 把錄音上限縮短（寫進 App Group，鍵盤倒數讀同一個值）。
+            // 只有帶了參數才動（冷啟動是鍵盤開的、沒有參數，不能把測試設的值清掉）；帶 0 清掉。
+            if UserDefaults.standard.object(forKey: RecordingLimit.debugOverrideKey) != nil {
+                let limit = UserDefaults.standard.double(forKey: RecordingLimit.debugOverrideKey)
+                if limit > 0 { KeyboardPresence.defaults.set(limit, forKey: RecordingLimit.debugOverrideKey) }
+                else { KeyboardPresence.defaults.removeObject(forKey: RecordingLimit.debugOverrideKey) }
+            }
+            guard UserDefaults.standard.bool(forKey: "utuvo.type.debug.systemDictate") else { return }
+            try? await Task.sleep(for: .seconds(2))
+            SystemDictationRequests.shared.requestToggle()
+        }
+        #endif
         .onOpenURL { url in
             if url == VoiceBridge.settingsURL { tab = 2; return }
             tab = 0

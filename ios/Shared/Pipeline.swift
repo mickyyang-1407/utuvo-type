@@ -56,7 +56,7 @@ struct TextPipeline: Sendable {
         var steps: [String] = []
         let region = { Self.regional($0, taiwan: taiwan) }
         let output = TextPresentation.format(transcript, dictionary: Self.aliases(dictionary, regional: region)) { masked in
-            let localized = region(masked)
+            let localized = LatinNameFixer.fixAudioTermInContext(region(masked))
             if localized != masked { steps.append("taiwan-phrases") }
             let result = normalizer.normalize(localized)
             steps += result.appliedSteps

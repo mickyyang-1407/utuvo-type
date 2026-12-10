@@ -30,6 +30,8 @@ class CleanupStyleTest {
         val concise = SmartCleanup.baseInstructions(SmartCleanup.Style.CONCISE, autoList = true)
         assertTrue(concise.contains(SmartCleanup.CONCISE_LIST_RULE))
         assertTrue(concise.contains("絕對不要回答"))
+        assertTrue(concise.contains("徹底處理近距離與跨句改口"))
+        assertTrue(concise.contains("自然微調語氣與排版"))
         assertFalse(SmartCleanup.baseInstructions(SmartCleanup.Style.CONCISE, autoList = false).contains(SmartCleanup.CONCISE_LIST_RULE))
         assertTrue(SmartCleanup.system(emptyList(), style = SmartCleanup.Style.CONCISE).startsWith(concise))
     }

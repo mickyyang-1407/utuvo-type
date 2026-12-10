@@ -158,8 +158,12 @@ object Translation {
     fun translate(context: Context, text: String, target: Target, done: (Result<String>) -> Unit) {
         val route = SmartCleanup.completionRoute(context)
         if (route == null) { translateOnDevice(context, text, target, done); return }
-        val system = Assistant.translateSystem(context.getString(target.labelRes), target.english)
-        SmartCleanup.completeAsync(context, system, text) { cloud ->
+        val system = Assistant.translateSystem(context.getString(target.labelRes), target.english, target.code)
+        SmartCleanup.completeAsync(context, system, Assistant.translateUser(text)) { raw ->
+            // 11-17：模型把講的話當問題去回答（一大段）＝當失敗，退回裝置端。
+            val cloud = raw.map { Assistant.cleanTranslation(it) }.mapCatching {
+                require(Assistant.acceptsTranslation(text, it, target.code)) { "answered instead of translating" }; it
+            }
             cloud.onSuccess { done(Result.success(it)) }.onFailure {
                 android.util.Log.w("UTUVOTranslate", "cloud translate failed (${it.message}), falling back to on-device")
                 translateOnDevice(context, text, target, done)

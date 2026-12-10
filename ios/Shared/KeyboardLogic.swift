@@ -280,6 +280,28 @@ enum QuickPickStore {
     }
 }
 
+/// 「換行」鍵被宿主當成送出（11-13 Micky：iPad 桌面模式的 Muse，按 UTUVO 的換行就送出，Apple 鍵盤卻是換行）。
+/// 模擬器實測：我們送的 "\n" 跟 Apple 鍵盤一模一樣；差別在 iPadOS 視窗化模式下第三方鍵盤出場時，
+/// 宿主收到的「鍵盤要出現」只有 75 pt（＝接外接鍵盤時的高度），之後也不再通知真正高度，
+/// 於是宿主以為接了外接鍵盤、把換行當送出。鍵盤這端改不了那個通知，所以：
+/// 點一下照舊送 "\n"（備忘錄清單、提醒事項都靠它）；按住送 U+2028＝只換行、不會被當成送出。
+enum NewlineGuard {
+    /// U+2028 LINE SEPARATOR：原生輸入框顯示成換行，但不是 "\n"。
+    static let softLineBreak = "\u{2028}"
+
+    /// 只有按鍵寫「換行」（宿主沒指定 return 鍵）時才需要盯：寫「送出／搜尋」的本來就該送出。
+    static func watchesReturn(_ type: UIReturnKeyType?) -> Bool {
+        type == nil || type == .default
+    }
+
+    /// 送出 "\n" 之後，同一個輸入框原本有字、現在整個空了＝宿主把換行當成送出。
+    static func hostSentOnNewline(before: String?, nowBefore: String?, nowAfter: String?, sameDocument: Bool) -> Bool {
+        guard sameDocument,
+              let before, !before.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        return (nowBefore ?? "").isEmpty && (nowAfter ?? "").isEmpty
+    }
+}
+
 enum ReturnKeyLabel {
     /// 送出鍵跟著宿主 app 的 returnKeyType 走（Typeless 的 "send" 膠囊）。
     static func text(for type: UIReturnKeyType?) -> String {
@@ -442,10 +464,110 @@ enum KeyboardPresence {
         set { defaults.set(newValue, forKey: key) }
     }
 
+    /// 鍵盤在「允許完整取用」打開的狀態下出現過（沒打開時鍵盤根本寫不進 App Group，所以有值＝打開過）。
+    /// 主 app 的設定引導卡用它即時打勾（對齊 Hex 的 fullAccessSeenAt）。
+    static let fullAccessSeenKey = "utuvo.type.keyboard.fullAccessSeenAt"
+    static var fullAccessSeen: Bool { defaults.object(forKey: fullAccessSeenKey) != nil }
+    static func noteFullAccess() {
+        guard !fullAccessSeen else { return }
+        defaults.set(Date(), forKey: fullAccessSeenKey)
+    }
+
     /// 「繁」鍵盤用注音還是拼音打（值 "zhuyin"／"pinyin"；沒設＝注音）。鍵盤與主 app 設定頁共用。
     static let hantInputKey = "utuvo.type.keyboard.hantInput"
     static var hantUsesPinyin: Bool {
         get { defaults.string(forKey: hantInputKey) == "pinyin" }
         set { defaults.set(newValue ? "pinyin" : "zhuyin", forKey: hantInputKey) }
+    }
+}
+
+/// 打字鍵盤增刪排序（對齊 Typeless 設定頁的 Keyboards：可以加、拿掉、排順序）。語音永遠是第一個、不能拿掉。
+/// 存在 App Group（逗號分隔字串，設定頁可以直接 @AppStorage 觀察）：完整順序（三種都在）＋關掉的那幾種；
+/// 沒設過＝現況 EN → 繁 → 简 全開。
+enum TypingSurfaces {
+    enum Kind: String, CaseIterable, Equatable, Sendable { case english, hant, hans }
+
+    static let orderKey = "utuvo.type.keyboard.typingOrder"
+    static let offKey = "utuvo.type.keyboard.typingOff"
+    static let defaultOrder: [Kind] = [.english, .hant, .hans]
+
+    /// 讀進來的順序：不認得的丟掉、重複的只留第一個、漏掉的補在最後（以後新增種類也不會消失）。
+    static func normalizedOrder(_ raw: [String]?) -> [Kind] {
+        var out: [Kind] = []
+        for value in raw ?? [] { if let kind = Kind(rawValue: value), !out.contains(kind) { out.append(kind) } }
+        for kind in defaultOrder where !out.contains(kind) { out.append(kind) }
+        return out
+    }
+
+    static func enabled(order: [Kind], off: Set<Kind>) -> [Kind] { order.filter { !off.contains($0) } }
+
+    static func order(_ defaults: UserDefaults = KeyboardPresence.defaults) -> [Kind] {
+        normalizedOrder(split(defaults.string(forKey: orderKey)))
+    }
+
+    static func off(_ defaults: UserDefaults = KeyboardPresence.defaults) -> Set<Kind> {
+        Set(split(defaults.string(forKey: offKey)).compactMap(Kind.init(rawValue:)))
+    }
+
+    static func enabled(_ defaults: UserDefaults = KeyboardPresence.defaults) -> [Kind] {
+        enabled(order: order(defaults), off: off(defaults))
+    }
+
+    static func save(order: [Kind], off: Set<Kind>, to defaults: UserDefaults = KeyboardPresence.defaults) {
+        defaults.set(normalizedOrder(order.map(\.rawValue)).map(\.rawValue).joined(separator: ","), forKey: orderKey)
+        defaults.set(defaultOrder.filter { off.contains($0) }.map(\.rawValue).joined(separator: ","), forKey: offKey)
+    }
+
+    static func split(_ raw: String?) -> [String] {
+        (raw ?? "").split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    /// 左右滑：語音（nil）→ 啟用的依序 → 回到語音。目前那個已經被關掉（不在清單）就當作在語音。
+    /// 全部關掉＝只剩語音，滑了還是語音。
+    static func next(after current: Kind?, enabled: [Kind], step: Int) -> Kind? {
+        let ring: [Kind?] = [nil] + enabled.map { Optional($0) }
+        let index = current.flatMap { c in ring.firstIndex(where: { $0 == c }) } ?? 0
+        let count = ring.count
+        return ring[((index + step) % count + count) % count]
+    }
+
+    /// 打字面右上那顆版面鍵：只在啟用的打字鍵盤之間輪（不回語音；只有一種就不動）。
+    static func nextTyping(after current: Kind, enabled: [Kind]) -> Kind {
+        guard let index = enabled.firstIndex(of: current), enabled.count > 1 else { return enabled.first ?? current }
+        return enabled[(index + 1) % enabled.count]
+    }
+
+    /// 語音面左側那排按鈕的垂直位置（以光球中心為 0）：啟用的照順序由上往下、整排置中。
+    static func sideOffsets(count: Int, step: CGFloat) -> [CGFloat] {
+        (0..<count).map { (CGFloat($0) - CGFloat(count - 1) / 2) * step }
+    }
+}
+
+/// 一段錄音的長度上限（對齊 Typeless 行動鍵盤：9 分鐘上限、最後 1 分鐘倒數＋震動，時間到照常交付）。
+/// 主 app 負責真的停（鍵盤收起來也會停，麥克風不會一直開著）；鍵盤只負責顯示倒數。
+enum RecordingLimit {
+    static let maxSeconds: Double = 540
+    static let warningSeconds: Double = 480
+    /// DEBUG 測試用：主 app 由啟動參數寫進 App Group，兩邊讀同一個值（正式版恆為 nil）。
+    static let debugOverrideKey = "utuvo.type.debug.recordingLimitSeconds"
+
+    /// 目前生效的上限與開始倒數的時間點（DEBUG 覆寫時倒數＝最後 10 秒）。
+    static var current: (max: Double, warning: Double) {
+        #if DEBUG
+        let override = KeyboardPresence.defaults.double(forKey: debugOverrideKey)
+        if override > 0 { return (override, Swift.max(0, override - 10)) }
+        #endif
+        return (maxSeconds, warningSeconds)
+    }
+
+    /// 倒數期間回傳還剩幾秒（無條件進位）；還沒到倒數、或已經超過上限回 nil／0。
+    static func remaining(elapsed: Double, max: Double = maxSeconds, warning: Double = warningSeconds) -> Int? {
+        guard elapsed >= warning else { return nil }
+        return Swift.max(0, Int((max - elapsed).rounded(.up)))
+    }
+
+    /// 「m:ss」。
+    static func clock(_ seconds: Int) -> String {
+        String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 }

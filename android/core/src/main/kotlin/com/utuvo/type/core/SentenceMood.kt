@@ -34,6 +34,12 @@ object SentenceMood {
         if (end == 0 || g[end - 1] !in finalMarks) return text
         val without = g.subList(0, end - 1)
         if (without.none { isLetterOrNumber(it) }) return text
+        // 2026-10-26（同 Swift 6ef5d03）：整句只有這一個句號且夠長時留著，避免單句短聽寫變成無標點長串。
+        if (g[end - 1] == "。") {
+            val hasOtherPunctuation = without.any { it.length == 1 && it[0] in "，。！？、；：…,;:" }
+            val visible = without.count { isLetterOrNumber(it) }
+            if (!hasOtherPunctuation && visible >= 8) return text
+        }
         return without.joinToString("") + g.subList(end, g.size).joinToString("")
     }
 
@@ -44,6 +50,9 @@ object SentenceMood {
 
     fun continuationPrefix(before: String?, previous: String?): String {
         if (before == null || previous.isNullOrEmpty()) return ""
+        // 2026-10-26（同 Swift b77bc58）：游標已經在新的一行時不要補句號。
+        val lastChar = before.lastOrNull()
+        if (lastChar == '\n' || lastChar == '\r' || lastChar == '\u0085' || lastChar == '\u2028' || lastChar == '\u2029') return ""
         val trimmedBefore = before.replace(Regex("\\s+$"), "")
         if (!trimmedBefore.endsWith(previous)) return ""
         return if (isCJKLetter(previous.last())) "。" else ""

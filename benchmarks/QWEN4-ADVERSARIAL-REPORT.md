@@ -1,0 +1,481 @@
+# Qwen4 Adversarial Corpus Audit Report
+
+- Corpus: `benchmarks/qwen4-adversarial-corpus.jsonl`
+- Total: `120` | Exact Matches: `9` | Discrepancies: `111` | Exact Match Rate: `7.5%`
+
+## Category Breakdown
+
+| Category | Total | Exact Match | Discrepancies |
+| --- | ---: | ---: | ---: |
+| `fillers-stutters` | 20 | 4 | 16 |
+| `mixed-zh-en-tech` | 20 | 0 | 20 |
+| `numbers-dates-money` | 20 | 0 | 20 |
+| `punctuation-mood` | 20 | 0 | 20 |
+| `self-correction-negative` | 20 | 0 | 20 |
+| `self-correction-positive` | 20 | 5 | 15 |
+
+## Discrepancies by Category
+
+### `fillers-stutters` (16 discrepancies)
+
+- **qwen4-fillers-stutters-002** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 嗯然後就是這個部分的預算要再討論一下
+  - `normalized`: 然後就是這個部分的預算要再討論一下
+  - `expected`  : 這個部分的預算要再討論一下
+- **qwen4-fillers-stutters-003** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 那個方案就是我們要的，然後那個數據也是對的
+  - `normalized`: 方案就是我們要的，數據也是對的
+  - `expected`  : 那個方案就是我們要的，然後那個數據也是對的
+- **qwen4-fillers-stutters-004** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 呃我想要那個就是訂一個外送，然後嗯要那個嗯嗯嗯鹹的
+  - `normalized`: 我想要那個就是訂一個外送，然後嗯要那個嗯嗯嗯鹹的
+  - `expected`  : 我想要訂一個外送，要鹹的
+- **qwen4-fillers-stutters-007** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 那個然後就是那個我要買那個那個網購的那個充電器
+  - `normalized`: 然後就是那個我要買那個網購的那個充電器
+  - `expected`  : 我要買網購的那個充電器
+- **qwen4-fillers-stutters-008** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這個混音就是低音不夠，然後嗯高頻要再拉一點
+  - `normalized`: 這個混音就是低音不夠，然後嗯高頻要再拉一點
+  - `expected`  : 這個混音就是低音不夠，然後高頻要再拉一點
+- **qwen4-fillers-stutters-009** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 呃呃那個就是說我想要嗯那个嗯那个改一下那个那个那个那个那个颜色
+  - `normalized`: 我想要嗯那个改一下那个颜色
+  - `expected`  : 我想要改一下那個顏色
+- **qwen4-fillers-stutters-010** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 然後他就是說下週三要交報告，然後那個就是進度已經落后了
+  - `normalized`: 然後他就是說下週三要交報告，就是進度已經落后了
+  - `expected`  : 然後他就是說下週三要交報告，然後那個就是進度已經落后了
+- **qwen4-fillers-stutters-011** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 那個就是說我們需要把這個流程最佳化
+  - `normalized`: 我們需要把這個流程最佳化
+  - `expected`  : 那個就是說我們需要把這個流程最佳化
+- **qwen4-fillers-stutters-012** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 嗯我要那個那個那個訂那個那個那個那個桌位，嗯嗯，四個人的
+  - `normalized`: 我要那個訂那個桌位，四個人的
+  - `expected`  : 我要訂桌位，四個人的
+- **qwen4-fillers-stutters-013** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 然後就是說這個 bug 呃修好了，可以 deploy 了
+  - `normalized`: 這個 bug 修好了，可以 deploy 了
+  - `expected`  : 然後就是說這個 bug 修好了，可以 deploy 了
+- **qwen4-fillers-stutters-014** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 呃那個那個我想問一下那個投資的那个那个那个风险
+  - `normalized`: 我想問一下那個投資的那个风险
+  - `expected`  : 我想問一下那個投資的風險
+- **qwen4-fillers-stutters-015** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 那個就是最後一個問題，然後沒有Other問題了
+  - `normalized`: 就是
+最後一個問題，
+然後沒有Other問題了
+  - `expected`  : 那個就是最後一個問題，然後沒有其他問題了
+- **qwen4-fillers-stutters-016** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 嗯嗯然後就是呃我想要修改一下那個那个那个那个那个那个那个那個簡報的第三頁
+  - `normalized`: 我想要修改一下那個那个那個簡報的第三頁
+  - `expected`  : 我想要修改一下那個簡報的第三頁
+- **qwen4-fillers-stutters-018** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 呃、呃、那個、就是說、我想要、那個、嗯、退費、然後、嗯、那個、嗯嗯
+  - `normalized`: 我想要、退費、然後、
+  - `expected`  : 我想要退費
+- **qwen4-fillers-stutters-019** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 然後那個就是說這個版本的 UI 已經定案了
+  - `normalized`: 這個版本的 UI 已經定案了
+  - `expected`  : 然後那個就是說這個版本的 UI 已經定案了
+- **qwen4-fillers-stutters-020** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 就是就是就是那個那個那個我要我要那個那個補那個那個補那個轮胎
+  - `normalized`: 就是那個我要那個補那個轮胎
+  - `expected`  : 我要補那個輪胎
+
+### `mixed-zh-en-tech` (20 discrepancies)
+
+- **qwen4-mixed-zh-en-tech-001** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這個API的文件格式是PDF的，你要去GitHub上面找原始碼
+  - `normalized`: 這個API的文件格式是PDF的，你要去GitHub上面找原始碼
+  - `expected`  : 這個 API 的文件格式是 PDF 的，你要去 GitHub 上面找原始碼
+- **qwen4-mixed-zh-en-tech-002** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 我新買了一支iPhone 15 Pro，拍照可以拍4K影片
+  - `normalized`: 我新買了一支iPhone 15 Pro，拍照可以拍4K影片
+  - `expected`  : 我新買了一支 iPhone 15 Pro，拍照可以拍 4K 影片
+- **qwen4-mixed-zh-en-tech-003** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 我們團隊的原始碼都放在GitHub上面，用macOS開發的
+  - `normalized`: 我們團隊的原始碼都放在GitHub上面，用macOS開發的
+  - `expected`  : 我們團隊的原始碼都放在 GitHub 上面，用 macOS 開發的
+- **qwen4-mixed-zh-en-tech-004** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 这首歌用Pro Tools混音之后采样率要设成96K
+  - `normalized`: 这首歌用Pro Tools混音之后采样率要设成96K
+  - `expected`  : 這首歌用 Pro Tools 混音之後，採樣率要設成 96K
+- **qwen4-mixed-zh-en-tech-005** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這個APP有iOS跟Android版本，但是沒有macOS的
+  - `normalized`: 這個APP有iOS跟Android版本，但是沒有macOS的
+  - `expected`  : 這個 APP 有 iOS 跟 Android 版本，但是沒有 macOS 的
+- **qwen4-mixed-zh-en-tech-006** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 我在網路購物花了好幾千USD買了一台4K螢幕
+  - `normalized`: 我在網路購物花了好幾千USD買了一台4K螢幕
+  - `expected`  : 我在網路購物花了好幾千 USD 買了一台 4K 螢幕
+- **qwen4-mixed-zh-en-tech-007** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 拜託你把那個PDF檔案用PR轉出來再傳給我看
+  - `normalized`: 拜託你把那個PDF檔案用PR轉出來再傳給我看
+  - `expected`  : 拜託你把那個 PDF 檔案用 PR 轉出來再傳給我看
+- **qwen4-mixed-zh-en-tech-008** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 工程師說這個API的rate limit是每分鐘60次呼叫
+  - `normalized`: 工程師說這個API的rate limit是每分鐘60次呼叫
+  - `expected`  : 工程師說這個 API 的 rate limit 是每分鐘 60 次呼叫
+- **qwen4-mixed-zh-en-tech-009** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 我用Android手機錄的聲音檔要匯進Pro Tools裡做後製
+  - `normalized`: 我用Android手機錄的聲音檔要匯進Pro Tools裡做後製
+  - `expected`  : 我用 Android 手機錄的聲音檔要匯進 Pro Tools 裡做後製
+- **qwen4-mixed-zh-en-tech-010** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這個專案的CI/CD流程有設定自動部署到macOS環境
+  - `normalized`: 這個專案的CI/CD流程有設定自動部署到macOS環境
+  - `expected`  : 這個專案的 CI/CD 流程有設定自動部署到 macOS 環境
+- **qwen4-mixed-zh-en-tech-011** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 你要不要去GitHub開一個issue來追蹤這個bug
+  - `normalized`: 你要不要去GitHub開一個issue來追蹤這個bug
+  - `expected`  : 你要不要去 GitHub 開一個 issue 來追蹤這個 bug
+- **qwen4-mixed-zh-en-tech-012** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這集的Podcast後製我用Pro Tools處理，輸出格式要48K的
+  - `normalized`: 這集的Podcast後製我用Pro Tools處理，輸出格式要48K的
+  - `expected`  : 這集的 Podcast 後製我用 Pro Tools 處理，輸出格式要 48K 的
+- **qwen4-mixed-zh-en-tech-013** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 客戶要求交付的文件格式只能是PDF，不接受Word檔
+  - `normalized`: 客戶要求交付的文件格式只能是PDF，不接受Word檔
+  - `expected`  : 客戶要求交付的文件格式只能是 PDF，不接受 Word 檔
+- **qwen4-mixed-zh-en-tech-014** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這支iPhone的螢幕更新率在iOS上面可以設定喔
+  - `normalized`: 這支iPhone的螢幕更新率在iOS上面可以設定喔
+  - `expected`  : 這支 iPhone 的螢幕更新率在 iOS 上面可以設定喔
+- **qwen4-mixed-zh-en-tech-015** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 我们用PR剪辑的时候素材的采样率是96K的
+  - `normalized`: 我们用PR剪辑的时候素材的采样率是96K的
+  - `expected`  : 我們用 PR 剪輯的時候，素材的採樣率是 96K 的
+- **qwen4-mixed-zh-en-tech-016** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這個API回傳的格式是JSON，文件卻寫成PDF，很 weird
+  - `normalized`: 這個API回傳的格式是JSON，文件卻寫成PDF，很 weird
+  - `expected`  : 這個 API 回傳的格式是 JSON，文件卻寫成 PDF，很 weird
+- **qwen4-mixed-zh-en-tech-017** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 我打算把開發環境從Windows換到macOS，這樣才能跑iOS模擬器
+  - `normalized`: 我打算把開發環境從Windows換到macOS，這樣才能跑iOS模擬器
+  - `expected`  : 我打算把開發環境從 Windows 換到 macOS，這樣才能跑 iOS 模擬器
+- **qwen4-mixed-zh-en-tech-018** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這台筆電升級到4K螢幕之後用PR剪4K影片順很多
+  - `normalized`: 這台筆電升級到4K螢幕之後用PR剪4K影片順很多
+  - `expected`  : 這台筆電升級到 4K 螢幕之後，用 PR 剪 4K 影片順很多
+- **qwen4-mixed-zh-en-tech-019** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這個SDK的官方說明文件只有英文的PDF可以下載
+  - `normalized`: 這個SDK的官方說明文件只有英文的PDF可以下載
+  - `expected`  : 這個 SDK 的官方說明文件只有英文的 PDF 可以下載
+- **qwen4-mixed-zh-en-tech-020** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 我在GitHub上面fork了一個開源專案，準備在iOS上面做測試
+  - `normalized`: 我在GitHub上面fork了一個開源專案，準備在iOS上面做測試
+  - `expected`  : 我在 GitHub 上面 fork 了一個開源專案，準備在 iOS 上面做測試
+
+### `numbers-dates-money` (20 discrepancies)
+
+- **qwen4-numbers-dates-money-001** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這個專案的預算是一百五十萬，但是實際上我們只動用了三點二萬
+  - `normalized`: 這個專案的預算是1,500,000，但是實際上我們只動用了32,000
+  - `expected`  : 這個專案的預算是一百五十萬，但是實際上我們只動用了 3.2 萬
+- **qwen4-numbers-dates-money-002** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 下午四點半開會，不要遲到
+  - `normalized`: 下午4:30開會，不要遲到
+  - `expected`  : 下午 4 點 30 分開會，不要遲到
+- **qwen4-numbers-dates-money-003** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 手機費每個月大概要兩萬一左右
+  - `normalized`: 手機費每個月大概要21,000左右
+  - `expected`  : 手機費每個月大概要 2 萬 1 左右
+- **qwen4-numbers-dates-money-004** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這首歌的BPM是一百二十八，快歌
+  - `normalized`: 這首歌的BPM是一百二十八，快歌
+  - `expected`  : 這首歌的 BPM 是 128，快歌
+- **qwen4-numbers-dates-money-005** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 去年十二月二十五號的聖誕晚會，我還記得那天有下雨
+  - `normalized`: 去年12 月 25 號的聖誕晚會，我還記得那天有下雨
+  - `expected`  : 去年 12 月 25 號的聖誕晚會，我還記得那天有下雨
+- **qwen4-numbers-dates-money-006** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這個軟體更新到v2.3.1之後就比較穩定了
+  - `normalized`: 這個軟體更新到v2.3.1之後就比較穩定了
+  - `expected`  : 這個軟體更新到 v2.3.1 之後就比較穩定了
+- **qwen4-numbers-dates-money-007** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 物價漲了百分之十五，薪资漲了百分之五，差很多
+  - `normalized`: 物價漲了15%，薪资漲了5%，差很多
+  - `expected`  : 物價漲了 15%，薪資漲了 5%，差很多
+- **qwen4-numbers-dates-money-008** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 我電話是零九一二三四五六七八，加LINE那個
+  - `normalized`: 我電話是0912-345-678，加LINE
+  - `expected`  : 我電話是 0912-345-678，加 LINE 那個
+- **qwen4-numbers-dates-money-009** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 一點五億的工程費，公司要分三年攤提
+  - `normalized`: 150,000,000的工程費，公司要分三年攤提
+  - `expected`  : 1.5 億的工程費，公司要分三年攤提
+- **qwen4-numbers-dates-money-010** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 禮拜三早上八點交件，禮拜五要給客戶看初稿
+  - `normalized`: 禮拜三早上8:00交件，禮拜五要給客戶看初稿
+  - `expected`  : 禮拜三早上 8 點交件，禮拜五要給客戶看初稿
+- **qwen4-numbers-dates-money-011** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這件衣服網購打七折，原價一千兩百八，折完大概九百
+  - `normalized`: 這件衣服網購打七折，原價1,280，折完大概九百
+  - `expected`  : 這件衣服網購打 7 折，原價 1,280，折完大概 900
+- **qwen4-numbers-dates-money-012** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 第3章在講演算法的時間複雜度，大O符號那個
+  - `normalized`: 第3章在講演算法的時間複雜度，大O符號
+  - `expected`  : 第 3 章在講演算法的時間複雜度，大 O 符號那個
+- **qwen4-numbers-dates-money-013** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 餐廳低消每人一百五十塊，假日兩百
+  - `normalized`: 餐廳低消每人150塊，假日兩百
+  - `expected`  : 餐廳低消每人 150 塊，假日 200
+- **qwen4-numbers-dates-money-014** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這個投資報酬率大概三點五趴，算不错了
+  - `normalized`: 這個投資報酬率大概三點五趴，算不错了
+  - `expected`  : 這個投資報酬率大概 3.5%，算不錯了
+- **qwen4-numbers-dates-money-015** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 高鐵訂票，一月十五號早上九點那班，靠窗
+  - `normalized`: 高鐵訂票，1 月 15 號早上9點那班，靠窗
+  - `expected`  : 高鐵訂票，1 月 15 號早上 9 點那班，靠窗
+- **qwen4-numbers-dates-money-016** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 兩萬五的案件報價，含稅要兩萬六千二百五十
+  - `normalized`: 25,000的案件報價，含稅要26,250
+  - `expected`  : 2 萬 5 的案件報價，含稅要 26,250
+- **qwen4-numbers-dates-money-017** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 電腦螢幕改成4K解析度，更新驅動程式之後就好了
+  - `normalized`: 電腦螢幕改成4K解析度，更新驅動程式之後就好了
+  - `expected`  : 電腦螢幕改成 4K 解析度，更新驅動程式之後就好了
+- **qwen4-numbers-dates-money-018** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 明天下午三點十五跟牙醫約洗牙，記得帶健保卡
+  - `normalized`: 明天下午三點十五跟牙醫約洗牙，記得帶健保卡
+  - `expected`  : 明天下午 3 點 15 跟牙醫約洗牙，記得帶健保卡
+- **qwen4-numbers-dates-money-019** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這杯手搖飲大中杯一百一十五塊，加珍珠多十塊
+  - `normalized`: 這杯手搖飲大中杯115塊，加珍珠多10塊
+  - `expected`  : 這杯手搖飲大中杯 115 塊，加珍珠多 10 塊
+- **qwen4-numbers-dates-money-020** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 公司資本額五千萬，不過實際上實收資本額一點二億
+  - `normalized`: 公司資本額50,000,000，不過實際上實收資本額120,000,000
+  - `expected`  : 公司資本額 5,000 萬，不過實際上實收資本額 1.2 億
+
+### `punctuation-mood` (20 discrepancies)
+
+- **qwen4-punctuation-mood-001** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這個API的rate limit是多少啊
+  - `normalized`: 這個API的rate limit是多少啊
+  - `expected`  : 這個 API 的 rate limit 是多少啊？
+- **qwen4-punctuation-mood-002** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 我不知道他為什麼要這樣做
+  - `normalized`: 我不知道他為什麼要這樣做
+  - `expected`  : 我不知道他為什麼要這樣做。
+- **qwen4-punctuation-mood-003** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 天啊这也太扯了吧
+  - `normalized`: 天啊这也太扯了吧
+  - `expected`  : 天啊，這也太扯了吧！
+- **qwen4-punctuation-mood-004** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 請問一下明天幾點開會
+  - `normalized`: 請問一下明天幾點開會
+  - `expected`  : 請問一下，明天幾點開會？
+- **qwen4-punctuation-mood-005** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 恭喜你考上台清交
+  - `normalized`: 恭喜你考上台清交
+  - `expected`  : 恭喜你考上台清交。
+- **qwen4-punctuation-mood-006** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 什麼都可以啦我沒有意見
+  - `normalized`: 什麼都可以啦我沒有意見
+  - `expected`  : 什麼都可以啦，我沒有意見。
+- **qwen4-punctuation-mood-007** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 你確定這樣做不會有問題嗎
+  - `normalized`: 你確定這樣做不會有問題嗎
+  - `expected`  : 你確定這樣做不會有問題嗎？
+- **qwen4-punctuation-mood-008** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 問他幾點要到
+  - `normalized`: 問他幾點要到
+  - `expected`  : 問他幾點要到。
+- **qwen4-punctuation-mood-009** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這首歌的BPM大概一百二吧我覺得有點無聊
+  - `normalized`: 這首歌的BPM大概一百二吧我覺得有點無聊
+  - `expected`  : 這首歌的 BPM 大概一百二吧，我覺得有點無聊。
+- **qwen4-punctuation-mood-010** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 是不是又到了月底要繳費的時候了
+  - `normalized`: 是不是又到了月底要繳費的時候了
+  - `expected`  : 是不是又到了月底要繳費的時候了？
+- **qwen4-punctuation-mood-011** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 太好了我的bug修好了
+  - `normalized`: 太好了我的bug修好了
+  - `expected`  : 太好了，我的 bug 修好了！
+- **qwen4-punctuation-mood-012** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 他問我願不愿意去台北工作
+  - `normalized`: 他問我願不愿意去台北工作
+  - `expected`  : 他問我願不願意去台北工作。
+- **qwen4-punctuation-mood-013** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這個東西到底要怎麼用啊
+  - `normalized`: 這個東西到底要怎麼用啊
+  - `expected`  : 這個東西到底要怎麼用啊？
+- **qwen4-punctuation-mood-014** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 我跟他說不用客氣不用客氣
+  - `normalized`: 我跟他說不用客氣
+  - `expected`  : 我跟他說不用客氣，不用客氣。
+- **qwen4-punctuation-mood-015** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 幾點可以交機啊
+  - `normalized`: 幾點可以交機啊
+  - `expected`  : 幾點可以交機啊？
+- **qwen4-punctuation-mood-016** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 我也不知道該選哪一個
+  - `normalized`: 我也不知道該選哪一個
+  - `expected`  : 我也不知道該選哪一個。
+- **qwen4-punctuation-mood-017** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 拜託不要了啦
+  - `normalized`: 拜託不要了啦
+  - `expected`  : 拜託，不要了啦！
+- **qwen4-punctuation-mood-018** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 你想吃什麼呢我都行
+  - `normalized`: 你想吃什麼呢我都行
+  - `expected`  : 你想吃什麼呢？我都行。
+- **qwen4-punctuation-mood-019** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 他跟我說這個投資報酬率大概有百分之八
+  - `normalized`: 他跟我說這個投資報酬率大概有8%
+  - `expected`  : 他跟我說這個投資報酬率大概有百分之八。
+- **qwen4-punctuation-mood-020** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這樣算起來我們是不是可以早點收工對吧
+  - `normalized`: 這樣算起來我們是不是可以早點收工對吧
+  - `expected`  : 這樣算起來，我們是不是可以早點收工，對吧？
+
+### `self-correction-negative` (20 discrepancies)
+
+- **qwen4-self-correction-negative-001** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這件衣服的剪裁不對稱左邊跟右邊不一樣
+  - `normalized`: 這件衣服的剪裁不對稱左邊跟右邊不一樣
+  - `expected`  : 這件衣服的剪裁不對稱，左邊跟右邊不一樣。
+- **qwen4-self-correction-negative-002** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 你這樣講不對吧事情不是你想的那樣
+  - `normalized`: 你這樣講不對吧事情不是你想的那樣
+  - `expected`  : 你這樣講不對吧，事情不是你想的那樣。
+- **qwen4-self-correction-negative-003** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 是不是要先把檔案改成PDF格式才能上傳
+  - `normalized`: 是不是要先把檔案改成PDF格式才能上傳
+  - `expected`  : 是不是要先把檔案改成PDF格式才能上傳？
+- **qwen4-self-correction-negative-004** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 我覺得不對勁好像哪裡怪怪的先停下來检查一下
+  - `normalized`: 我覺得不對勁好像哪裡怪怪的先停下來检查一下
+  - `expected`  : 我覺得不對勁，好像哪裡怪怪的，先停下來檢查一下。
+- **qwen4-self-correction-negative-005** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這不是我的問題是系統設定的關係
+  - `normalized`: 這是系統設定的關係
+  - `expected`  : 這不是我的問題，是系統設定的關係。
+- **qwen4-self-correction-negative-006** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這個馬達的轉速跟負載不對應要重新校正一下
+  - `normalized`: 這個馬達的轉速跟負載不對應要重新校正一下
+  - `expected`  : 這個馬達的轉速跟負載不對應，要重新校正一下。
+- **qwen4-self-correction-negative-007** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 你確定不是把密碼記錯了再試一次看看
+  - `normalized`: 你確定不是把密碼記錯了再試一次看看
+  - `expected`  : 你確定不是把密碼記錯了？再試一次看看。
+- **qwen4-self-correction-negative-008** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 不對不對我沒有說要全部刪掉我是說只留最後一頁就好
+  - `normalized`: 不對我沒有說要全部刪掉我是說只留最後一頁就好
+  - `expected`  : 不對不對，我沒有說要全部刪掉，我是說只留最後一頁就好。
+- **qwen4-self-correction-negative-009** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這道菜的口味不對應該要更辣才對
+  - `normalized`: 這道菜的口味不對應該要更辣才對
+  - `expected`  : 這道菜的口味不對，應該要更辣才對。
+- **qwen4-self-correction-negative-010** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 不對稱的圖形在設計上有时候反而更有韻律感
+  - `normalized`: 不對稱的圖形在設計上有时候反而更有韻律感
+  - `expected`  : 不對稱的圖形在設計上有时候反而更有韻律感。
+- **qwen4-self-correction-negative-011** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這個演算法的時間複雜度不對所以跑得比較慢
+  - `normalized`: 這個演算法的時間複雜度不對所以跑得比較慢
+  - `expected`  : 這個演算法的時間複雜度不對，所以跑得比較慢。
+- **qwen4-self-correction-negative-012** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 你是不是要把預算改成三十萬
+  - `normalized`: 你是不是要把預算改成300,000
+  - `expected`  : 你是不是要把預算改成三十萬？
+- **qwen4-self-correction-negative-013** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 我的意思是說改成藍色而不是紅色你搞反了
+  - `normalized`: 我的意思是說改成藍色而不是紅色你搞反了
+  - `expected`  : 我的意思是說改成藍色而不是紅色，你搞反了。
+- **qwen4-self-correction-negative-014** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這支麥克風的頻率響應不對低頻少了許多
+  - `normalized`: 這支麥克風的頻率響應不對低頻少了許多
+  - `expected`  : 這支麥克風的頻率響應不對，低頻少了許多。
+- **qwen4-self-correction-negative-015** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 不是嗎上次開會的時候老板也是這樣說的啊
+  - `normalized`: 不是嗎上次開會的時候老板也是這樣說的啊
+  - `expected`  : 不是嗎？上次開會的時候老闆也是這樣說的啊。
+- **qwen4-self-correction-negative-016** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這雙鞋子的尺寸不對應該要穿25号才對
+  - `normalized`: 這雙鞋子的尺寸不對應該要穿25号才對
+  - `expected`  : 這雙鞋子的尺寸不對，應該要穿25號才對。
+- **qwen4-self-correction-negative-017** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 不對啊我明明就有寫在待辦事項裡面了你再看一下
+  - `normalized`: 不對啊我明明就有寫在待辦事項裡面了你再看一下
+  - `expected`  : 不對啊，我明明就有寫在待辦事項裡面了，你再看一下。
+- **qwen4-self-correction-negative-018** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 股票的成交量跟價格不對應量縮價漲這個訊號很詭異
+  - `normalized`: 股票的成交量跟價格不對應量縮價漲這個訊號很詭異
+  - `expected`  : 股票的成交量跟價格不對應，量縮價漲，這個訊號很詭異。
+- **qwen4-self-correction-negative-019** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 不對我改成說要把截止日往後延一個禮拜不是取消
+  - `normalized`: 不對我改成說要把截止日往後延一個禮拜不是取消
+  - `expected`  : 不對，我改成說要把截止日往後延一個禮拜，不是取消。
+- **qwen4-self-correction-negative-020** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 這樣講不太對吧我覺得還是應該用客气的語氣回覆對方
+  - `normalized`: 這樣講不太對吧我覺得還是應該用客气的語氣回覆對方
+  - `expected`  : 這樣講不太對吧，我覺得還是應該用客氣的語氣回覆對方。
+
+### `self-correction-positive` (15 discrepancies)
+
+- **qwen4-self-correction-positive-001** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 會議改到三點……啊不對，是四點啦
+  - `normalized`: 會議改到三點……不對，是四點啦
+  - `expected`  : 會議改到4點
+- **qwen4-self-correction-positive-003** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 我約三點半，哎喲不對，四點半啦，四點半開會
+  - `normalized`: 我約3:30，哎喲不對，4:30啦，4:30開會
+  - `expected`  : 我約4點半開會
+- **qwen4-self-correction-positive-005** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 幫我買兩杯，不是三杯，兩杯就好
+  - `normalized`: 幫我買兩杯，不是三杯，兩杯就好
+  - `expected`  : 幫我買兩杯
+- **qwen4-self-correction-positive-006** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 預算大概五萬塊好了……嗯不對，八萬吧
+  - `normalized`: 預算大概50,000塊好了……不對，80,000吧
+  - `expected`  : 預算大概8萬塊
+- **qwen4-self-correction-positive-007** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 找小陳好了，不對，找小李纔對
+  - `normalized`: 找小李纔對
+  - `expected`  : 找小李
+- **qwen4-self-correction-positive-008** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 搭高鐵去，啊不是，改坐火車就好
+  - `normalized`: 搭高鐵去，不是，改坐火車就好
+  - `expected`  : 改坐火車去
+- **qwen4-self-correction-positive-010** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 我要大杯的，不是中杯，大杯大杯
+  - `normalized`: 我要大杯的，不是中杯，大杯
+  - `expected`  : 我要大杯的
+- **qwen4-self-correction-positive-011** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 阻抗要用8歐姆，啊不是啦，4歐姆比較合适
+  - `normalized`: 阻抗要用8歐姆，不是啦，4歐姆比較合适
+  - `expected`  : 阻抗要用4歐姆
+- **qwen4-self-correction-positive-013** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 買三支就太多了，不對，兩支應該夠
+  - `normalized`: 買三支就太多了，不對，兩支應該夠
+  - `expected`  : 買兩支就夠了
+- **qwen4-self-correction-positive-014** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 放星期六好了，不對，星期日大家比較有空
+  - `normalized`: 放星期六好了，不對，星期日大家比較有空
+  - `expected`  : 放星期日
+- **qwen4-self-correction-positive-016** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 大概一千塊吧，啊不對，兩千塊比較接近
+  - `normalized`: 大概1,000塊吧，不對，2,000塊比較接近
+  - `expected`  : 大概兩千塊
+- **qwen4-self-correction-positive-017** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 打給建宏好了，不是建宏，是志明啦
+  - `normalized`: 打給建宏好了，不是建宏，是志明啦
+  - `expected`  : 打給志明
+- **qwen4-self-correction-positive-018** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 增益加到6dB，嗯……不對，加3dB就好，別超過
+  - `normalized`: 增益加到6dB，…不對，加3dB就好，別超過
+  - `expected`  : 增益加3dB就好，別超過
+- **qwen4-self-correction-positive-019** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 先預設三分鐘，不對，五分鐘啦
+  - `normalized`: 先預設三分鐘，不對，五分鐘啦
+  - `expected`  : 先預設五分鐘
+- **qwen4-self-correction-positive-020** (steps: `trim, spelled-letters, filler, repeat, self-correction, number-date-amount, list, punctuation, particles, mood, collapse-whitespace, paragraph`)
+  - `transcript`: 解析度要4K，不是8K，4K就夠了
+  - `normalized`: 解析度要4K，不是8K，4K就夠了
+  - `expected`  : 解析度要4K，4K就夠了

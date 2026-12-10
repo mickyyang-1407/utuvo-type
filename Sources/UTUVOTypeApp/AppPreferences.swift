@@ -162,6 +162,11 @@ final class AppPreferences: ObservableObject {
         didSet { defaults.set(outputDeviceUID, forKey: Keys.outputDeviceUID) }
     }
 
+    /// 聽寫時不用藍牙耳機的麥克風，耳機維持立體聲高音質（見 `MicrophoneRouting`）。預設開。
+    @Published var keepBluetoothHeadphoneQuality: Bool {
+        didSet { defaults.set(keepBluetoothHeadphoneQuality, forKey: Keys.keepBluetoothHeadphoneQuality) }
+    }
+
     @Published var muteWhileRecording: Bool {
         didSet { defaults.set(muteWhileRecording, forKey: Keys.muteWhileRecording) }
     }
@@ -281,13 +286,21 @@ final class AppPreferences: ObservableObject {
         didSet { defaults.set(autoSubmit.rawValue, forKey: Keys.autoSubmit) }
     }
 
-    /// 雲端辨識（Groq Whisper，用智慧整理頁存的 Groq key）：本機優先模式下取代本機 Qwen3-ASR，失敗退回本機。預設關。
+    /// 雲端辨識（Groq／OpenAI／Gemini，用智慧整理頁存的對應 key）：本機優先模式下取代本機 Qwen3-ASR，失敗退回本機。預設關。
     @Published var cloudASREnabled: Bool {
         didSet { defaults.set(cloudASREnabled, forKey: Keys.cloudASREnabled) }
     }
-    /// 雲端辨識送哪一家（Groq／OpenAI，key 共用智慧整理頁存的那把）。預設 Groq，舊設定不變。
+    /// 雲端辨識送哪一家（Groq／OpenAI／Gemini，key 共用智慧整理頁存的那把）。預設 Groq，舊設定不變。
     @Published var cloudASRProvider: MacCloudASR.Provider {
         didSet { defaults.set(cloudASRProvider.rawValue, forKey: Keys.cloudASRProvider) }
+    }
+    /// Gemini 一段式雲端整理：直接聽音訊並輸出整理後文字，省去第二次網路往返；預設關（opt-in）。
+    @Published var cloudOnePassCleanup: Bool {
+        didSet { defaults.set(cloudOnePassCleanup, forKey: Keys.cloudOnePassCleanup) }
+    }
+    /// 忽略的麥克風切換建議 UID，避免同一支裝置一直重複提醒。
+    @Published var dismissedMicSuggestionUID: String {
+        didSet { defaults.set(dismissedMicSuggestionUID, forKey: Keys.dismissedMicSuggestionUID) }
     }
     @Published var appendTrailingSpace: Bool {
         didSet { defaults.set(appendTrailingSpace, forKey: Keys.appendTrailingSpace) }
@@ -572,6 +585,26 @@ final class AppPreferences: ObservableObject {
         }
     }
 
+    /// 備援服務（"auto"／"off"／provider rawValue）：預設 "auto"，只存一把 key 時不動作，有兩把以上 key 時自動備援。
+    @Published var cleanupFallbackProvider: String {
+        didSet {
+            defaults.set(cleanupFallbackProvider, forKey: Keys.cleanupFallbackProvider)
+        }
+    }
+
+    /// 目前啟用的整理模式（預設 "default"＝一般聽寫，不改變既有提示詞）。
+    @Published var activeCleanupPresetID: String {
+        didSet {
+            defaults.set(activeCleanupPresetID, forKey: Keys.activeCleanupPresetID)
+        }
+    }
+
+    @Published var customCleanupPresets: [CleanupPreset] {
+        didSet {
+            saveCustomCleanupPresets()
+        }
+    }
+
     @Published var customCleanupEndpoint: String {
         didSet {
             defaults.set(customCleanupEndpoint, forKey: Keys.customCleanupEndpoint)
@@ -661,6 +694,7 @@ final class AppPreferences: ObservableObject {
         ) ?? .average
         self.outputDeviceUID = defaults.string(forKey: Keys.outputDeviceUID) ?? ""
         self.muteWhileRecording = defaults.object(forKey: Keys.muteWhileRecording) as? Bool ?? false
+        self.keepBluetoothHeadphoneQuality = defaults.object(forKey: Keys.keepBluetoothHeadphoneQuality) as? Bool ?? true
         self.audioFeedback = defaults.object(forKey: Keys.audioFeedback) as? Bool ?? false
         self.audioFeedbackVolume = defaults.object(forKey: Keys.audioFeedbackVolume) as? Double ?? 0.16
         self.startHidden = defaults.object(forKey: Keys.startHidden) as? Bool ?? false
@@ -700,6 +734,8 @@ final class AppPreferences: ObservableObject {
         self.appendTrailingSpace = defaults.object(forKey: Keys.appendTrailingSpace) as? Bool ?? false
         self.cloudASREnabled = defaults.object(forKey: Keys.cloudASREnabled) as? Bool ?? false
         self.cloudASRProvider = MacCloudASR.Provider(rawValue: defaults.string(forKey: Keys.cloudASRProvider) ?? "") ?? .groq
+        self.cloudOnePassCleanup = defaults.object(forKey: Keys.cloudOnePassCleanup) as? Bool ?? false
+        self.dismissedMicSuggestionUID = defaults.string(forKey: Keys.dismissedMicSuggestionUID) ?? ""
         // 2026-09-24 實機（家庭測試者）：講長句時停下來想下一句，0.9 秒靜音就被切斷。預設改關（對齊 Typeless：再按一次才結束）；
         // 沒動過設定的 0.1.5 使用者升級後也會套用新預設，自己開過的保留。
         self.voiceActivityDetection = defaults.object(forKey: Keys.voiceActivityDetection) as? Bool ?? false
@@ -772,6 +808,9 @@ final class AppPreferences: ObservableObject {
         self.cleanupEnabled = defaults.object(forKey: Keys.cleanupEnabled) as? Bool ?? false
         self.cleanupAutoList = defaults.object(forKey: Keys.cleanupAutoList) as? Bool ?? true
         self.cleanupStyle = defaults.string(forKey: Keys.cleanupStyle).flatMap(CleanupStyle.init(rawValue:)) ?? .concise
+        self.cleanupFallbackProvider = defaults.string(forKey: Keys.cleanupFallbackProvider) ?? "auto"
+        self.activeCleanupPresetID = defaults.string(forKey: Keys.activeCleanupPresetID) ?? "default"
+        self.customCleanupPresets = Self.decode([CleanupPreset].self, from: defaults.string(forKey: Keys.customCleanupPresetsJSON))
         self.cleanupProvider = SmartCleanupProvider(
             rawValue: defaults.string(forKey: Keys.cleanupProvider) ?? SmartCleanupProvider.gemini.rawValue
         ) ?? .gemini
@@ -1089,6 +1128,29 @@ final class AppPreferences: ObservableObject {
         savePresets()
     }
 
+    var allCleanupPresets: [CleanupPreset] {
+        CleanupPreset.builtIns + customCleanupPresets
+    }
+
+    var activeCleanupPreset: CleanupPreset {
+        CleanupPreset.resolve(id: activeCleanupPresetID, customPresets: customCleanupPresets)
+    }
+
+    func saveCustomCleanupPreset(_ preset: CleanupPreset) {
+        if let index = customCleanupPresets.firstIndex(where: { $0.id == preset.id }) {
+            customCleanupPresets[index] = preset
+        } else {
+            customCleanupPresets.append(preset)
+        }
+    }
+
+    func removeCustomCleanupPreset(id: String) {
+        customCleanupPresets.removeAll { $0.id == id }
+        if activeCleanupPresetID == id {
+            activeCleanupPresetID = "default"
+        }
+    }
+
     func stopLocalRuntimeServers() {
         let roots = [
             ProcessInfo.processInfo.environment["UTUVO_TYPE_ROOT"],
@@ -1192,12 +1254,19 @@ final class AppPreferences: ObservableObject {
         defaults.set(value, forKey: Keys.appPresetsJSON)
     }
 
+    private func saveCustomCleanupPresets() {
+        guard let data = try? JSONEncoder().encode(customCleanupPresets),
+              let value = String(data: data, encoding: .utf8) else { return }
+        defaults.set(value, forKey: Keys.customCleanupPresetsJSON)
+    }
+
     private static func decode<T: Decodable>(_ type: T.Type, from value: String?) -> T {
         guard let value,
               let data = value.data(using: .utf8),
               let decoded = try? JSONDecoder().decode(type, from: data) else {
             if type == [HistoryRecord].self { return [] as! T }
             if type == [AppPreset].self { return [] as! T }
+            if type == [CleanupPreset].self { return [] as! T }
             fatalError("Unsupported preference decode type")
         }
         return decoded
@@ -1241,6 +1310,7 @@ final class AppPreferences: ObservableObject {
         static let inputChannel = "utuvo.type.audio.inputChannel"
         static let outputDeviceUID = "utuvo.type.audio.outputDeviceUID"
         static let muteWhileRecording = "utuvo.type.audio.muteWhileRecording"
+        static let keepBluetoothHeadphoneQuality = "utuvo.type.audio.keepBluetoothHeadphoneQuality"
         static let audioFeedback = "utuvo.type.audio.feedback"
         static let audioFeedbackVolume = "utuvo.type.audio.feedbackVolume"
         static let startHidden = "utuvo.type.app.startHidden"
@@ -1259,6 +1329,8 @@ final class AppPreferences: ObservableObject {
         static let appendTrailingSpace = "utuvo.type.output.appendTrailingSpace"
         static let cloudASREnabled = "utuvo.type.cloudASR.enabled"
         static let cloudASRProvider = "utuvo.type.cloudASR.provider"
+        static let cloudOnePassCleanup = "utuvo.type.cloudASR.onePassCleanup"
+        static let dismissedMicSuggestionUID = "utuvo.type.audio.dismissedMicSuggestionUID"
         static let voiceActivityDetection = "utuvo.type.transcription.voiceActivityDetection"
         static let includeSurroundingContext = "utuvo.type.context.includeSurrounding"
         static let contextBlockedSites = "utuvo.type.context.blockedSites"
@@ -1290,6 +1362,9 @@ final class AppPreferences: ObservableObject {
         static let cleanupEnabled = "utuvo.type.smart.enabled"
         static let cleanupAutoList = "utuvo.type.smart.autoList"
         static let cleanupStyle = "utuvo.type.smart.style"
+        static let cleanupFallbackProvider = "utuvo.type.smart.fallbackProvider"
+        static let activeCleanupPresetID = "utuvo.type.smart.activePresetID"
+        static let customCleanupPresetsJSON = "utuvo.type.smart.customPresets"
         static let cleanupProvider = "utuvo.type.smart.provider"
         static let customCleanupEndpoint = "utuvo.type.smart.customEndpoint"
         static let customCleanupModel = "utuvo.type.smart.customModel"

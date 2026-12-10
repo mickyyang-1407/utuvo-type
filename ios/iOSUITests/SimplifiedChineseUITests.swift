@@ -96,7 +96,8 @@ final class SimplifiedChineseUITests: XCTestCase {
 
         // 反面把關：真的有收到简中字串，不是空集合的假綠。
         XCTAssertGreaterThan(Set(seen).count, 40, "收到的標籤太少，檢查可能沒在看畫面")
-        for expected in ["设置", "个人词典", "识别与隐私", "搜索历史", "英语"] {
+        // 「识别与隐私」那段 10-24（3e6cf44）已拿掉，改看還在的「关于」。
+        for expected in ["设置", "个人词典", "关于", "搜索历史", "英语"] {
             XCTAssertTrue(seen.contains { $0.contains(expected) }, "简中介面應該看得到「\(expected)」")
         }
         print("ZH-HANS LABELS (\(Set(seen).count)):\n" + Set(seen).sorted().joined(separator: "\n"))

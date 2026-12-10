@@ -48,6 +48,16 @@ public enum LatinNameFixer: Sendable {
 
     // MARK: - 對外
 
+    // Stand 和 Balance 都是正常英文；只有明講混音軟體與操作時，才採用音訊術語的讀法。
+    private static let dawStemBalance = try! NSRegularExpression(
+        pattern: #"(?i)(?<![A-Za-z0-9_])((?:Pro Tools|Logic Pro|Nuendo|Cubase|Ableton Live)[ \t]*(?:裡|里|中)?[ \t]*(?:確認|确认|檢查|检查|調整|调整|查看|的)[ \t]*)Stand[ \t]+Balance(?![A-Za-z0-9_])"#)
+
+    public static func fixAudioTermInContext(_ text: String) -> String {
+        guard text.localizedCaseInsensitiveContains("stand") else { return text }
+        return dawStemBalance.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text),
+                                                       withTemplate: "$1Stem Balance")
+    }
+
     /// `terms`＝使用者自己的詞（個人字典的輸出寫法、開著的詞庫包、聯絡人名字）。
     public static func fix(_ text: String, terms: [String]) -> String {
         fix(text, terms: terms, source: .speech)

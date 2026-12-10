@@ -100,8 +100,7 @@ final class EngineInstaller: ObservableObject {
     }
 }
 
-/// 首次啟動三步驟卡（popover）：權限 → 本機引擎 → 試一次。
-/// 三步全綠就自動收起並記住；也可以手動略過。之後權限掉了由原本的 permissionCard 接手。
+/// 首次啟動引導：準備聽寫、用快捷鍵試一句、查看實際輸出。
 struct OnboardingCard: View {
     @ObservedObject var model: AppModel
     @ObservedObject var preferences: AppPreferences
@@ -131,7 +130,7 @@ struct OnboardingCard: View {
                 Image(systemName: "hand.wave.fill")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(AppBrand.accent)
-                Text(preferences.tr("三步驟開始聽寫", "Three steps to start dictating"))
+                Text(preferences.tr("第一次用說的打字", "Try your first dictation"))
                     .font(AppBrand.ui(13, weight: .semibold))
                     .foregroundStyle(AppBrand.retroText)
                 Spacer()
@@ -141,40 +140,70 @@ struct OnboardingCard: View {
                     .foregroundStyle(AppBrand.retroMuted)
             }
 
-            step(1, done: permissionsDone,
-                 title: preferences.tr("允許麥克風與輔助使用", "Allow Microphone and Accessibility"),
-                 detail: preferences.tr("錄音要麥克風；貼回輸入框要輔助使用。App 從不讀整個螢幕。",
-                                        "Microphone to record; Accessibility to paste back. The app never reads the screen.")) {
-                if !permissionsDone {
-                    actionButton(preferences.tr("開啟系統設定", "Open System Settings"), icon: "arrow.up.forward.app") {
-                        model.openMissingPermissionSettings()
-                    }
+            if allDone {
+                Text(preferences.tr("切回剛才的文件，確認文字已經出現在游標的位置。", "Switch back to your document and check that the text appeared at the cursor."))
+                    .font(AppBrand.ui(11))
+                    .foregroundStyle(AppBrand.retroMuted)
+                if !model.lastOutput.isEmpty {
+                    Text(model.lastOutput)
+                        .font(AppBrand.ui(13))
+                        .foregroundStyle(AppBrand.retroText)
+                        .lineLimit(4)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("onboardingDictationResult")
                 }
-            }
-
-            step(2, done: engineDone,
-                 title: preferences.tr("安裝本機引擎", "Install the local engine"),
-                 detail: engineDetail) {
-                engineAction
-            }
-
-            step(3, done: triedDone,
-                 title: preferences.tr("說一句試試", "Say something"),
-                 detail: preferences.tr("按 \(shortcutName)，說完再按一次（或放開），文字就貼到游標所在的地方。",
-                                        "Press \(shortcutName), speak, press again (or release). The text lands at your cursor.")) {
-                EmptyView()
+                actionButton(preferences.tr("完成練習", "Finish practice"), icon: "checkmark", action: finish)
+            } else {
+                setupSteps
             }
         }
         .padding(14)
         .popoverCard(cornerRadius: 16, rim: AppBrand.accent, rimOpacity: 0.55)
-        .onChange(of: allDone) { _, done in
-            if done { finish() }
-        }
         .onAppear {
             installer.refresh()
-            // 已經三步全綠的使用者（升級上來的）第一次看到就直接收起；截圖強制顯示時不寫入。
-            if allDone && !Self.forceShow { finish() }
+            // 升級前就聽寫過的使用者不必重走一次。
+            if allDone && model.lastOutput.isEmpty && !Self.forceShow { finish() }
         }
+    }
+
+    @ViewBuilder
+    private var setupSteps: some View {
+        step(1, done: permissionsDone,
+             title: preferences.tr("允許麥克風與輔助使用", "Allow Microphone and Accessibility"),
+             detail: preferences.tr("錄音要麥克風；貼回輸入框要輔助使用。App 從不讀整個螢幕。",
+                                    "Microphone to record; Accessibility to paste back. The app never reads the screen.")) {
+            if !permissionsDone {
+                actionButton(preferences.tr("開啟系統設定", "Open System Settings"), icon: "arrow.up.forward.app") {
+                    model.openMissingPermissionSettings()
+                }
+            }
+        }
+
+        step(2, done: engineDone,
+             title: preferences.tr("安裝本機引擎", "Install the local engine"),
+             detail: engineDetail) {
+            engineAction
+        }
+
+        if permissionsDone && engineDone {
+            step(3, done: false,
+                 title: preferences.tr("到空白文件說一句", "Say a sentence in a blank document"),
+                 detail: practiceInstruction) {
+                Text(preferences.tr("可以說「我們明天下午三點見」。文字出現後，再打開 Type 選單完成練習。",
+                                    "Try saying “Let’s meet tomorrow at three.” After the text appears, reopen the Type menu to finish."))
+                    .font(AppBrand.ui(11))
+                    .foregroundStyle(AppBrand.retroText)
+            }
+        }
+    }
+
+    private var practiceInstruction: String {
+        if preferences.pushToTalkEnabled {
+            return preferences.tr("在文字編輯開一份空白文件。按住 \(shortcutName) 說話，說完放開。",
+                                  "Open a blank TextEdit document. Hold \(shortcutName) while you speak, then release.")
+        }
+        return preferences.tr("在文字編輯開一份空白文件。按 \(shortcutName) 開始說話，說完再按一次。",
+                              "Open a blank TextEdit document. Press \(shortcutName) to start, then press it again to finish.")
     }
 
     private var shortcutName: String {

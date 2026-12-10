@@ -48,6 +48,11 @@ final class GoldenExportTests: XCTestCase {
             if let obj = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
                let t = obj["transcript"] as? String { inputs.append(t) }
         }
+        let qwen4Corpus = try String(contentsOf: Self.repo.appendingPathComponent("benchmarks/qwen4-adversarial-corpus.jsonl"), encoding: .utf8)
+        for line in qwen4Corpus.split(separator: "\n") where !line.isEmpty {
+            if let obj = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+               let t = obj["transcript"] as? String { inputs.append(t) }
+        }
         inputs += captures(#"normalize\("((?:[^"\\]|\\.)*)"\)"#, in: try source("NormalizerTests.swift"))
         inputs += captures(#"apply\("((?:[^"\\]|\\.)*)"\)"#, in: try source("TaiwanPhrasesTests.swift"))
         // 字典邊界：語音辨識把英文黏在中文上（中文是邊界）vs 更長的拼音詞（不換）
@@ -63,6 +68,10 @@ final class GoldenExportTests: XCTestCase {
         inputs += try DeterministicStructurePropertyTests.probes()
         // 改口詞（2026-10-22 FX-1 v2）：單元測試的句子＋審查回報的全部句子＋模板產生的 1/20 抽樣（輸入在 tab 前）
         inputs += SelfCorrectionPolicyTests.goldenInputs
+        inputs += ["取樣率用48K，不是喔，是96K", "取樣率用48K，不對喔，是96K", "這樣不是喔。", "你確定不是喔？",
+                   "取樣率用48K，不是啦，是96K", "取樣率用48K，不對呀，是96K", "這樣不是啦。",
+                   "約在10月5號，不對，10月15號", "約在5月3號，不對，6月3號", "約在10月5號，不對，15號",
+                   "2026年10月5日，不對，10月15日", "約在十月五號，不對，十月十五號"]
         let corpus = try String(contentsOf: Self.repo.appendingPathComponent("benchmarks/self-correction-corpus.tsv"), encoding: .utf8)
         inputs += corpus.split(separator: "\n").compactMap { $0.split(separator: "\t", omittingEmptySubsequences: false).first.map(String.init) }
             .filter { !$0.isEmpty }
@@ -220,6 +229,7 @@ final class GoldenExportTests: XCTestCase {
             "你為什麼不早說。", "多少錢。", "怎麼這麼貴。", "他太常遲到了。", "你幾點到。",
             "太好了。", "今天真的太熱了。", "恭喜你升職。", "謝謝你幫忙。", "好漂亮喔。", "生日快樂。",
             "明天開會改到三點。你可以來嗎。我會帶筆電。", "真的嗎？太棒了！", "第一段。\n\n第二段結束。", "。", "好。",
+            "取樣率用九十六K。", "我這邊沒有收到你的檔案。", "金額是一萬兩千塊。", "我們約4:00開會，地點在三樓。", "謝謝。",
             "What time is the session.", "Can you send it tomorrow.", "We will meet tomorrow.", "Is 是英文的 be 動詞。",
             "I will be there.",
             "我覺得現在越來越棒，但我一直想修改的是不要每個句子或最後都用句點，偶爾可以有問號、驚歎號等。你還是要稍微了解前後的意思再下判斷，因為一直使用句點會顯得很 AI。就像現在這樣，幾乎都會有句點。",
@@ -230,11 +240,30 @@ final class GoldenExportTests: XCTestCase {
         }, "sentence-mood.json", to: dir)
         let continuation: [[String?]] = [["我到了", "我到了"], ["前面的字我到了 ", "我到了"], ["", "我到了"], ["我到了，", "我到了"],
                                          ["你在哪？", "你在哪？"], ["I will be there.", "I will be there."], [nil, "我到了"],
-                                         ["別的內容", "我到了"], ["我到了", nil]]
+                                         ["別的內容", "我到了"], ["我到了", nil], ["我到了\n", "我到了"]]
         try write(continuation.map { c -> [String: Any] in
             ["before": c[0] as Any, "previous": c[1] as Any,
              "prefix": SentenceMood.continuationPrefix(before: c[0], previous: c[1])]
         }, "sentence-mood-continuation.json", to: dir)
+        let fastPathInputs = [
+            "潘老師你好，門禁卡我放在櫃檯，麻煩你收一下。",
+            "潘老師你好，門禁卡我放在櫃檯",
+            "呃，明天下午開會。",
+            "um, let us meet tomorrow.",
+            "明天三點，不對，三點半開會。",
+            "幫我轉給小明，不是，是小華。",
+            "約明天，不是喔，是後天。",
+            "這不是我的東西，麻煩再確認一下。",
+            "第一先訂停車，然後線上報到。",
+            "這週五下午三點開會。",
+            "金額是 12 塊。",
+            String(repeating: "這是一段很長的句子，", count: 6) + "結束。",
+            "- 買牛奶。",
+        ]
+        try write(fastPathInputs.map { t -> [String: Any] in
+            ["input": t, "alreadyFinal": CleanupFastPath.alreadyFinal(t),
+             "alreadyFinalCustom": CleanupFastPath.alreadyFinal(t, hasCustomPreset: true)]
+        }, "cleanup-fast-path.json", to: dir)
         try write(Self.joinGolden(), "sentence-mood-join.json", to: dir)
         struct MergeCase {
             let word: String, isMisspelled: Bool, completions: [String], guesses: [String]

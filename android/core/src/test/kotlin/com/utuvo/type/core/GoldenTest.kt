@@ -391,4 +391,22 @@ class GoldenTest {
         }
         report("智慧整理後補套", total, diffs)
     }
+
+    /** 短句快路徑（CleanupFastPath）：跟 Swift 逐條一致。 */
+    @Test
+    fun cleanupFastPathMatchesSwift() {
+        val cases = golden("cleanup-fast-path.json")
+        val diffs = mutableListOf<String>()
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val input = c.getString("input")
+            val got = CleanupFastPath.alreadyFinal(input)
+            val want = c.getBoolean("alreadyFinal")
+            if (got != want) diffs += "fastPath「$input」 swift=$want kotlin=$got"
+            val gotCustom = CleanupFastPath.alreadyFinal(input, hasCustomPreset = true)
+            val wantCustom = c.getBoolean("alreadyFinalCustom")
+            if (gotCustom != wantCustom) diffs += "fastPathCustom「$input」 swift=$wantCustom kotlin=$gotCustom"
+        }
+        report("短句快路徑", cases.length(), diffs)
+    }
 }

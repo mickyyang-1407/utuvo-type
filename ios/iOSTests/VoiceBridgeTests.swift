@@ -19,6 +19,17 @@ final class VoiceBridgeTests: XCTestCase {
         XCTAssertFalse(VoiceBridge.isAlive(nil, now: now), "從沒開過工作階段")
     }
 
+    /// iPad 桌面模式：鍵盤靠主 app 的回執分辨「正在開」與「沒開成」——只認同一個指令、而且是最近的。
+    func testOpenedReceiptMatchesOnlyThisCommandAndIsRecent() {
+        let id = UUID(), other = UUID()
+        let fresh = VoiceBridge.Opened(commandID: id, at: now.addingTimeInterval(-2))
+        XCTAssertTrue(VoiceBridge.wasOpened(fresh, for: id, now: now))
+        XCTAssertFalse(VoiceBridge.wasOpened(fresh, for: other, now: now), "別次點光球的回執不能算")
+        XCTAssertFalse(VoiceBridge.wasOpened(VoiceBridge.Opened(commandID: id, at: now.addingTimeInterval(-120)), for: id, now: now), "兩分鐘前的舊回執不算")
+        XCTAssertFalse(VoiceBridge.wasOpened(VoiceBridge.Opened(commandID: nil, at: now), for: id, now: now), "沒帶指令 id 的不算")
+        XCTAssertFalse(VoiceBridge.wasOpened(nil, for: id, now: now), "從沒收過")
+    }
+
     func testEndedPhaseIsNeverAliveEvenWithFreshHeartbeat() {
         XCTAssertFalse(VoiceBridge.isAlive(state(.ended, heartbeatAgo: 0), now: now))
     }

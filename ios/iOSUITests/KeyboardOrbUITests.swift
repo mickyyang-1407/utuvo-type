@@ -653,7 +653,8 @@ final class KeyboardOrbUITests: XCTestCase {
         XCTAssertTrue(orb.waitForExistence(timeout: 5), "找不到光球")
         orb.tap()
         let explained = app.staticTexts.containing(NSPredicate(format: "label CONTAINS '沒能自動開啟 UTUVO Type'")).firstMatch
-        let ok = explained.waitForExistence(timeout: 6)
+        // 11-14 起鍵盤最多等 8 秒才判定沒開成（冷啟動 3.9 秒的 iPhone 不能誤判），所以這裡等到 12 秒。
+        let ok = explained.waitForExistence(timeout: 12)
         shot("open-app-swallowed")
         XCTAssertTrue(ok, "系統沒開成主 app 時要明講：\(app.staticTexts.allElementsBoundByIndex.map(\.label))")
     }

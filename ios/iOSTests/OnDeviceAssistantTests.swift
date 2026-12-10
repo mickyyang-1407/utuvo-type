@@ -128,3 +128,63 @@ private actor Captured {
     var all: [URLRequest] = []
     func add(_ r: URLRequest) { all.append(r) }
 }
+
+
+/// 11-17 Micky：按住光球滑到英文、講中文，常常翻譯失敗。
+/// 舊碼：雲端模式主 app 完全不翻、雲端失敗也不試系統翻譯；本機模式系統翻譯沒語言包就只剩 Apple Intelligence。
+/// 這裡驗「一條失敗換下一條」的順序，以及沒下載語言包時講得出去哪裡下載。
+final class TranslateChainTests: XCTestCase {
+    private struct Boom: Error {}
+
+    func testLocalUsesSystemFirst() async throws {
+        let out = try await OnDeviceAssistant.translateChain(
+            mode: .local, system: { "Hello" }, model: { XCTFail("不該走模型"); return "x" }, packMissing: { false })
+        XCTAssertEqual(out, "Hello")
+    }
+
+    func testLocalFallsBackToModelWhenSystemFails() async throws {
+        let out = try await OnDeviceAssistant.translateChain(
+            mode: .local, system: { throw Boom() }, model: { "Hi from model" }, packMissing: { true })
+        XCTAssertEqual(out, "Hi from model")
+    }
+
+    func testCloudUsesModelFirst() async throws {
+        let out = try await OnDeviceAssistant.translateChain(
+            mode: .cloud, system: { XCTFail("雲端成功就不該走系統翻譯"); return "x" }, model: { "Cloud" }, packMissing: { false })
+        XCTAssertEqual(out, "Cloud")
+    }
+
+    func testCloudFailureFallsBackToSystemTranslation() async throws {
+        let out = try await OnDeviceAssistant.translateChain(
+            mode: .cloud, system: { "System" }, model: { throw Boom() }, packMissing: { false })
+        XCTAssertEqual(out, "System")
+    }
+
+    func testEmptyModelOutputFallsBackToSystem() async throws {
+        let out = try await OnDeviceAssistant.translateChain(
+            mode: .cloud, system: { "System" }, model: { "" }, packMissing: { false })
+        XCTAssertEqual(out, "System")
+    }
+
+    func testAllFailWithMissingPackSaysWhereToDownload() async {
+        do {
+            _ = try await OnDeviceAssistant.translateChain(
+                mode: .cloud, system: { throw Boom() }, model: { throw Boom() }, packMissing: { true })
+            XCTFail("應該失敗")
+        } catch {
+            guard case OnDeviceAssistant.AssistantError.translationPackMissing = error else { return XCTFail("\(error)") }
+            XCTAssertTrue(error.localizedDescription.contains("翻譯") || error.localizedDescription.contains("Translat"))
+        }
+    }
+
+    func testAllFailWithPackPresentKeepsModelError() async {
+        do {
+            _ = try await OnDeviceAssistant.translateChain(
+                mode: .local, system: { throw Boom() }, model: { throw OnDeviceAssistant.AssistantError.unavailable }, packMissing: { false })
+            XCTFail("應該失敗")
+        } catch {
+            guard case OnDeviceAssistant.AssistantError.unavailable = error else { return XCTFail("\(error)") }
+        }
+    }
+}
+

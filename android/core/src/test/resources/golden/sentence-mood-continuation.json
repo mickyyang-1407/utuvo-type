@@ -43,5 +43,10 @@
     "before" : "我到了",
     "prefix" : "",
     "previous" : null
+  },
+  {
+    "before" : "我到了\n",
+    "prefix" : "",
+    "previous" : "我到了"
   }
 ]

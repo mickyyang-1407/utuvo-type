@@ -121,8 +121,18 @@ struct DailyUsage: Codable, Equatable, Sendable {
     var words: Int = 0
     var seconds: Double = 0  // 錄音秒數
     var sessions: Int = 0    // 聽寫次數
+    /// 失敗分類次數（`VoiceFailure.code` → 次數）。
+    /// **選填**：舊的 usage-daily.json 沒有這個欄位，decode 會得到 nil（＝沒有資料），
+    /// 不能讓整份檔案讀不出來（一天的用量就沒了）。
+    var failures: [String: Int]?
 
     var isEmpty: Bool { words == 0 && seconds == 0 && sessions == 0 }
+
+    /// 各失敗分類的次數（沒有資料就是空）。
+    var failureCounts: [String: Int] { failures ?? [:] }
+
+    /// 這一天失敗幾次。
+    var failureTotal: Int { failureCounts.values.reduce(0, +) }
 }
 
 /// 本地日界工具：`yyyy-MM-dd` 字串往來都用它，跨時區測試靠注入 Calendar。
@@ -219,6 +229,11 @@ struct UsageSummary: Equatable, Sendable {
     var activeDays: Int = 0
     var currentStreak: Int = 0
     var longestStreak: Int = 0
+    /// 失敗分類次數（全部日子加總）。看真機上到底是哪一種失敗最多——
+    /// 「麥克風被搶走」跟「沒聽見」要修的地方完全不同，混成一句「出錯」沒有用。
+    var failureCounts: [String: Int] = [:]
+    /// 失敗總次數。
+    var totalFailures: Int = 0
 
     /// 平均說話速度（WPM）。沒時長的次數不算進來（工單）。
     var wordsPerMinute: Double? {
@@ -247,7 +262,9 @@ enum UsageCalculator {
             s.totalWords += d.words
             s.totalSeconds += d.seconds
             s.sessions += d.sessions
+            for (code, count) in d.failureCounts { s.failureCounts[code, default: 0] += count }
         }
+        s.totalFailures = s.failureCounts.values.reduce(0, +)
         let days = activeDaySet(daily)
         s.activeDays = days.count
         (s.currentStreak, s.longestStreak) = streaks(daySet: days)
@@ -366,9 +383,10 @@ enum ActivityHeatmap {
     }
 
     /// 依實際最大值分級（給 UI 呼叫）。`now` 可注入，測試才不會跟著牆上時鐘跑。
-    static func leveled(_ daily: [DailyUsage], now: Date = Date()) -> [[HeatmapCell]] {
+    /// `weeks`：iPad 上卡片比較寬，會多畫幾週把寬度填滿（iPhone 一律 26 週）。
+    static func leveled(_ daily: [DailyUsage], now: Date = Date(), weeks: Int = ActivityHeatmap.weeks) -> [[HeatmapCell]] {
         let peak = daily.filter { !$0.isEmpty }.map { $0.words + $0.sessions }.max() ?? 0
-        return cells(for: daily, now: now).map { column in
+        return cells(for: daily, now: now, weeks: weeks).map { column in
             column.map { HeatmapCell(day: $0.day, count: $0.count,
                                      level: $0.isFuture ? 0 : level(for: $0.count, peak: peak),
                                      isFuture: $0.isFuture) }
@@ -424,6 +442,27 @@ final class DailyUsageStore: @unchecked Sendable {
                 all[idx].sessions += 1
             } else {
                 all.append(DailyUsage(day: key, words: words, seconds: max(0, seconds), sessions: 1))
+            }
+            write(all)
+        }
+    }
+
+    /// 記一次語音失敗（分類代碼）。
+    ///
+    /// 這是**診斷**用的，不是給使用者看的排名：真機上「麥克風被搶走」和「沒聽見」，
+    /// 要修的地方完全不同（前者是平台與搶占、後者是麥克風與喚醒），
+    /// 混在一起算成「失敗 N 次」就沒辦法決定先修哪一個。
+    func recordFailure(code: String, at date: Date = Date()) {
+        guard !code.isEmpty else { return }
+        queue.sync {
+            var all = read()
+            let key = UsageDay.string(from: date, calendar: calendar)
+            if let idx = all.firstIndex(where: { $0.day == key }) {
+                var counts = all[idx].failureCounts
+                counts[code, default: 0] += 1
+                all[idx].failures = counts
+            } else {
+                all.append(DailyUsage(day: key, words: 0, seconds: 0, sessions: 0, failures: [code: 1]))
             }
             write(all)
         }

@@ -43,4 +43,36 @@ final class FieldGenerationTests: XCTestCase {
         XCTAssertFalse(snapshot.isSameField(currentIdentifier: UUID()))
         XCTAssertTrue(snapshot.isSameField(currentIdentifier: id), "快照是值型別，比較過不會被消耗或改變")
     }
+
+    /// 換欄位未貼入時，只要沒有關閉歷史保留，要把聽寫文字存進歷史避免丟字。
+    func testFieldChangeRecoverySavesKeyboardRecordWhenRetentionAllows() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("field-recovery-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = HistoryStore(directory: dir)
+
+        let saved = FieldChangeRecovery.recover(
+            raw: "舊版先不要寄",
+            cleaned: "舊版先不要寄。",
+            duration: 3.2,
+            retentionPolicy: .month,
+            store: store
+        )
+        XCTAssertTrue(saved)
+        let records = store.load()
+        XCTAssertEqual(records.count, 1)
+        XCTAssertEqual(records.first?.source, .keyboard)
+        XCTAssertEqual(records.first?.raw, "舊版先不要寄")
+        XCTAssertEqual(records.first?.cleaned, "舊版先不要寄。")
+        XCTAssertEqual(records.first?.duration, 3.2)
+    }
+
+    func testFieldChangeRecoveryRespectsNoneRetentionAndSkipsEmptyText() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("field-recovery-none-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = HistoryStore(directory: dir)
+
+        XCTAssertFalse(FieldChangeRecovery.recover(raw: "這句不留", cleaned: "這句不留。", duration: 1.0, retentionPolicy: .none, store: store))
+        XCTAssertFalse(FieldChangeRecovery.recover(raw: "   ", cleaned: "\n", duration: 1.0, retentionPolicy: .month, store: store))
+        XCTAssertTrue(store.load().isEmpty)
+    }
 }

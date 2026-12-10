@@ -136,7 +136,194 @@ public enum CleanupFidelity {
             && !reordersNumberValues(original: original, cleaned: cleaned)
             && !dropsNumberValues(original: original, cleaned: cleaned)
             && !invertsContrast(original: original, cleaned: cleaned)
+            && !dropsProhibition(original: original, cleaned: cleaned)
             && !swapsAroundSharedMiddle(original: original, cleaned: cleaned)
+    }
+
+    private static let nonProhibitionBiePrefixes: Set<Character> = Set(
+        "特差分個个類类性道告級级區区辨識识離离鑑鉴判派組组年職职籍國国種种系科臨临話话送惜訣诀辭辞永生死了久闊阔之有無无各"
+    )
+    private static let nonProhibitionBieSuffixes: Set<Character> = Set(
+        "的人處处家款個个種种套位名稱称號号字緻致墅館馆院離离針针具樣样"
+    )
+    private static let prohibitionPhrases: [String] = [
+        "不可以", "不能夠", "不能够", "不要", "不能", "不可", "不用", "不必",
+        "不准", "不許", "不许", "千萬別", "千万别", "請勿", "请勿", "切勿"
+    ]
+    private static let cleanedNegationPhrases: [String] = [
+        "不可以", "不能夠", "不能够", "不要", "不能", "不可", "不用", "不必",
+        "不准", "不許", "不许", "不該", "不该", "不會", "不会", "不想",
+        "千萬別", "千万别", "請勿", "请勿", "切勿", "禁止", "避免", "沒有", "没有"
+    ]
+    private static let singleNegationChars: Set<Character> = Set("不沒没無无未非免勿")
+    private static let rescissionMarkers: [String] = [
+        "講錯了", "讲错了", "說錯了", "说错了", "我是說", "我是说", "不對", "不对", "不是", "更正"
+    ]
+
+    /// 寬鬆把關保護口語禁止／否定（「這版不要送給客戶」不能被濃縮成「這版要送給客戶。」或「這版送給客戶。」）。
+    /// 跳過 A-不-A 問句（「能不能」「要不要」「是不是」）、非禁止的「別」（「特別」「別人」），以及同句內緊接著被改口推翻的禁止（「舊版不要寄，不對，還是寄給他」）。
+    private static func dropsProhibition(original: String, cleaned: String) -> Bool {
+        let mandatory = mandatoryProhibitionCount(in: original)
+        guard mandatory > 0 else { return false }
+        return negationCount(in: cleaned) < mandatory
+    }
+
+    private static func aNotALength(in chars: [Character], at index: Int) -> Int? {
+        guard index + 2 < chars.count else { return nil }
+        let first = chars[index], middle = chars[index + 1], third = chars[index + 2]
+        if middle == "不", first == third, first != "不", first.isLetter {
+            if first == "可", index + 3 < chars.count, chars[index + 3] == "以" { return 4 }
+            return 3
+        }
+        if first == "有", (middle == "沒" || middle == "没"), third == "有" {
+            return 3
+        }
+        return nil
+    }
+
+    private static func hasPrefix(_ prefix: String, in chars: [Character], at index: Int) -> Bool {
+        let p = Array(prefix)
+        guard index + p.count <= chars.count else { return false }
+        for offset in 0..<p.count where chars[index + offset] != p[offset] { return false }
+        return true
+    }
+
+    private static func isProhibitionBie(in chars: [Character], at index: Int) -> Bool {
+        let ch = chars[index]
+        guard ch == "別" || ch == "别" else { return false }
+        if index > 0, nonProhibitionBiePrefixes.contains(chars[index - 1]) { return false }
+        if index + 1 < chars.count, nonProhibitionBieSuffixes.contains(chars[index + 1]) { return false }
+        return true
+    }
+
+    private static func isPauseOrBoundary(_ ch: Character?) -> Bool {
+        guard let ch else { return true }
+        return ch.isWhitespace || ch.isPunctuation || "，,、；;。！？!?…".contains(ch)
+    }
+
+    private static func isRescindedByFollowingCorrection(in chars: [Character], from start: Int) -> Bool {
+        let sentenceStops: Set<Character> = Set("。！？!?\n")
+        let pauseStops: Set<Character> = Set("，,、；;")
+        var commas = 0
+        var nonPauseChars = 0
+        var i = start
+        while i < chars.count {
+            let ch = chars[i]
+            if sentenceStops.contains(ch) { return false }
+            if let marker = rescissionMarkers.first(where: { hasPrefix($0, in: chars, at: i) }) {
+                let before: Character? = i > 0 ? chars[i - 1] : nil
+                let afterIndex = i + marker.count
+                let after: Character? = afterIndex < chars.count ? chars[afterIndex] : nil
+                if marker == "不是" {
+                    let validBefore = isPauseOrBoundary(before) || before == "啊"
+                    let validAfter = isPauseOrBoundary(after) || after == "是"
+                    if validBefore && validAfter { return true }
+                } else if marker == "不對" || marker == "不对" {
+                    if isPauseOrBoundary(before) || before == "啊" || isPauseOrBoundary(after) { return true }
+                } else {
+                    return true
+                }
+            }
+            if pauseStops.contains(ch) {
+                commas += 1
+                if commas > 1 { return false }
+            } else if !ch.isWhitespace && !ch.isPunctuation {
+                nonPauseChars += 1
+                if nonPauseChars > 8 { return false }
+            }
+            i += 1
+        }
+        return false
+    }
+
+    private static func mandatoryProhibitionCount(in text: String) -> Int {
+        let chars = Array(text)
+        var occurrences: [(token: String, end: Int)] = []
+        var i = 0
+        while i < chars.count {
+            if hasPrefix("不要緊", in: chars, at: i) || hasPrefix("不要紧", in: chars, at: i) {
+                i += 3
+                continue
+            }
+            if let skip = aNotALength(in: chars, at: i) {
+                i += skip
+                continue
+            }
+            if let phrase = prohibitionPhrases.first(where: { hasPrefix($0, in: chars, at: i) }) {
+                let end = i + phrase.count
+                let isStutter = occurrences.last.map { prev in
+                    prev.token == phrase && chars[prev.end..<i].allSatisfy { $0.isWhitespace }
+                } ?? false
+                if !isStutter {
+                    occurrences.append((phrase, end))
+                } else if let lastIdx = occurrences.indices.last {
+                    occurrences[lastIdx].end = end
+                }
+                i = end
+                continue
+            }
+            if isProhibitionBie(in: chars, at: i) {
+                let token = "別"
+                let end = i + 1
+                let isStutter = occurrences.last.map { prev in
+                    prev.token == token && chars[prev.end..<i].allSatisfy { $0.isWhitespace }
+                } ?? false
+                if !isStutter {
+                    occurrences.append((token, end))
+                } else if let lastIdx = occurrences.indices.last {
+                    occurrences[lastIdx].end = end
+                }
+                i = end
+                continue
+            }
+            i += 1
+        }
+        return occurrences.filter { !isRescindedByFollowingCorrection(in: chars, from: $0.end) }.count
+    }
+
+    private static func negationCount(in text: String) -> Int {
+        let chars = Array(text)
+        var occurrences: [(token: String, end: Int)] = []
+        var i = 0
+        while i < chars.count {
+            if hasPrefix("不要緊", in: chars, at: i) || hasPrefix("不要紧", in: chars, at: i) {
+                i += 3
+                continue
+            }
+            if let skip = aNotALength(in: chars, at: i) {
+                i += skip
+                continue
+            }
+            if let phrase = cleanedNegationPhrases.first(where: { hasPrefix($0, in: chars, at: i) }) {
+                let end = i + phrase.count
+                let isStutter = occurrences.last.map { prev in
+                    prev.token == phrase && chars[prev.end..<i].allSatisfy { $0.isWhitespace }
+                } ?? false
+                if !isStutter {
+                    occurrences.append((phrase, end))
+                } else if let lastIdx = occurrences.indices.last {
+                    occurrences[lastIdx].end = end
+                }
+                i = end
+                continue
+            }
+            if isProhibitionBie(in: chars, at: i) || singleNegationChars.contains(chars[i]) {
+                let token = (chars[i] == "別" || chars[i] == "别") ? "別" : String(chars[i])
+                let end = i + 1
+                let isStutter = occurrences.last.map { prev in
+                    prev.token == token && chars[prev.end..<i].allSatisfy { $0.isWhitespace }
+                } ?? false
+                if !isStutter {
+                    occurrences.append((token, end))
+                } else if let lastIdx = occurrences.indices.last {
+                    occurrences[lastIdx].end = end
+                }
+                i = end
+                continue
+            }
+            i += 1
+        }
+        return occurrences.count
     }
 
     /// 人稱不能被翻轉（2026-09-24 Apple Intelligence 實測：「你今天晚上要吃什麼」→「我今天晚上想吃什麼」）：

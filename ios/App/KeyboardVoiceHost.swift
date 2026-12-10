@@ -1,4 +1,5 @@
 import UIKit
+import UTUVOTypeCore
 @preconcurrency import AVFAudio
 @preconcurrency import Speech
 
@@ -12,8 +13,10 @@ final class KeyboardVoiceHost: ObservableObject {
     @Published private(set) var phase: VoiceBridge.State.Phase = .ended
     @Published private(set) var lastError: String?
     @Published private(set) var idleEndsAt: Date?
-    /// 叫起主 app 的那個 app（能解析到才有）；工作階段畫面用它顯示「回到剛剛的 app」。
+    /// 開麥克風後要回去的 App（bundle id）：使用者在鍵盤或這裡挑的（見 `ReturnApps`）；工作階段畫面用它顯示「回到 LINE」。
     @Published private(set) var returnTarget: String?
+    /// 自動跳回沒成功（App 沒裝、或系統沒理）：工作階段畫面改教使用者自己滑回去。
+    @Published private(set) var returnFailed = false
 
     /// 媒體服務重置（mediaServicesWereReset）後舊的引擎不能再用，要換一個新的。
     private var engine = AVAudioEngine()
@@ -30,7 +33,7 @@ final class KeyboardVoiceHost: ObservableObject {
     private var finalizeWatchdog: Task<Void, Never>?
     private let cleanupTasks = CleanupTaskOwner()
     private var polishingID: UUID?
-    private var cloudRecognitionFailed = false
+    private var cloudFailure: VoiceFailure?
     private var shouldPolishDictation = true
     private var finalizingASRID: UUID?
     private var hasLocalRecognizer = false
@@ -44,6 +47,13 @@ final class KeyboardVoiceHost: ObservableObject {
     private var liveCloud: LiveCloudASR?
     /// 送段的序號發號器（保證段落順序，見 `LiveChunkSubmitter`）。
     private var liveSubmitter: LiveChunkSubmitter?
+    /// 按停當下就開跑的雲端重辨識（對齊 Android `EarlyCloudFinish`）：以前要等 Apple 定稿（isFinal）才送最後一段，
+    /// 雲端的時間跟 Apple 定稿的時間是相加；按停時音訊已經齊了，現在就送，定稿時只等兩者中比較慢的那個。
+    private var earlyCloud: (id: UUID, task: Task<Result<String, VoiceFailure>, Never>, live: LiveCloudASR?)?
+    /// 這一段按停的時間（量「按停到辨識完成」，見 `StopLatencyLog`）。
+    private var stopMark: (id: UUID, at: Date, early: Bool)?
+    /// 這一段錄音的長度上限（RecordingLimit）：到點照常收尾交付。
+    private var recordingLimitTask: Task<Void, Never>?
     #if DEBUG && targetEnvironment(simulator)
     private var fakeTask: Task<Void, Never>?
     #endif
@@ -75,7 +85,11 @@ final class KeyboardVoiceHost: ObservableObject {
     /// `utuvotype://voice?lang=…&id=…`：鍵盤叫起主 app。
     func handle(url: URL) {
         guard let parsed = VoiceBridge.parseSessionURL(url) else { return }
-        Task { await begin(language: parsed.language, autostart: parsed.commandID, returnTo: parsed.returnTo) }
+        // 先回執「App 有開起來」：iPad 桌面模式下鍵盤看得到這張回執，就不會誤報「沒能自動開啟」。
+        VoiceBridge.markOpened(commandID: parsed.commandID)
+        // UTUVO Type 本來就在前景＝鍵盤是在我們自己的輸入框裡叫出來的：不要自動跳去使用者挑的 App。
+        let returnTo = UIApplication.shared.applicationState == .active ? nil : parsed.returnTo
+        Task { await begin(language: parsed.language, autostart: parsed.commandID, returnTo: returnTo) }
     }
 
     func begin(language: String, autostart commandID: UUID?, returnTo hostBundleID: String? = nil) async {
@@ -83,18 +97,21 @@ final class KeyboardVoiceHost: ObservableObject {
         lastError = nil
         if !isActive {
             guard await Self.requestMicrophone() else {
-                fail(String(localized: "需要麥克風權限：設定 → UTUVO Type → 麥克風"), commandID: commandID)
+                fail(String(localized: "需要麥克風權限：設定 → UTUVO Type → 麥克風"), commandID: commandID,
+                     failure: .microphonePermissionDenied)
                 return
             }
             let speechAuthorized = await Self.requestSpeechAuthorization() == .authorized
             guard speechAuthorized || CloudASR.isReady(language: language) else {
-                fail(String(localized: "需要語音辨識權限：設定 → UTUVO Type → 語音辨識"), commandID: commandID)
+                fail(String(localized: "需要語音辨識權限：設定 → UTUVO Type → 語音辨識"), commandID: commandID,
+                     failure: .speechPermissionDenied)
                 return
             }
             do {
                 try startEngine()
             } catch {
-                fail(String(localized: "無法開啟麥克風：\(error.localizedDescription)"), commandID: commandID)
+                fail(String(localized: "無法開啟麥克風：\(error.localizedDescription)"), commandID: commandID,
+                     failure: .microphoneUnavailable)
                 return
             }
             isActive = true
@@ -110,7 +127,8 @@ final class KeyboardVoiceHost: ObservableObject {
             // 以前這裡直接跳過，之後每一句都錄到空白，只能滑掉 app 重開（10-06 Micky 回報）。
             guard reclaimMic() else {
                 micTaken()
-                fail(String(localized: "麥克風正被通話或其他 App 使用，結束後再點一次光球"), commandID: commandID)
+                fail(String(localized: "麥克風正被通話或其他 App 使用，結束後再點一次光球"), commandID: commandID,
+                     failure: .microphoneBusy)
                 return
             }
         }
@@ -122,6 +140,7 @@ final class KeyboardVoiceHost: ObservableObject {
                              contextHint: cmd.contextHint, contextBlocked: cmd.contextBlocked == true,
                              fieldKind: cmd.contextFieldKind, polishDictation: cmd.polishDictation ?? true)
             returnTarget = hostBundleID
+            returnFailed = false
             if let hostBundleID { returnToPreviousApp(hostBundleID) }
         }
     }
@@ -133,7 +152,15 @@ final class KeyboardVoiceHost: ObservableObject {
     /// 工作階段畫面的「回到剛剛的 app」按鈕。
     func returnNow() {
         guard let returnTarget else { return }
-        _ = Self.reopen(returnTarget)
+        returnToPreviousApp(returnTarget, delay: .zero)
+    }
+
+    /// 工作階段畫面的 App 快捷鈕：馬上跳過去，並記住下次開麥克風自動回到這裡（Hex 的 jump bar）。
+    func jump(to app: ReturnApp) {
+        ReturnApps.selectedID = app.id
+        returnTarget = app.id
+        returnFailed = false
+        returnToPreviousApp(app.id, delay: .zero)
     }
 
     /// 使用者明確選擇本次較長的工作階段；下一次回到設定裡選的長度。
@@ -144,21 +171,28 @@ final class KeyboardVoiceHost: ObservableObject {
     }
 
     /// 叫回宿主：有已知 URL scheme 就走公開的 `UIApplication.open`；沒有就保留在主 app。
-    private static func reopen(_ bundleID: String) -> String {
-        if let url = KnownAppSchemes.returnURL(forHostId: bundleID) {
-            UIApplication.shared.open(url)
-            return "scheme:\(url.absoluteString)"
-        }
-        return "no-known-scheme"
+    /// 回傳 nil＝表裡沒有網址；否則回傳系統說有沒有開成。
+    private static func reopen(_ bundleID: String) async -> Bool? {
+        guard let url = KnownAppSchemes.returnURL(forHostId: bundleID) else { return nil }
+        return await UIApplication.shared.open(url)
     }
 
-    private func returnToPreviousApp(_ bundleID: String) {
+    /// 跳回去；沒開成（App 沒裝）或 1.2 秒後我們還在前景（系統沒理）就改顯示「自己滑回去」。
+    private func returnToPreviousApp(_ bundleID: String, delay: Duration = .milliseconds(250)) {
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(250))
-            let result = Self.reopen(bundleID)
+            if delay > .zero { try? await Task.sleep(for: delay) }
+            let opened = await Self.reopen(bundleID)
             #if DEBUG
-            VoiceBridge.write(["returnTo": bundleID, "result": result], name: "debug-return.json")
+            VoiceBridge.write(["returnTo": bundleID, "result": opened.map { "\($0)" } ?? "no-known-scheme"], name: "debug-return.json")
             #endif
+            guard opened == true else {
+                if returnTarget == bundleID { returnFailed = true }
+                return
+            }
+            // iPad 桌面模式：跳過去之後 UTUVO Type 的視窗還在畫面上、可能仍是 active，不能拿它判斷沒跳成。
+            guard UIDevice.current.userInterfaceIdiom != .pad else { return }
+            try? await Task.sleep(for: .milliseconds(1200))
+            if returnTarget == bundleID, UIApplication.shared.applicationState == .active { returnFailed = true }
         }
     }
 
@@ -175,9 +209,11 @@ final class KeyboardVoiceHost: ObservableObject {
             // 還沒開成功就失敗（例如權限被拒）：清掉錯誤，工作階段畫面才會收起來。
             lastError = nil
             returnTarget = nil
+            returnFailed = false
             return
         }
         returnTarget = nil
+        returnFailed = false
         finalizeWatchdog?.cancel()
         stream?.cancel()
         stream = nil
@@ -215,7 +251,8 @@ final class KeyboardVoiceHost: ObservableObject {
             // 就收掉工作階段，下一次點光球會叫起主 app 重開。
             guard reclaimMic() else {
                 endSession()
-                fail(String(localized: "麥克風被通話或其他 App 拿走了，再點一次光球重新開啟"), commandID: cmd.id)
+                fail(String(localized: "麥克風被通話或其他 App 拿走了，再點一次光球重新開啟"), commandID: cmd.id,
+                     failure: .microphoneTaken)
                 return
             }
             startRecognition(id: cmd.id, language: cmd.language, translateTo: cmd.translateTo,
@@ -299,7 +336,8 @@ final class KeyboardVoiceHost: ObservableObject {
             startFakeRecognition(id: id)
             return
             #else
-            fail(String(localized: "這個語言的裝置端辨識不可用，請確認模型與權限；雲端模式也需要有效的辨識 key。"), commandID: id)
+            fail(String(localized: "這個語言的裝置端辨識不可用，請確認模型與權限；雲端模式也需要有效的辨識 key。"), commandID: id,
+                 failure: .recognitionUnavailable)
             return
             #endif
         }
@@ -307,7 +345,7 @@ final class KeyboardVoiceHost: ObservableObject {
         let cloudReady = plan.usesCloud
         let route: RecognitionRoute = cloudReady ? .thirdPartyCloud : .onDevice
         let rerecog: Rerecognition = cloudReady ? .cloud : .none
-        cloudRecognitionFailed = false
+        cloudFailure = nil
         polishingID = nil
         finalizingASRID = nil
         cleanupTasks.cancelAll()
@@ -325,7 +363,7 @@ final class KeyboardVoiceHost: ObservableObject {
                 }
                 guard let started else {
                     self.hasLocalRecognizer = false
-                    if !cloudReady { self.fail(String(localized: "這個語言的辨識器目前不可用"), commandID: id) }
+                    if !cloudReady { self.fail(String(localized: "這個語言的辨識器目前不可用"), commandID: id, failure: .recognitionUnavailable) }
                     return
                 }
                 self.stream = started
@@ -339,15 +377,18 @@ final class KeyboardVoiceHost: ObservableObject {
         lastError = nil
         mutedRetried = false
         diag("start", ["id": String(id.uuidString.prefix(8))])
+        armRecordingLimit(id: id)
         state.phase = .recording
         state.commandID = id
         state.partial = ""
         state.final = nil
+        state.notice = nil
         state.rawTranscript = nil
         state.outputLanguage = nil
         state.outputVariant = nil
         state.translated = nil
         state.error = nil
+        state.errorCode = nil
         state.route = (cloudReady ? RecognitionRoute.thirdPartyCloud : route).rawValue
         lastActivity = Date()
         publish()
@@ -360,12 +401,15 @@ final class KeyboardVoiceHost: ObservableObject {
         state.commandID = id
         state.partial = ""
         state.final = nil
+        state.notice = nil
         state.rawTranscript = nil
         state.outputLanguage = nil
         state.outputVariant = nil
         state.error = nil
+        state.errorCode = nil
         state.route = "simulator"
         publish()
+        armRecordingLimit(id: id)
         fakeTask?.cancel()
         fakeTask = Task { [weak self] in
             let words = ["明天", "下午", "三點", "在錄音室", "對 Atmos 母帶"]
@@ -380,6 +424,18 @@ final class KeyboardVoiceHost: ObservableObject {
         }
     }
     #endif
+
+    /// 錄到上限就自己收尾（照常交付）。鍵盤收起來、使用者忘了按停，麥克風也不會一直開著。
+    private func armRecordingLimit(id: UUID) {
+        recordingLimitTask?.cancel()
+        let limit = RecordingLimit.current.max
+        recordingLimitTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(limit))
+            guard !Task.isCancelled, let self, self.state.commandID == id, self.state.phase == .recording else { return }
+            self.diag("recording-limit", ["seconds": "\(Int(limit))"])
+            self.stopRecognition(id: id)
+        }
+    }
 
     /// Q3：走雲端重辨識時，錄音中就把停頓切出來的段先送去辨識（背景並行）；講完只等最後一段。
     private func startLiveCloudIfNeeded(rerecog: Rerecognition, language: String) {
@@ -396,6 +452,7 @@ final class KeyboardVoiceHost: ObservableObject {
 
     /// 收掉背景分段工作（定稿、取消、結束工作階段都會走到）。
     private func stopLiveCloud() {
+        dropEarlyCloud()
         box.pcm.setChunkSink(nil)
         liveSubmitter = nil
         if let liveCloud {
@@ -405,6 +462,45 @@ final class KeyboardVoiceHost: ObservableObject {
         liveCloud = nil
     }
 
+    /// 按停、音訊已經結束：雲端最後一段（或整段）現在就送。Apple 定稿到了，`ingest` 直接等這一份的結果。
+    private func startEarlyCloud(id: UUID) {
+        dropEarlyCloud()
+        let language = currentLanguage
+        guard CloudASR.isReady(language: language) else { return }
+        let live = liveCloud
+        let submitter = liveSubmitter
+        liveCloud = nil
+        liveSubmitter = nil
+        let box = self.box
+        let hotwords = Array(SpeechEngine.cloudHints(personal: Self.contextualStrings(), language: language).prefix(80))
+        let task = Task { @MainActor () -> Result<String, VoiceFailure> in
+            // 音訊執行緒上可能還有一個剛過 `recording` 檢查的 buffer 在寫入：等它落地再取整段。
+            try? await Task.sleep(for: .milliseconds(40))
+            guard !Task.isCancelled else { return .failure(.cloudRecognitionFailed) }
+            let samples = box.pcm.snapshot
+            let finalChunk = box.pcm.takeFinalChunk()
+            guard !samples.isEmpty else { return .failure(.cloudRecognitionFailed) }
+            if let live {
+                await submitter?.drain()
+                return await live.finish(last: finalChunk, whole: samples, log: CloudASR.defaultLog)
+            }
+            guard let route = CloudASR.route() else { return .failure(.cloudRecognitionFailed) }
+            return await CloudASR.transcribeResult(samples, language: language, hotwords: hotwords,
+                                                   provider: route.provider, key: route.key,
+                                                   fallbackProviders: CloudASR.configuredBackups(excluding: route.provider))
+        }
+        earlyCloud = (id, task, live)
+        diag("early-cloud", ["id": String(id.uuidString.prefix(8)), "chunked": "\(live != nil)"])
+    }
+
+    /// 不要了（取消、新的錄音、工作階段結束）：收掉按停時開跑的那一份。
+    private func dropEarlyCloud() {
+        guard let early = earlyCloud else { return }
+        earlyCloud = nil
+        early.task.cancel()
+        if let live = early.live { Task { await live.abandon() } }
+    }
+
     private func stopRecognition(id: UUID) {
         #if DEBUG && targetEnvironment(simulator)
         fakeTask?.cancel()
@@ -412,7 +508,11 @@ final class KeyboardVoiceHost: ObservableObject {
         guard state.commandID == id, state.phase == .recording else { return }
         diag("stop", ["id": String(id.uuidString.prefix(8))])
         // 引擎已接上就收尾；還在啟動的話，接上時會看到 .finishing 自己收尾（存的話不會丟）。
-        if let stream { box.end(); stream.endAudio() }
+        if let stream {
+            box.end(); stream.endAudio()
+            startEarlyCloud(id: id)
+        }
+        stopMark = (id, Date(), earlyCloud?.id == id)
         state.phase = .finishing
         publish()
         if !hasLocalRecognizer {
@@ -455,16 +555,19 @@ final class KeyboardVoiceHost: ObservableObject {
                 let silences = SilenceDetector.intervals(box.levels.snapshot, quiet: QuietMode.isEnabled)
                 let paused = tokens.isEmpty ? text : PausePunctuator.punctuate(tokens, silences: silences)
                 let base = PunctuationGuard.preservesText(original: text, candidate: paused) ? paused : text
-                let samples = box.pcm.snapshot
+                // 按停時已經開跑的雲端那一份（音訊在那時就取走了）。
+                let early = earlyCloud?.id == id ? earlyCloud?.task : nil
+                if early != nil { earlyCloud = nil }
+                let samples = early == nil ? box.pcm.snapshot : []
                 // 定稿當下再選一次：開始錄音後 App 可能已切到背景，qwenReady 因此會變 false。
-                let cloudReadyNow = CloudASR.isReady(language: currentLanguage)
+                let cloudReadyNow = early != nil || CloudASR.isReady(language: currentLanguage)
                 let rerecog: Rerecognition = cloudReadyNow ? .cloud : .none
                 // Q3 邊錄邊傳：把還沒講完的最後一段取出來（前面送過的段已經在 live 裡了）。
-                let finalChunk = rerecog == .cloud ? box.pcm.takeFinalChunk() : nil
-                let live = rerecog == .cloud ? liveCloud : nil
-                let submitter = rerecog == .cloud ? liveSubmitter : nil
-                if rerecog == .cloud { liveCloud = nil; liveSubmitter = nil }
-                if !samples.isEmpty, rerecog != .none {
+                let finalChunk = rerecog == .cloud && early == nil ? box.pcm.takeFinalChunk() : nil
+                let live = rerecog == .cloud && early == nil ? liveCloud : nil
+                let submitter = rerecog == .cloud && early == nil ? liveSubmitter : nil
+                if rerecog == .cloud && early == nil { liveCloud = nil; liveSubmitter = nil }
+                if early != nil || !samples.isEmpty, rerecog != .none {
                     // 即時字幕是 Apple 的；最後貼出的用本機 Qwen3-ASR 或雲端重辨識（雲端適合鍵盤：Qwen 無法在背景用）。
                     // 失敗或逾時一律用 Apple 的結果。
                     finalizeWatchdog?.cancel()   // 重辨識引擎自己都有逾時上限（見 LocalQwenASR.transcribe／CloudASR.timeLimit），不讓看門狗先送一次
@@ -473,30 +576,35 @@ final class KeyboardVoiceHost: ObservableObject {
                     let language = currentLanguage
                     let hotwords = Array(SpeechEngine.cloudHints(personal: Self.contextualStrings(), language: language).prefix(80))
                     Task { @MainActor [weak self] in
-                        let refined: String?
-                        switch rerecog {
-                        case .cloud:
-                            if let live {
-                                // 分段：前面幾段錄音中就送完了，這裡只等最後一段。
-                                // 先 drain：錄音中已經丟出去、還沒進 actor 的 submit Task 要先到齊，
-                                // 否則 finish() 讀到的 chain 少一段，尾端就接在錯的段落後面。
-                                await submitter?.drain()
-                                refined = await live.finish(last: finalChunk, whole: samples,
-                                                           log: CloudASR.defaultLog)
-                            } else {
-                                if let route = CloudASR.route() {
-                                    refined = await CloudASR.transcribe(samples, language: language, hotwords: hotwords,
-                                                                         provider: route.provider, key: route.key)
-                                } else {
-                                    refined = nil
-                                }
-                            }
-                        case .none, .localQwen:
-                            refined = nil
+                        let result: Result<String, VoiceFailure>
+                        if let early {
+                            result = await early.value
+                        } else if let live {
+                            // 等錄音中的分段都排進去，最後一段才會接在正確的位置。
+                            await submitter?.drain()
+                            result = await live.finish(last: finalChunk, whole: samples, log: CloudASR.defaultLog)
+                        } else if let route = CloudASR.route() {
+                            result = await CloudASR.transcribeResult(samples, language: language, hotwords: hotwords,
+                                                                     provider: route.provider, key: route.key,
+                                                                     fallbackProviders: CloudASR.configuredBackups(excluding: route.provider))
+                        } else {
+                            result = .failure(.cloudRecognitionFailed)
                         }
                         guard let self, self.state.commandID == id, self.state.phase == .finishing else { return }
+                        let refined: String?
+                        switch result {
+                        case .success(let text):
+                            refined = text
+                            self.cloudFailure = text.isEmpty ? .cloudRecognitionFailed : nil
+                        case .failure(let failure):
+                            refined = nil
+                            self.cloudFailure = failure
+                        }
+                        // 對齊 Typeless：雲端失敗不能靜默降級，交付時告訴使用者這段用的是手機上的辨識。
+                        self.state.notice = self.cloudFailure != nil
+                            ? String(localized: "雲端辨識沒回應，這段用手機上的辨識結果")
+                            : nil
                         // Whisper 補的「謝謝大家收看」：裝置端逐字稿沒有這句才去掉（說出要怎麼改時，這句會被當成指示）。
-                        self.cloudRecognitionFailed = rerecog == .cloud && (refined?.isEmpty != false)
                         let kept = refined.map { TranscriptGuard.dropOutroHallucination($0, reference: base) }
                         self.deliverFinal(id: id, text: kept.flatMap { $0.isEmpty ? nil : $0 } ?? base)
                     }
@@ -509,20 +617,36 @@ final class KeyboardVoiceHost: ObservableObject {
         }
         if let errorCode {
             // 216＝使用者停止／取消；1110＝沒偵測到語音；301＝請求已取消：都不是錯，照已有文字定稿。
+            // 錄音中途辨識器出錯（Typeless 會留住錄音、可重試）：已經聽到的字或錄下的音訊不能丟——
+            // 有字就照已有文字定稿；有錄音且雲端可用就走雲端重辨識（ingest 的定稿路徑會自己選）。
+            let heard = !state.partial.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let recorded = !box.pcm.snapshot.isEmpty && CloudASR.isReady(language: currentLanguage)
             if [216, 1110, 301].contains(errorCode) || state.phase == .finishing {
                 ingest(id: id, text: state.partial, isFinal: true, errorCode: nil, errorText: nil)
+            } else if heard || recorded {
+                diag("rescue-error", ["code": "\(errorCode)", "heard": "\(heard)", "recorded": "\(recorded)"])
+                ingest(id: id, text: state.partial, isFinal: true, errorCode: nil, errorText: nil)
             } else {
-                fail(String(localized: "辨識中斷：\(errorText ?? String(localized: "錯誤 \(errorCode)"))"), commandID: id)
+                fail(String(localized: "辨識中斷：\(errorText ?? String(localized: "錯誤 \(errorCode)"))"), commandID: id,
+                     failure: .recognitionInterrupted)
             }
         }
     }
 
     private func deliverFinal(id: UUID, text: String, refined: Bool = false) {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            fail(String(localized: "未取得可用的辨識結果，請確認網路或裝置端模型後再試。"), commandID: id)
+            // 對齊 Typeless 的「Audio was silent」：雲端沒失敗卻是空的＝沒聽到說話，不要叫他去查網路。
+            fail(cloudFailure != nil
+                 ? String(localized: "未取得可用的辨識結果，請確認網路或裝置端模型後再試。")
+                 : String(localized: "沒聽到說話內容：靠近一點、再說一次"), commandID: id,
+                 failure: cloudFailure ?? .noSpeechRecognized)
             return
         }
         diag("final", ["chars": "\(text.count)", "refined": "\(refined)"])
+        if !refined, let mark = stopMark, mark.id == id {
+            stopMark = nil
+            StopLatencyLog.record(ms: Int(Date().timeIntervalSince(mark.at) * 1000), early: mark.early)
+        }
         finalizeWatchdog?.cancel()
         stopLiveCloud()
         stream = nil
@@ -545,8 +669,15 @@ final class KeyboardVoiceHost: ObservableObject {
             publish()
             Task { @MainActor [weak self] in
                 // 主 app 翻（已預熱，實測約 0.65 s）；失敗就不帶 translated，鍵盤自己翻。
-                let translated = DictationRouteSettings.mode == .local
-                    ? try? await FastTranslator.shared.translate(text, sourceRaw: pending.source, targetCode: pending.target) : nil
+                // 先過一次固定規則整理（贅詞、數字、標點；不呼叫模型、不加等待）再翻：
+                // Typeless 是整理＋翻譯一次做完，直接翻原始逐字稿會把「呃、那個」也翻出去。
+                let source = TextPipeline(language: pending.source,
+                                          variant: LanguageVariantStore.currentVariant(language: pending.source)).clean(text).output
+                // 雲端模式以前這裡直接給 nil、全丟給鍵盤翻；現在主 app 也走同一條「失敗換下一條」的路。
+                let target = TranslationTarget.all.first { $0.code == pending.target }
+                let translated: String? = if let target {
+                    try? await OnDeviceAssistant.translate(source.isEmpty ? text : source, to: target, sourceRaw: pending.source)
+                } else { nil }
                 guard let self, self.state.commandID == id else { return }
                 self.state.translated = translated
                 self.state.final = text
@@ -574,7 +705,7 @@ final class KeyboardVoiceHost: ObservableObject {
         publish()
         let language = currentLanguage
         let context = cleanupContextByCommand.removeValue(forKey: id) ?? SmartCleanup.PromptContext()
-        let localFallback = cloudRecognitionFailed
+        let localFallback = cloudFailure != nil
         cleanupTasks.start(id: id, work: {
             await SmartCleanup.finalize(text, language: language, context: context, forceLocal: localFallback,
                                         log: { outcome, start, input, output in
@@ -609,8 +740,14 @@ final class KeyboardVoiceHost: ObservableObject {
         return out
     }
 
-    private func fail(_ message: String, commandID: UUID?) {
-        diag("fail", ["message": message])
+    /// 這一段語音失敗了。
+    ///
+    /// `failure` 是**機器可讀的分類**（對標 Typeless 的 `messages__error__audio_service_*` 家族）：
+    /// 顯示文字仍然用各個現場寫好的句子（那些措辭是調過的，不要在這裡改寫），
+    /// 但診斷日誌、歷史與跨程序 bridge 帶的是穩定代碼，鍵盤與主 app 才有辦法分辨
+    /// 「麥克風被搶走」和「沒聽見」——兩者的建議完全不同。
+    private func fail(_ message: String, commandID: UUID?, failure: VoiceFailure = .unknown) {
+        diag("fail", ["message": message, "code": failure.code])
         stopLiveCloud()
         if let commandID { cleanupContextByCommand.removeValue(forKey: commandID) }
         lastError = message
@@ -619,6 +756,9 @@ final class KeyboardVoiceHost: ObservableObject {
         box.end()
         state.commandID = commandID
         state.error = message
+        state.errorCode = failure.code
+        // 診斷用：真機上到底是哪一種失敗最多，要修的地方完全不同（麥克風被搶走 vs 沒聽見）。
+        DailyUsageStore.shared.recordFailure(code: failure.code)
         state.phase = .failed
         state.heartbeat = isActive ? Date() : .distantPast
         publish()
@@ -774,7 +914,8 @@ final class KeyboardVoiceHost: ObservableObject {
             if reclaimMic(exclusive: true) { return }
         }
         if !state.partial.isEmpty { stopRecognition(id: id); return }
-        fail(String(localized: "收不到麥克風的聲音：可能被通話、其他 App 的語音模式佔著，或 iPhone 正被電腦鏡像；先結束它再點光球"), commandID: id)
+        fail(String(localized: "收不到麥克風的聲音：可能被通話、其他 App 的語音模式佔著，或 iPhone 正被電腦鏡像；先結束它再點光球"), commandID: id,
+             failure: .microphoneSilent)
     }
 
     /// 開發版：把語音工作階段的每一步記進 App Group（真機用 devicectl 撈），無線 log 會斷、這份不會。
@@ -950,3 +1091,35 @@ extension ISO8601DateFormatter {
     }()
 }
 #endif
+
+/// 按停到辨識完成花了多久（正式版也記，TestFlight 實機量速度用）。只存毫秒與「是否按停就送雲端」，不存任何內容。
+/// 設定 → 關於顯示最近幾次的中位數。
+enum StopLatencyLog {
+    static let key = "utuvo.type.stopLatency"
+    static let keep = 20
+
+    struct Summary: Equatable {
+        let medianMs: Int
+        let count: Int
+        let early: Int
+    }
+
+    static func record(ms: Int, early: Bool, defaults: UserDefaults = .standard) {
+        var rows = defaults.stringArray(forKey: key) ?? []
+        rows.append("\(max(0, ms)),\(early ? 1 : 0)")
+        defaults.set(Array(rows.suffix(keep)), forKey: key)
+    }
+
+    static func summary(defaults: UserDefaults = .standard) -> Summary? {
+        let rows: [(ms: Int, early: Bool)] = (defaults.stringArray(forKey: key) ?? []).compactMap { row in
+            let parts = row.split(separator: ",")
+            guard parts.count == 2, let ms = Int(parts[0]) else { return nil }
+            return (ms, parts[1] == "1")
+        }
+        guard !rows.isEmpty else { return nil }
+        let sorted = rows.map(\.ms).sorted()
+        let mid = sorted.count / 2
+        let median = sorted.count % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+        return Summary(medianMs: median, count: rows.count, early: rows.filter(\.early).count)
+    }
+}

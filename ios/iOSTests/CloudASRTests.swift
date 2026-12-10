@@ -495,6 +495,68 @@ final class CloudASRTests: XCTestCase {
         suite.set(true, forKey: CloudASR.enabledKey)
         XCTAssertTrue(CloudASR.enabledPreference(suite))
     }
+
+    func testCloudAudioEncoderCompressesLongClipsToM4A() {
+        let shortSamples = (0..<Int(1.5 * 16_000)).map { Float(sin(Double($0) * 2 * .pi * 440 / 16_000) * 0.25) }
+        let shortEncoded = CloudAudioEncoder.encode(shortSamples)
+        XCTAssertFalse(shortEncoded.compressed)
+        XCTAssertEqual(shortEncoded.filename, "audio.wav")
+        XCTAssertEqual(shortEncoded.mimeType, "audio/wav")
+
+        let longSamples = (0..<Int(10.0 * 16_000)).map { Float(sin(Double($0) * 2 * .pi * 440 / 16_000) * 0.25) }
+        let wavBytes = CloudASR.wav(longSamples).count
+        let longEncoded = CloudAudioEncoder.encode(longSamples)
+        XCTAssertTrue(longEncoded.compressed)
+        XCTAssertEqual(longEncoded.filename, "audio.m4a")
+        XCTAssertEqual(longEncoded.mimeType, "audio/mp4")
+        XCTAssertLessThan(Double(longEncoded.data.count), Double(wavBytes) * 0.30)
+    }
+
+    func testCloudASRFailoverOn429AndTransportError() async {
+        let requests = RequestCollector()
+        let transport429: SmartCleanup.Transport = { request in
+            requests.add(request)
+            let count = requests.snapshot().count
+            if count == 1 {
+                let response = HTTPURLResponse(url: request.url!, statusCode: 429, httpVersion: nil, headerFields: nil)!
+                return (Data(), response)
+            }
+            let json = #"{"candidates":[{"content":{"parts":[{"text":"備援辨識成功"}]}}]}"#.data(using: .utf8)!
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (json, response)
+        }
+        let result = await CloudASR.transcribe(
+            [Float](repeating: 0, count: 4_000),
+            language: "zh-TW",
+            hotwords: [],
+            provider: .openai,
+            key: "fake-openai",
+            fallbackProviders: [(.gemini, "fake-gemini")],
+            transport: transport429,
+            log: noLog
+        )
+        XCTAssertEqual(result, "備援辨識成功")
+        XCTAssertEqual(requests.snapshot().count, 2)
+
+        let requests400 = RequestCollector()
+        let transport400: SmartCleanup.Transport = { request in
+            requests400.add(request)
+            let response = HTTPURLResponse(url: request.url!, statusCode: 400, httpVersion: nil, headerFields: nil)!
+            return (Data(), response)
+        }
+        let nonFailover = await CloudASR.transcribe(
+            [Float](repeating: 0, count: 4_000),
+            language: "zh-TW",
+            hotwords: [],
+            provider: .openai,
+            key: "fake-openai",
+            fallbackProviders: [(.gemini, "fake-gemini")],
+            transport: transport400,
+            log: noLog
+        )
+        XCTAssertNil(nonFailover)
+        XCTAssertEqual(requests400.snapshot().count, 1)
+    }
 }
 
 private func dataInt16(_ data: Data) -> [Int16] {

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
@@ -28,9 +29,8 @@ import android.widget.TextView
  * 智慧整理、詞庫包、雲端 key。
  */
 class MainActivity : Activity() {
-    private lateinit var micStatus: TextView
-    private lateinit var enableStatus: TextView
-    private lateinit var switchStatus: TextView
+    private lateinit var setupSteps: List<View>
+    private lateinit var practiceInstructions: View
     private val sections = MainSections(this)
     private val usagePanel = UsagePanel(this)
     private val pages = mutableMapOf<Int, View>()
@@ -136,23 +136,45 @@ class MainActivity : Activity() {
 
     private fun buildDictatePage(): View = page { col ->
         col.addView(title())
-        fun step(title: Int, button: Int, onClick: () -> Unit): TextView {
-            col.addView(TextView(this).apply { text = getString(title); textSize = 17f; typeface = Typeface.DEFAULT_BOLD; setPadding(0, dp(12), 0, dp(4)) })
-            val status = TextView(this).apply { textSize = 14f }
-            col.addView(status)
-            col.addView(Button(this).apply { text = getString(button); setOnClickListener { onClick() } })
-            return status
+        fun step(title: Int, button: Int, onClick: () -> Unit): View {
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(TextView(this@MainActivity).apply {
+                    text = getString(title)
+                    textSize = 17f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setPadding(0, dp(12), 0, dp(4))
+                })
+                addView(Button(this@MainActivity).apply {
+                    text = getString(button)
+                    setOnClickListener { onClick() }
+                })
+            }.also { col.addView(it) }
         }
-        micStatus = step(R.string.step_mic, R.string.btn_mic) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
-        }
-        enableStatus = step(R.string.step_enable, R.string.btn_enable) {
-            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-        }
-        switchStatus = step(R.string.step_switch, R.string.btn_switch) {
-            (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
-        }
+        setupSteps = listOf(
+            step(R.string.step_mic, R.string.btn_mic) {
+                val prefs = getPreferences(MODE_PRIVATE)
+                val permission = Manifest.permission.RECORD_AUDIO
+                if (prefs.getBoolean("askedForMicrophone", false) && !shouldShowRequestPermissionRationale(permission)) {
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+                } else {
+                    prefs.edit().putBoolean("askedForMicrophone", true).apply()
+                    requestPermissions(arrayOf(permission), 1)
+                }
+            },
+            step(R.string.step_enable, R.string.btn_enable) {
+                startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+            },
+            step(R.string.step_switch, R.string.btn_switch) {
+                (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
+            }
+        )
         col.addView(TextView(this).apply { text = getString(R.string.try_here); textSize = 17f; typeface = Typeface.DEFAULT_BOLD; setPadding(0, dp(24), 0, dp(6)) })
+        practiceInstructions = TextView(this).apply {
+            text = getString(R.string.try_instructions)
+            textSize = 14f
+            setPadding(0, 0, 0, dp(8))
+        }.also { col.addView(it) }
         col.addView(EditText(this).apply { hint = getString(R.string.try_hint); minLines = 3; gravity = Gravity.TOP; contentDescription = "tryField" })
         usagePanel.build(col)
         UsageGuide(this).build(col)
@@ -254,14 +276,17 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults); refresh()
     }
 
-    /** 鍵盤三步驟的狀態（在聽寫頁；還沒開過那一頁就沒有東西可更新）。 */
+    /** 按系統實際狀態顯示下一步，切到 Type 後就在原頁練習。 */
     private fun refresh() {
-        if (!::micStatus.isInitialized) return
+        if (!::setupSteps.isInitialized) return
         val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
         val ours = imm.enabledInputMethodList.any { it.packageName == packageName }
         val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD).orEmpty().startsWith("$packageName/")
         val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        fun mark(v: TextView, ok: Boolean) { v.text = getString(if (ok) R.string.status_done else R.string.status_todo) }
-        mark(micStatus, mic); mark(enableStatus, ours); mark(switchStatus, current)
+        val next = listOf(mic, ours, current).indexOfFirst { !it }
+        setupSteps.forEachIndexed { index, step ->
+            step.visibility = if (index == next) View.VISIBLE else View.GONE
+        }
+        practiceInstructions.visibility = if (next == -1) View.VISIBLE else View.GONE
     }
 }

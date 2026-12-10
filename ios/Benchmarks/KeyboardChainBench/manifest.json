@@ -1,0 +1,20 @@
+{
+  "_note": "參考答案。verbatim＝說出的原話；accept＝同樣算對的寫法（改口取後者、八十→80、刪掉沒意義的『那個／就是』、裡面→裡）。terms＝專有名詞（與 2026-09-24 研究同一組 14 個）；keywords＝每句的關鍵內容詞（對改寫不敏感，用來看整理有沒有把字修對）。dictionary＝『有字典』情境放進個人字典的 17 個詞（與 Qwen＋熱詞同一組）。",
+  "terms": ["Atmos", "ADM", "Pro Tools", "stems", "Dolby", "Binaural", "LemonSqueezy", "UTUVO", "Typeless", "苑涵", "大米", "玉山", "台藝大", "母帶"],
+  "dictionary": ["Atmos", "ADM", "Pro Tools", "stems", "Dolby", "Binaural", "LemonSqueezy", "UTUVO", "Typeless", "苑涵", "大米", "玉山", "台藝大", "母帶", "混音", "渲染", "赫茲"],
+  "sentences": [
+    {"id": 1, "verbatim": "明天下午我們在錄音室對Atmos母帶，記得帶ADM檔案", "accept": [], "keywords": ["明天下午", "錄音室", "檔案"]},
+    {"id": 2, "verbatim": "這首歌的混音要先在Pro Tools裡面把stems整理好再交給客戶", "accept": ["這首歌的混音要先在Pro Tools裡把stems整理好再交給客戶"], "keywords": ["這首歌", "混音", "整理", "客戶"]},
+    {"id": 3, "verbatim": "苑涵說大米的帳戶已經開好了，下週要去玉山銀行辦手續", "accept": [], "keywords": ["帳戶", "開好", "銀行", "手續"]},
+    {"id": 4, "verbatim": "我覺得Dolby的交付規格這次比較嚴格，響度要再確認一下", "accept": [], "keywords": ["交付規格", "嚴格", "響度", "確認"]},
+    {"id": 5, "verbatim": "UTUVO Type的語音輸入要做得跟Typeless一樣自然", "accept": [], "keywords": ["語音輸入", "自然"]},
+    {"id": 6, "verbatim": "我們禮拜三，不對，禮拜四下午去台藝大上課", "accept": ["我們禮拜四下午去台藝大上課"], "keywords": ["禮拜四", "上課"]},
+    {"id": 7, "verbatim": "那個低頻好像還是太多了，你可以幫我把八十赫茲往下切一點嗎", "accept": ["那個低頻好像還是太多了，你可以幫我把80赫茲往下切一點嗎", "低頻好像還是太多了，你可以幫我把八十赫茲往下切一點嗎", "低頻好像還是太多了，你可以幫我把80赫茲往下切一點嗎"], "keywords": ["低頻", "太多", "赫茲", "往下切"]},
+    {"id": 8, "verbatim": "今天晚上要不要一起去吃火鍋，我請客", "accept": [], "keywords": ["今天晚上", "火鍋", "請客"]},
+    {"id": 9, "verbatim": "客戶說Binaural的版本聽起來空間感不夠，要重新渲染一次", "accept": [], "keywords": ["客戶", "版本", "空間感", "重新渲染"]},
+    {"id": 10, "verbatim": "麻煩你把LemonSqueezy的授權金鑰寄到我的信箱", "accept": [], "keywords": ["麻煩", "授權金鑰", "寄到", "信箱"]},
+    {"id": 11, "verbatim": "我剛剛在捷運上想到一個點子，就是把混音筆記直接用講的", "accept": ["我剛剛在捷運上想到一個點子，把混音筆記直接用講的"], "keywords": ["捷運", "點子", "混音筆記"]},
+    {"id": 12, "verbatim": "這個禮拜應該沒辦法，下個禮拜再說吧", "accept": [], "keywords": ["這個禮拜", "沒辦法", "下個禮拜"]}
+  ],
+  "multi": {"m1": [1, 2, 3], "m2": [4, 5, 6], "m3": [7, 8, 9, 10], "m4": [9, 10, 11, 12]}
+}

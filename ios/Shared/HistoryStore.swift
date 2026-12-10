@@ -90,9 +90,9 @@ struct HistoryStore: Sendable {
         return records
     }
 
-    func append(_ record: DictationRecord) {
+    func append(_ record: DictationRecord, retentionPolicy: RetentionPolicy = RetentionSettings.policy) {
         // 「不保留」＝之後不寫歷史（使用數據照算，在呼叫端另外記 DailyUsageStore）。
-        guard RetentionSettings.policy != .none else { return }
+        guard retentionPolicy != .none else { return }
         withExclusiveAccess { records in
             records.insert(record, at: 0)
             if records.count > Self.maxRecords {

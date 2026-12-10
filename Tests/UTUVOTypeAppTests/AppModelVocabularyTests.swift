@@ -50,8 +50,8 @@ final class AppModelVocabularyTests: XCTestCase {
         XCTAssertEqual(target.text, fixed + " ", "先貼的本機整理版本來就修好了")
         await model.waitForBackgroundCleanup()
         XCTAssertEqual(target.replacements, 1, "整理版有通過把關、有換上去")
-        XCTAssertEqual(target.text, fixed + " ")
-        XCTAssertEqual(model.preferences.historyRecords.first?.output, fixed)
+        XCTAssertEqual(target.text, fixed + "。 ")
+        XCTAssertEqual(model.preferences.historyRecords.first?.output, fixed + "。")
         model.cancelProcessing()
     }
 
@@ -65,8 +65,8 @@ final class AppModelVocabularyTests: XCTestCase {
         await model.completeSyntheticDictation(heard)
         await model.waitForBackgroundCleanup()
         XCTAssertEqual(events.last, "fallback")
-        XCTAssertEqual(model.lastOutput, fixed)
-        XCTAssertEqual(model.preferences.historyRecords.first?.output, fixed)
+        XCTAssertEqual(model.lastOutput, fixed + "。")
+        XCTAssertEqual(model.preferences.historyRecords.first?.output, fixed + "。")
         model.cancelProcessing()
     }
 
@@ -79,7 +79,7 @@ final class AppModelVocabularyTests: XCTestCase {
         model.cloudTranslationRunner = { _, text, _ in sent.add(text); return "Synthetic translation." }
         model.systemTranslationRunner = { _, _, _ in nil }
         await model.completeSyntheticDictation(heard, translation: .english)
-        XCTAssertEqual(sent.all, [fixed + "。"], "送去翻譯的是補過詞的整理版")
+        XCTAssertEqual(sent.all, [TranslatePrompt.user(fixed + "。")], "送去翻譯的是補過詞的整理版")
         XCTAssertEqual(model.preferences.historyRecords.first?.output, "Synthetic translation.")
     }
 

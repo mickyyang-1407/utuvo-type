@@ -35,6 +35,14 @@ final class FastTranslator {
         _ = try? await Self.run(box, "好")
     }
 
+    /// 系統翻譯支援這對語言、但語言包還沒下載（失敗時告訴使用者去哪裡下載）。
+    func needsDownload(sourceRaw: String, targetCode: String) async -> Bool {
+        guard #available(iOS 26.0, *) else { return false }
+        let src = Locale.Language(identifier: Self.languageIdentifier(forDictation: sourceRaw))
+        let dst = Locale.Language(identifier: targetCode)
+        return await LanguageAvailability().status(from: src, to: dst) == .supported
+    }
+
     func translate(_ text: String, sourceRaw: String, targetCode: String) async throws -> String {
         guard #available(iOS 26.0, *) else { throw Failure.unavailable }
         let box = try await session(sourceRaw: sourceRaw, targetCode: targetCode)

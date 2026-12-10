@@ -1,0 +1,4357 @@
+{
+  "byPath" : {
+    "P1" : {
+      "samples" : [
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-positive",
+          "expected" : "會議改到4點",
+          "id" : "qwen4-self-correction-positive-001",
+          "normalized" : "會議改到三點……不對，是四點啦",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "會議改到三點……啊不對，是四點啦"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-positive",
+          "expected" : "取樣率用96K",
+          "id" : "qwen4-self-correction-positive-002",
+          "normalized" : "取樣率用96K",
+          "passed" : true,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "取樣率用48K，不是啦，要用96K"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-positive",
+          "expected" : "我約4點半開會",
+          "id" : "qwen4-self-correction-positive-003",
+          "normalized" : "我約3:30，哎喲不對，4:30啦，4:30開會",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "我約三點半，哎喲不對，四點半啦，四點半開會"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-positive",
+          "expected" : "下週三交",
+          "id" : "qwen4-self-correction-positive-004",
+          "normalized" : "下週三交",
+          "passed" : true,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "下週二交，不對不對，是下週三"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-positive",
+          "expected" : "幫我買兩杯",
+          "id" : "qwen4-self-correction-positive-005",
+          "normalized" : "幫我買兩杯，不是三杯，兩杯就好",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "幫我買兩杯，不是三杯，兩杯就好"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-positive",
+          "expected" : "預算大概8萬塊",
+          "id" : "qwen4-self-correction-positive-006",
+          "normalized" : "預算大概50,000塊好了……不對，80,000吧",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "預算大概五萬塊好了……嗯不對，八萬吧"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-positive",
+          "expected" : "找小李",
+          "id" : "qwen4-self-correction-positive-007",
+          "normalized" : "找小李纔對",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "找小陳好了，不對，找小李纔對"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-positive",
+          "expected" : "改坐火車去",
+          "id" : "qwen4-self-correction-positive-008",
+          "normalized" : "搭高鐵去，不是，改坐火車就好",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "搭高鐵去，啊不是，改坐火車就好"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-positive",
+          "expected" : "頻率調到200MHz",
+          "id" : "qwen4-self-correction-positive-009",
+          "normalized" : "頻率調到200MHz",
+          "passed" : true,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "頻率調到100MHz，不對，是200MHz"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-positive",
+          "expected" : "我要大杯的",
+          "id" : "qwen4-self-correction-positive-010",
+          "normalized" : "我要大杯的，不是中杯，大杯",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "我要大杯的，不是中杯，大杯大杯"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-positive",
+          "expected" : "阻抗要用4歐姆",
+          "id" : "qwen4-self-correction-positive-011",
+          "normalized" : "阻抗要用8歐姆，不是啦，4歐姆比較合适",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "阻抗要用8歐姆，啊不是啦，4歐姆比較合适"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-positive",
+          "expected" : "約在10月15號",
+          "id" : "qwen4-self-correction-positive-012",
+          "normalized" : "約在10月15號",
+          "passed" : true,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "約在10月5號，不對，10月15號"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-positive",
+          "expected" : "買兩支就夠了",
+          "id" : "qwen4-self-correction-positive-013",
+          "normalized" : "買三支就太多了，不對，兩支應該夠",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "買三支就太多了，不對，兩支應該夠"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-positive",
+          "expected" : "放星期日",
+          "id" : "qwen4-self-correction-positive-014",
+          "normalized" : "放星期六好了，不對，星期日大家比較有空",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "放星期六好了，不對，星期日大家比較有空"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-positive",
+          "expected" : "延遲要壓到2毫秒以下",
+          "id" : "qwen4-self-correction-positive-015",
+          "normalized" : "延遲要壓到2毫秒以下",
+          "passed" : true,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "延遲要壓到5毫秒以下，不對，2毫秒以下"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-positive",
+          "expected" : "大概兩千塊",
+          "id" : "qwen4-self-correction-positive-016",
+          "normalized" : "大概1,000塊吧，不對，2,000塊比較接近",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "大概一千塊吧，啊不對，兩千塊比較接近"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-positive",
+          "expected" : "打給志明",
+          "id" : "qwen4-self-correction-positive-017",
+          "normalized" : "打給建宏好了，不是建宏，是志明啦",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "打給建宏好了，不是建宏，是志明啦"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-positive",
+          "expected" : "增益加3dB就好，別超過",
+          "id" : "qwen4-self-correction-positive-018",
+          "normalized" : "增益加到6dB，…不對，加3dB就好，別超過",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "增益加到6dB，嗯……不對，加3dB就好，別超過"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-positive",
+          "expected" : "先預設五分鐘",
+          "id" : "qwen4-self-correction-positive-019",
+          "normalized" : "先預設三分鐘，不對，五分鐘啦",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "先預設三分鐘，不對，五分鐘啦"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-positive",
+          "expected" : "解析度要4K，4K就夠了",
+          "id" : "qwen4-self-correction-positive-020",
+          "normalized" : "解析度要4K，不是8K，4K就夠了",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "解析度要4K，不是8K，4K就夠了"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-negative",
+          "expected" : "這件衣服的剪裁不對稱，左邊跟右邊不一樣。",
+          "id" : "qwen4-self-correction-negative-001",
+          "normalized" : "這件衣服的剪裁不對稱左邊跟右邊不一樣",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這件衣服的剪裁不對稱左邊跟右邊不一樣"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-negative",
+          "expected" : "你這樣講不對吧，事情不是你想的那樣。",
+          "id" : "qwen4-self-correction-negative-002",
+          "normalized" : "你這樣講不對吧事情不是你想的那樣",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "你這樣講不對吧事情不是你想的那樣"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-negative",
+          "expected" : "是不是要先把檔案改成PDF格式才能上傳？",
+          "id" : "qwen4-self-correction-negative-003",
+          "normalized" : "是不是要先把檔案改成PDF格式才能上傳",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "是不是要先把檔案改成PDF格式才能上傳"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-negative",
+          "expected" : "我覺得不對勁，好像哪裡怪怪的，先停下來檢查一下。",
+          "id" : "qwen4-self-correction-negative-004",
+          "normalized" : "我覺得不對勁好像哪裡怪怪的先停下來检查一下",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "我覺得不對勁好像哪裡怪怪的先停下來检查一下"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-negative",
+          "expected" : "這不是我的問題，是系統設定的關係。",
+          "id" : "qwen4-self-correction-negative-005",
+          "normalized" : "這是系統設定的關係",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這不是我的問題是系統設定的關係"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-negative",
+          "expected" : "這個馬達的轉速跟負載不對應，要重新校正一下。",
+          "id" : "qwen4-self-correction-negative-006",
+          "normalized" : "這個馬達的轉速跟負載不對應要重新校正一下",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這個馬達的轉速跟負載不對應要重新校正一下"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-negative",
+          "expected" : "你確定不是把密碼記錯了？再試一次看看。",
+          "id" : "qwen4-self-correction-negative-007",
+          "normalized" : "你確定不是把密碼記錯了再試一次看看",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "你確定不是把密碼記錯了再試一次看看"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-negative",
+          "expected" : "不對不對，我沒有說要全部刪掉，我是說只留最後一頁就好。",
+          "id" : "qwen4-self-correction-negative-008",
+          "normalized" : "不對我沒有說要全部刪掉我是說只留最後一頁就好",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "不對不對我沒有說要全部刪掉我是說只留最後一頁就好"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-negative",
+          "expected" : "這道菜的口味不對，應該要更辣才對。",
+          "id" : "qwen4-self-correction-negative-009",
+          "normalized" : "這道菜的口味不對應該要更辣才對",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這道菜的口味不對應該要更辣才對"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-negative",
+          "expected" : "不對稱的圖形在設計上有时候反而更有韻律感。",
+          "id" : "qwen4-self-correction-negative-010",
+          "normalized" : "不對稱的圖形在設計上有时候反而更有韻律感",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "不對稱的圖形在設計上有时候反而更有韻律感"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-negative",
+          "expected" : "這個演算法的時間複雜度不對，所以跑得比較慢。",
+          "id" : "qwen4-self-correction-negative-011",
+          "normalized" : "這個演算法的時間複雜度不對所以跑得比較慢",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這個演算法的時間複雜度不對所以跑得比較慢"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-negative",
+          "expected" : "你是不是要把預算改成三十萬？",
+          "id" : "qwen4-self-correction-negative-012",
+          "normalized" : "你是不是要把預算改成300,000",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "你是不是要把預算改成三十萬"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-negative",
+          "expected" : "我的意思是說改成藍色而不是紅色，你搞反了。",
+          "id" : "qwen4-self-correction-negative-013",
+          "normalized" : "我的意思是說改成藍色而不是紅色你搞反了",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "我的意思是說改成藍色而不是紅色你搞反了"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-negative",
+          "expected" : "這支麥克風的頻率響應不對，低頻少了許多。",
+          "id" : "qwen4-self-correction-negative-014",
+          "normalized" : "這支麥克風的頻率響應不對低頻少了許多",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這支麥克風的頻率響應不對低頻少了許多"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-negative",
+          "expected" : "不是嗎？上次開會的時候老闆也是這樣說的啊。",
+          "id" : "qwen4-self-correction-negative-015",
+          "normalized" : "不是嗎上次開會的時候老板也是這樣說的啊",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "不是嗎上次開會的時候老板也是這樣說的啊"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-negative",
+          "expected" : "這雙鞋子的尺寸不對，應該要穿25號才對。",
+          "id" : "qwen4-self-correction-negative-016",
+          "normalized" : "這雙鞋子的尺寸不對應該要穿25号才對",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這雙鞋子的尺寸不對應該要穿25号才對"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-negative",
+          "expected" : "不對啊，我明明就有寫在待辦事項裡面了，你再看一下。",
+          "id" : "qwen4-self-correction-negative-017",
+          "normalized" : "不對啊我明明就有寫在待辦事項裡面了你再看一下",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "不對啊我明明就有寫在待辦事項裡面了你再看一下"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-negative",
+          "expected" : "股票的成交量跟價格不對應，量縮價漲，這個訊號很詭異。",
+          "id" : "qwen4-self-correction-negative-018",
+          "normalized" : "股票的成交量跟價格不對應量縮價漲這個訊號很詭異",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "股票的成交量跟價格不對應量縮價漲這個訊號很詭異"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-negative",
+          "expected" : "不對，我改成說要把截止日往後延一個禮拜，不是取消。",
+          "id" : "qwen4-self-correction-negative-019",
+          "normalized" : "不對我改成說要把截止日往後延一個禮拜不是取消",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "不對我改成說要把截止日往後延一個禮拜不是取消"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "self-correction-negative",
+          "expected" : "這樣講不太對吧，我覺得還是應該用客氣的語氣回覆對方。",
+          "id" : "qwen4-self-correction-negative-020",
+          "normalized" : "這樣講不太對吧我覺得還是應該用客气的語氣回覆對方",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這樣講不太對吧我覺得還是應該用客气的語氣回覆對方"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "numbers-dates-money",
+          "expected" : "這個專案的預算是一百五十萬，但是實際上我們只動用了 3.2 萬",
+          "id" : "qwen4-numbers-dates-money-001",
+          "normalized" : "這個專案的預算是1,500,000，但是實際上我們只動用了32,000",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這個專案的預算是一百五十萬，但是實際上我們只動用了三點二萬"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "numbers-dates-money",
+          "expected" : "下午 4 點 30 分開會，不要遲到",
+          "id" : "qwen4-numbers-dates-money-002",
+          "normalized" : "下午4:30開會，不要遲到",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode short-sentence: flash only",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : true,
+          "transcript" : "下午四點半開會，不要遲到"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "numbers-dates-money",
+          "expected" : "手機費每個月大概要 2 萬 1 左右",
+          "id" : "qwen4-numbers-dates-money-003",
+          "normalized" : "手機費每個月大概要21,000左右",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "手機費每個月大概要兩萬一左右"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "numbers-dates-money",
+          "expected" : "這首歌的 BPM 是 128，快歌",
+          "id" : "qwen4-numbers-dates-money-004",
+          "normalized" : "這首歌的BPM是一百二十八，快歌",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這首歌的BPM是一百二十八，快歌"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "numbers-dates-money",
+          "expected" : "去年 12 月 25 號的聖誕晚會，我還記得那天有下雨",
+          "id" : "qwen4-numbers-dates-money-005",
+          "normalized" : "去年12 月 25 號的聖誕晚會，我還記得那天有下雨",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "去年十二月二十五號的聖誕晚會，我還記得那天有下雨"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "numbers-dates-money",
+          "expected" : "這個軟體更新到 v2.3.1 之後就比較穩定了",
+          "id" : "qwen4-numbers-dates-money-006",
+          "normalized" : "這個軟體更新到v2.3.1之後就比較穩定了",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這個軟體更新到v2.3.1之後就比較穩定了"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "numbers-dates-money",
+          "expected" : "物價漲了 15%，薪資漲了 5%，差很多",
+          "id" : "qwen4-numbers-dates-money-007",
+          "normalized" : "物價漲了15%，薪资漲了5%，差很多",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "物價漲了百分之十五，薪资漲了百分之五，差很多"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "numbers-dates-money",
+          "expected" : "我電話是 0912-345-678，加 LINE 那個",
+          "id" : "qwen4-numbers-dates-money-008",
+          "normalized" : "我電話是0912-345-678，加LINE",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "我電話是零九一二三四五六七八，加LINE那個"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "numbers-dates-money",
+          "expected" : "1.5 億的工程費，公司要分三年攤提",
+          "id" : "qwen4-numbers-dates-money-009",
+          "normalized" : "150,000,000的工程費，公司要分三年攤提",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "一點五億的工程費，公司要分三年攤提"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "numbers-dates-money",
+          "expected" : "禮拜三早上 8 點交件，禮拜五要給客戶看初稿",
+          "id" : "qwen4-numbers-dates-money-010",
+          "normalized" : "禮拜三早上8:00交件，禮拜五要給客戶看初稿",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "禮拜三早上八點交件，禮拜五要給客戶看初稿"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "numbers-dates-money",
+          "expected" : "這件衣服網購打 7 折，原價 1,280，折完大概 900",
+          "id" : "qwen4-numbers-dates-money-011",
+          "normalized" : "這件衣服網購打七折，原價1,280，折完大概九百",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這件衣服網購打七折，原價一千兩百八，折完大概九百"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "numbers-dates-money",
+          "expected" : "第 3 章在講演算法的時間複雜度，大 O 符號那個",
+          "id" : "qwen4-numbers-dates-money-012",
+          "normalized" : "第3章在講演算法的時間複雜度，大O符號",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "第3章在講演算法的時間複雜度，大O符號那個"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "numbers-dates-money",
+          "expected" : "餐廳低消每人 150 塊，假日 200",
+          "id" : "qwen4-numbers-dates-money-013",
+          "normalized" : "餐廳低消每人150塊，假日兩百",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "餐廳低消每人一百五十塊，假日兩百"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "numbers-dates-money",
+          "expected" : "這個投資報酬率大概 3.5%，算不錯了",
+          "id" : "qwen4-numbers-dates-money-014",
+          "normalized" : "這個投資報酬率大概三點五趴，算不错了",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這個投資報酬率大概三點五趴，算不错了"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "numbers-dates-money",
+          "expected" : "高鐵訂票，1 月 15 號早上 9 點那班，靠窗",
+          "id" : "qwen4-numbers-dates-money-015",
+          "normalized" : "高鐵訂票，1 月 15 號早上9點那班，靠窗",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "高鐵訂票，一月十五號早上九點那班，靠窗"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "numbers-dates-money",
+          "expected" : "2 萬 5 的案件報價，含稅要 26,250",
+          "id" : "qwen4-numbers-dates-money-016",
+          "normalized" : "25,000的案件報價，含稅要26,250",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "兩萬五的案件報價，含稅要兩萬六千二百五十"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "numbers-dates-money",
+          "expected" : "電腦螢幕改成 4K 解析度，更新驅動程式之後就好了",
+          "id" : "qwen4-numbers-dates-money-017",
+          "normalized" : "電腦螢幕改成4K解析度，更新驅動程式之後就好了",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "電腦螢幕改成4K解析度，更新驅動程式之後就好了"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "numbers-dates-money",
+          "expected" : "明天下午 3 點 15 跟牙醫約洗牙，記得帶健保卡",
+          "id" : "qwen4-numbers-dates-money-018",
+          "normalized" : "明天下午三點十五跟牙醫約洗牙，記得帶健保卡",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "明天下午三點十五跟牙醫約洗牙，記得帶健保卡"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "numbers-dates-money",
+          "expected" : "這杯手搖飲大中杯 115 塊，加珍珠多 10 塊",
+          "id" : "qwen4-numbers-dates-money-019",
+          "normalized" : "這杯手搖飲大中杯115塊，加珍珠多10塊",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這杯手搖飲大中杯一百一十五塊，加珍珠多十塊"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "numbers-dates-money",
+          "expected" : "公司資本額 5,000 萬，不過實際上實收資本額 1.2 億",
+          "id" : "qwen4-numbers-dates-money-020",
+          "normalized" : "公司資本額50,000,000，不過實際上實收資本額120,000,000",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "公司資本額五千萬，不過實際上實收資本額一點二億"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "punctuation-mood",
+          "expected" : "這個 API 的 rate limit 是多少啊？",
+          "id" : "qwen4-punctuation-mood-001",
+          "normalized" : "這個API的rate limit是多少啊",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這個API的rate limit是多少啊"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "punctuation-mood",
+          "expected" : "我不知道他為什麼要這樣做。",
+          "id" : "qwen4-punctuation-mood-002",
+          "normalized" : "我不知道他為什麼要這樣做",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode short-sentence: flash only",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : true,
+          "transcript" : "我不知道他為什麼要這樣做"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "punctuation-mood",
+          "expected" : "天啊，這也太扯了吧！",
+          "id" : "qwen4-punctuation-mood-003",
+          "normalized" : "天啊这也太扯了吧",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode short-sentence: flash only",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : true,
+          "transcript" : "天啊这也太扯了吧"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "punctuation-mood",
+          "expected" : "請問一下，明天幾點開會？",
+          "id" : "qwen4-punctuation-mood-004",
+          "normalized" : "請問一下明天幾點開會",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode short-sentence: flash only",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : true,
+          "transcript" : "請問一下明天幾點開會"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "punctuation-mood",
+          "expected" : "恭喜你考上台清交。",
+          "id" : "qwen4-punctuation-mood-005",
+          "normalized" : "恭喜你考上台清交",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode short-sentence: flash only",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : true,
+          "transcript" : "恭喜你考上台清交"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "punctuation-mood",
+          "expected" : "什麼都可以啦，我沒有意見。",
+          "id" : "qwen4-punctuation-mood-006",
+          "normalized" : "什麼都可以啦我沒有意見",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode short-sentence: flash only",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : true,
+          "transcript" : "什麼都可以啦我沒有意見"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "punctuation-mood",
+          "expected" : "你確定這樣做不會有問題嗎？",
+          "id" : "qwen4-punctuation-mood-007",
+          "normalized" : "你確定這樣做不會有問題嗎",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode short-sentence: flash only",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : true,
+          "transcript" : "你確定這樣做不會有問題嗎"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "punctuation-mood",
+          "expected" : "問他幾點要到。",
+          "id" : "qwen4-punctuation-mood-008",
+          "normalized" : "問他幾點要到",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode short-sentence: flash only",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : true,
+          "transcript" : "問他幾點要到"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "punctuation-mood",
+          "expected" : "這首歌的 BPM 大概一百二吧，我覺得有點無聊。",
+          "id" : "qwen4-punctuation-mood-009",
+          "normalized" : "這首歌的BPM大概一百二吧我覺得有點無聊",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這首歌的BPM大概一百二吧我覺得有點無聊"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "punctuation-mood",
+          "expected" : "是不是又到了月底要繳費的時候了？",
+          "id" : "qwen4-punctuation-mood-010",
+          "normalized" : "是不是又到了月底要繳費的時候了",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "是不是又到了月底要繳費的時候了"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "punctuation-mood",
+          "expected" : "太好了，我的 bug 修好了！",
+          "id" : "qwen4-punctuation-mood-011",
+          "normalized" : "太好了我的bug修好了",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode short-sentence: flash only",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : true,
+          "transcript" : "太好了我的bug修好了"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "punctuation-mood",
+          "expected" : "他問我願不願意去台北工作。",
+          "id" : "qwen4-punctuation-mood-012",
+          "normalized" : "他問我願不愿意去台北工作",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode short-sentence: flash only",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : true,
+          "transcript" : "他問我願不愿意去台北工作"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "punctuation-mood",
+          "expected" : "這個東西到底要怎麼用啊？",
+          "id" : "qwen4-punctuation-mood-013",
+          "normalized" : "這個東西到底要怎麼用啊",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode short-sentence: flash only",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : true,
+          "transcript" : "這個東西到底要怎麼用啊"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "punctuation-mood",
+          "expected" : "我跟他說不用客氣，不用客氣。",
+          "id" : "qwen4-punctuation-mood-014",
+          "normalized" : "我跟他說不用客氣",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode short-sentence: flash only",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : true,
+          "transcript" : "我跟他說不用客氣不用客氣"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "punctuation-mood",
+          "expected" : "幾點可以交機啊？",
+          "id" : "qwen4-punctuation-mood-015",
+          "normalized" : "幾點可以交機啊",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode short-sentence: flash only",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : true,
+          "transcript" : "幾點可以交機啊"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "punctuation-mood",
+          "expected" : "我也不知道該選哪一個。",
+          "id" : "qwen4-punctuation-mood-016",
+          "normalized" : "我也不知道該選哪一個",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode short-sentence: flash only",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : true,
+          "transcript" : "我也不知道該選哪一個"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "punctuation-mood",
+          "expected" : "拜託，不要了啦！",
+          "id" : "qwen4-punctuation-mood-017",
+          "normalized" : "拜託不要了啦",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode short-sentence: flash only",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : true,
+          "transcript" : "拜託不要了啦"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "punctuation-mood",
+          "expected" : "你想吃什麼呢？我都行。",
+          "id" : "qwen4-punctuation-mood-018",
+          "normalized" : "你想吃什麼呢我都行",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode short-sentence: flash only",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : true,
+          "transcript" : "你想吃什麼呢我都行"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "punctuation-mood",
+          "expected" : "他跟我說這個投資報酬率大概有百分之八。",
+          "id" : "qwen4-punctuation-mood-019",
+          "normalized" : "他跟我說這個投資報酬率大概有8%",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "他跟我說這個投資報酬率大概有百分之八"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "punctuation-mood",
+          "expected" : "這樣算起來，我們是不是可以早點收工，對吧？",
+          "id" : "qwen4-punctuation-mood-020",
+          "normalized" : "這樣算起來我們是不是可以早點收工對吧",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這樣算起來我們是不是可以早點收工對吧"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "fillers-stutters",
+          "expected" : "我需要再看一下那個報表的內容",
+          "id" : "qwen4-fillers-stutters-001",
+          "normalized" : "我需要再看一下那個報表的內容",
+          "passed" : true,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "呃那個就是說我需要再看一下那個報表的內容"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "fillers-stutters",
+          "expected" : "這個部分的預算要再討論一下",
+          "id" : "qwen4-fillers-stutters-002",
+          "normalized" : "然後就是這個部分的預算要再討論一下",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "嗯然後就是這個部分的預算要再討論一下"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "fillers-stutters",
+          "expected" : "那個方案就是我們要的，然後那個數據也是對的",
+          "id" : "qwen4-fillers-stutters-003",
+          "normalized" : "方案就是我們要的，數據也是對的",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "那個方案就是我們要的，然後那個數據也是對的"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "fillers-stutters",
+          "expected" : "我想要訂一個外送，要鹹的",
+          "id" : "qwen4-fillers-stutters-004",
+          "normalized" : "我想要那個就是訂一個外送，然後嗯要那個嗯嗯嗯鹹的",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "呃我想要那個就是訂一個外送，然後嗯要那個嗯嗯嗯鹹的"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "fillers-stutters",
+          "expected" : "然後再確認一次時間跟地點",
+          "id" : "qwen4-fillers-stutters-005",
+          "normalized" : "然後再確認一次時間跟地點",
+          "passed" : true,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "然後再確認一次時間跟地點"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "fillers-stutters",
+          "expected" : "這個 API 的回傳格式要改成 JSON",
+          "id" : "qwen4-fillers-stutters-006",
+          "normalized" : "這個 API 的回傳格式要改成 JSON",
+          "passed" : true,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "就是說呃這個 API 的回傳格式要改成 JSON"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "fillers-stutters",
+          "expected" : "我要買網購的那個充電器",
+          "id" : "qwen4-fillers-stutters-007",
+          "normalized" : "然後就是那個我要買那個網購的那個充電器",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "那個然後就是那個我要買那個那個網購的那個充電器"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "fillers-stutters",
+          "expected" : "這個混音就是低音不夠，然後高頻要再拉一點",
+          "id" : "qwen4-fillers-stutters-008",
+          "normalized" : "這個混音就是低音不夠，然後嗯高頻要再拉一點",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這個混音就是低音不夠，然後嗯高頻要再拉一點"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "fillers-stutters",
+          "expected" : "我想要改一下那個顏色",
+          "id" : "qwen4-fillers-stutters-009",
+          "normalized" : "我想要嗯那个改一下那个颜色",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "呃呃那個就是說我想要嗯那个嗯那个改一下那个那个那个那个那个颜色"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "fillers-stutters",
+          "expected" : "然後他就是說下週三要交報告，然後那個就是進度已經落后了",
+          "id" : "qwen4-fillers-stutters-010",
+          "normalized" : "然後他就是說下週三要交報告，就是進度已經落后了",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "然後他就是說下週三要交報告，然後那個就是進度已經落后了"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "fillers-stutters",
+          "expected" : "那個就是說我們需要把這個流程最佳化",
+          "id" : "qwen4-fillers-stutters-011",
+          "normalized" : "我們需要把這個流程最佳化",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "那個就是說我們需要把這個流程最佳化"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "fillers-stutters",
+          "expected" : "我要訂桌位，四個人的",
+          "id" : "qwen4-fillers-stutters-012",
+          "normalized" : "我要那個訂那個桌位，四個人的",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "嗯我要那個那個那個訂那個那個那個那個桌位，嗯嗯，四個人的"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "fillers-stutters",
+          "expected" : "然後就是說這個 bug 修好了，可以 deploy 了",
+          "id" : "qwen4-fillers-stutters-013",
+          "normalized" : "這個 bug 修好了，可以 deploy 了",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "然後就是說這個 bug 呃修好了，可以 deploy 了"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "fillers-stutters",
+          "expected" : "我想問一下那個投資的風險",
+          "id" : "qwen4-fillers-stutters-014",
+          "normalized" : "我想問一下那個投資的那个风险",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "呃那個那個我想問一下那個投資的那个那个那个风险"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "fillers-stutters",
+          "expected" : "那個就是最後一個問題，然後沒有其他問題了",
+          "id" : "qwen4-fillers-stutters-015",
+          "normalized" : "就是\n最後一個問題，\n然後沒有Other問題了",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "那個就是最後一個問題，然後沒有Other問題了"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "fillers-stutters",
+          "expected" : "我想要修改一下那個簡報的第三頁",
+          "id" : "qwen4-fillers-stutters-016",
+          "normalized" : "我想要修改一下那個那个那個簡報的第三頁",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "嗯嗯然後就是呃我想要修改一下那個那个那个那个那个那个那个那個簡報的第三頁"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "fillers-stutters",
+          "expected" : "這個演算法就是效率太差，然後需要重構",
+          "id" : "qwen4-fillers-stutters-017",
+          "normalized" : "這個演算法就是效率太差，然後需要重構",
+          "passed" : true,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這個演算法就是效率太差，然後然後需要重構"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "fillers-stutters",
+          "expected" : "我想要退費",
+          "id" : "qwen4-fillers-stutters-018",
+          "normalized" : "我想要、退費、然後、",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "呃、呃、那個、就是說、我想要、那個、嗯、退費、然後、嗯、那個、嗯嗯"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "fillers-stutters",
+          "expected" : "然後那個就是說這個版本的 UI 已經定案了",
+          "id" : "qwen4-fillers-stutters-019",
+          "normalized" : "這個版本的 UI 已經定案了",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "然後那個就是說這個版本的 UI 已經定案了"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "fillers-stutters",
+          "expected" : "我要補那個輪胎",
+          "id" : "qwen4-fillers-stutters-020",
+          "normalized" : "就是那個我要那個補那個轮胎",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "就是就是就是那個那個那個我要我要那個那個補那個那個補那個轮胎"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "mixed-zh-en-tech",
+          "expected" : "這個 API 的文件格式是 PDF 的，你要去 GitHub 上面找原始碼",
+          "id" : "qwen4-mixed-zh-en-tech-001",
+          "normalized" : "這個API的文件格式是PDF的，你要去GitHub上面找原始碼",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這個API的文件格式是PDF的，你要去GitHub上面找原始碼"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "mixed-zh-en-tech",
+          "expected" : "我新買了一支 iPhone 15 Pro，拍照可以拍 4K 影片",
+          "id" : "qwen4-mixed-zh-en-tech-002",
+          "normalized" : "我新買了一支iPhone 15 Pro，拍照可以拍4K影片",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "我新買了一支iPhone 15 Pro，拍照可以拍4K影片"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "mixed-zh-en-tech",
+          "expected" : "我們團隊的原始碼都放在 GitHub 上面，用 macOS 開發的",
+          "id" : "qwen4-mixed-zh-en-tech-003",
+          "normalized" : "我們團隊的原始碼都放在GitHub上面，用macOS開發的",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "我們團隊的原始碼都放在GitHub上面，用macOS開發的"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "mixed-zh-en-tech",
+          "expected" : "這首歌用 Pro Tools 混音之後，採樣率要設成 96K",
+          "id" : "qwen4-mixed-zh-en-tech-004",
+          "normalized" : "这首歌用Pro Tools混音之后采样率要设成96K",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "这首歌用Pro Tools混音之后采样率要设成96K"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "mixed-zh-en-tech",
+          "expected" : "這個 APP 有 iOS 跟 Android 版本，但是沒有 macOS 的",
+          "id" : "qwen4-mixed-zh-en-tech-005",
+          "normalized" : "這個APP有iOS跟Android版本，但是沒有macOS的",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這個APP有iOS跟Android版本，但是沒有macOS的"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "mixed-zh-en-tech",
+          "expected" : "我在網路購物花了好幾千 USD 買了一台 4K 螢幕",
+          "id" : "qwen4-mixed-zh-en-tech-006",
+          "normalized" : "我在網路購物花了好幾千USD買了一台4K螢幕",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "我在網路購物花了好幾千USD買了一台4K螢幕"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "mixed-zh-en-tech",
+          "expected" : "拜託你把那個 PDF 檔案用 PR 轉出來再傳給我看",
+          "id" : "qwen4-mixed-zh-en-tech-007",
+          "normalized" : "拜託你把那個PDF檔案用PR轉出來再傳給我看",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "拜託你把那個PDF檔案用PR轉出來再傳給我看"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "mixed-zh-en-tech",
+          "expected" : "工程師說這個 API 的 rate limit 是每分鐘 60 次呼叫",
+          "id" : "qwen4-mixed-zh-en-tech-008",
+          "normalized" : "工程師說這個API的rate limit是每分鐘60次呼叫",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "工程師說這個API的rate limit是每分鐘60次呼叫"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "mixed-zh-en-tech",
+          "expected" : "我用 Android 手機錄的聲音檔要匯進 Pro Tools 裡做後製",
+          "id" : "qwen4-mixed-zh-en-tech-009",
+          "normalized" : "我用Android手機錄的聲音檔要匯進Pro Tools裡做後製",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "我用Android手機錄的聲音檔要匯進Pro Tools裡做後製"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "mixed-zh-en-tech",
+          "expected" : "這個專案的 CI\/CD 流程有設定自動部署到 macOS 環境",
+          "id" : "qwen4-mixed-zh-en-tech-010",
+          "normalized" : "這個專案的CI\/CD流程有設定自動部署到macOS環境",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這個專案的CI\/CD流程有設定自動部署到macOS環境"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "mixed-zh-en-tech",
+          "expected" : "你要不要去 GitHub 開一個 issue 來追蹤這個 bug",
+          "id" : "qwen4-mixed-zh-en-tech-011",
+          "normalized" : "你要不要去GitHub開一個issue來追蹤這個bug",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "你要不要去GitHub開一個issue來追蹤這個bug"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "mixed-zh-en-tech",
+          "expected" : "這集的 Podcast 後製我用 Pro Tools 處理，輸出格式要 48K 的",
+          "id" : "qwen4-mixed-zh-en-tech-012",
+          "normalized" : "這集的Podcast後製我用Pro Tools處理，輸出格式要48K的",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這集的Podcast後製我用Pro Tools處理，輸出格式要48K的"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "mixed-zh-en-tech",
+          "expected" : "客戶要求交付的文件格式只能是 PDF，不接受 Word 檔",
+          "id" : "qwen4-mixed-zh-en-tech-013",
+          "normalized" : "客戶要求交付的文件格式只能是PDF，不接受Word檔",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "客戶要求交付的文件格式只能是PDF，不接受Word檔"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "mixed-zh-en-tech",
+          "expected" : "這支 iPhone 的螢幕更新率在 iOS 上面可以設定喔",
+          "id" : "qwen4-mixed-zh-en-tech-014",
+          "normalized" : "這支iPhone的螢幕更新率在iOS上面可以設定喔",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這支iPhone的螢幕更新率在iOS上面可以設定喔"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "mixed-zh-en-tech",
+          "expected" : "我們用 PR 剪輯的時候，素材的採樣率是 96K 的",
+          "id" : "qwen4-mixed-zh-en-tech-015",
+          "normalized" : "我们用PR剪辑的时候素材的采样率是96K的",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "我们用PR剪辑的时候素材的采样率是96K的"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "mixed-zh-en-tech",
+          "expected" : "這個 API 回傳的格式是 JSON，文件卻寫成 PDF，很 weird",
+          "id" : "qwen4-mixed-zh-en-tech-016",
+          "normalized" : "這個API回傳的格式是JSON，文件卻寫成PDF，很 weird",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這個API回傳的格式是JSON，文件卻寫成PDF，很 weird"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "mixed-zh-en-tech",
+          "expected" : "我打算把開發環境從 Windows 換到 macOS，這樣才能跑 iOS 模擬器",
+          "id" : "qwen4-mixed-zh-en-tech-017",
+          "normalized" : "我打算把開發環境從Windows換到macOS，這樣才能跑iOS模擬器",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "我打算把開發環境從Windows換到macOS，這樣才能跑iOS模擬器"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "mixed-zh-en-tech",
+          "expected" : "這台筆電升級到 4K 螢幕之後，用 PR 剪 4K 影片順很多",
+          "id" : "qwen4-mixed-zh-en-tech-018",
+          "normalized" : "這台筆電升級到4K螢幕之後用PR剪4K影片順很多",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這台筆電升級到4K螢幕之後用PR剪4K影片順很多"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "mixed-zh-en-tech",
+          "expected" : "這個 SDK 的官方說明文件只有英文的 PDF 可以下載",
+          "id" : "qwen4-mixed-zh-en-tech-019",
+          "normalized" : "這個SDK的官方說明文件只有英文的PDF可以下載",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "這個SDK的官方說明文件只有英文的PDF可以下載"
+        },
+        {
+          "appliedSteps" : [
+            "trim",
+            "spelled-letters",
+            "filler",
+            "repeat",
+            "self-correction",
+            "number-date-amount",
+            "list",
+            "punctuation",
+            "particles",
+            "mood",
+            "collapse-whitespace",
+            "paragraph"
+          ],
+          "category" : "mixed-zh-en-tech",
+          "expected" : "我在 GitHub 上面 fork 了一個開源專案，準備在 iOS 上面做測試",
+          "id" : "qwen4-mixed-zh-en-tech-020",
+          "normalized" : "我在GitHub上面fork了一個開源專案，準備在iOS上面做測試",
+          "passed" : false,
+          "routing" : {
+            "allowedLargeModel" : false,
+            "fallbackChain" : [
+              "qwen3.7-flash-2026-07-15",
+              "qwen3.7-flash",
+              "qwen3.6-flash",
+              "qwen3.5-flash"
+            ],
+            "primaryModel" : "qwen3.7-flash-2026-07-15",
+            "reason" : "smart-mode long-text: flash",
+            "skipLLM" : false,
+            "useLocalDeep" : false
+          },
+          "shortSentence" : false,
+          "transcript" : "我在GitHub上面fork了一個開源專案，準備在iOS上面做測試"
+        }
+      ],
+      "summary" : {
+        "failed" : 111,
+        "passRate" : 0.075,
+        "passed" : 9,
+        "total" : 120
+      }
+    }
+  },
+  "deterministicChecks" : {
+    "categoryCount" : 6,
+    "categoryCoverage" : [
+      "fillers-stutters",
+      "mixed-zh-en-tech",
+      "numbers-dates-money",
+      "punctuation-mood",
+      "self-correction-negative",
+      "self-correction-positive"
+    ],
+    "fixtureCount" : 120,
+    "requiredCategoriesPresent" : false
+  },
+  "fixtureCount" : 120,
+  "fixturePath" : "\/Users\/mickyyang\/Projects\/utuvo\/products\/utuvo-type-worktrees\/cloud-speed-reliability-20261205\/benchmarks\/qwen4-adversarial-corpus.jsonl",
+  "generatedAt" : "2026-12-10T01:54:27Z",
+  "pendingPaths" : [
+    "P2",
+    "P3",
+    "P4",
+    "P5"
+  ],
+  "schemaVersion" : "0.1.0"
+}

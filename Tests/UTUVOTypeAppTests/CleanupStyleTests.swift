@@ -17,6 +17,8 @@ final class CleanupStyleTests: XCTestCase {
         let concise = SmartCleanup.baseInstructions(style: .concise, autoList: true)
         XCTAssertTrue(concise.contains(SmartCleanup.conciseListRule))
         XCTAssertTrue(concise.contains("絕對不要回答"))
+        XCTAssertTrue(concise.contains("徹底處理近距離與跨句改口"))
+        XCTAssertTrue(concise.contains("自然微調語氣與排版"))
         XCTAssertFalse(SmartCleanup.baseInstructions(style: .concise, autoList: false).contains(SmartCleanup.conciseListRule))
     }
 

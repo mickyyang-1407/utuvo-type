@@ -217,6 +217,25 @@ private final class CleanupFixtureState: @unchecked Sendable {
 
 
 extension CleanupLatencyTests {
+    func testRevisedAppointmentAndSequencedTasksReachKeyboardWithoutModel() async throws {
+        let samples = [
+            ("原本週二晚上七點碰面喔不對改週四晚上八點舊邀請先不要取消", "週四晚上 8 點碰面，舊邀請先不要取消"),
+            ("原本週二晚上七點碰面喔，不對改週四晚上八點，舊邀請先不要取消。", "週四晚上 8 點碰面，舊邀請先不要取消。"),
+            ("有三件事情想麻煩你先把字幕對好再匯出直式版本最後寄預覽連結你可不可以幫我看一下片尾有沒有黑畫面", "有三件事情想麻煩你：\n1. 把字幕對好\n2. 匯出直式版本\n3. 寄預覽連結\n你可不可以幫我看一下片尾有沒有黑畫面？")
+        ]
+        let keyboard = TextPipeline(dictionary: [:], latinTerms: [])
+        for (source, expected) in samples {
+            let value = await SmartCleanup.finalize(source, language: "zh-TW", autoList: true,
+                configuration: { Self.config() }, terms: { _ in [] },
+                transport: { _ in XCTFail("明確的改約或工作清單應直接完成"); throw CancellationError() },
+                onDevice: nil, log: { _, _, _, _ in })
+            XCTAssertEqual(keyboard.clean(try XCTUnwrap(value)).output, expected)
+        }
+        XCTAssertNil(Normalizer.correctedAppointment("週二晚上七點碰面先不要改週四晚上八點"))
+        XCTAssertNil(OutputShape.declaredTaskList("有三件事情想麻煩你先把字幕對好再匯出直式版本"))
+        XCTAssertNil(OutputShape.declaredTaskList("我先買車票再去車站最後搭車回家"))
+    }
+
     func testListOnlyFallbackAndOptOutKeepKordanRequestsUntouched() async throws {
         let source = "明天要錄音第一個我們要帶耳機，二、普價、三、總普、四、節拍器、五、還有踏板。有沒有聽到？"
         let expected = "明天要錄音：\n1. 我們要帶耳機\n2. 普價\n3. 總普\n4. 節拍器\n5. 還有踏板。有沒有聽到？"

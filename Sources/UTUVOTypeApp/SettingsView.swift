@@ -121,6 +121,8 @@ struct SettingsView: View {
     @State private var isProbingCleanup = false
     @State private var customCleanupEndpointDraft: String = ""
     @State private var customCleanupModelDraft: String = ""
+    @State private var customModeNameDraft: String = ""
+    @State private var customModeInstructionDraft: String = ""
 
     init(model: AppModel, initialSection: SettingsSection = .general, updates: AppUpdater? = nil) {
         self.updates = updates
@@ -534,6 +536,7 @@ struct SettingsView: View {
                         Spacer(minLength: 12)
                         Button {
                             inputDevicesCache = AudioDeviceCatalog.inputDevices()
+                            inputCandidatesCache = AudioDeviceCatalog.inputCandidates()
                             outputDevicesCache = AudioDeviceCatalog.outputDevices()
                             deviceRefreshToken = UUID()
                         } label: {
@@ -552,12 +555,49 @@ struct SettingsView: View {
                             return inputDevices.first { $0.id == uid }?.displayName ?? uid
                         }
                     )
+                    if let betterMic = AudioDeviceCatalog.betterMicrophoneSuggestion(
+                        currentUID: preferences.inputDeviceUID,
+                        candidates: inputCandidatesCache
+                    ), betterMic.uid != preferences.dismissedMicSuggestionUID {
+                        HStack(spacing: 10) {
+                            Image(systemName: "mic.badge.plus")
+                                .foregroundStyle(AppBrand.accent)
+                            Text(preferences.tr(
+                                "偵測到外接麥克風「\(betterMic.name)」，切換過去辨識會更清楚。",
+                                "External mic \"\(betterMic.name)\" detected — switching improves clarity."
+                            ))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button(preferences.tr("切換", "Switch")) {
+                                preferences.inputDeviceUID = betterMic.uid
+                            }
+                            .glassProminentButton()
+                            Button(preferences.tr("略過", "Dismiss")) {
+                                preferences.dismissedMicSuggestionUID = betterMic.uid
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                        .padding(10)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(AppBrand.accent.opacity(0.08)))
+                    }
                     settingsPickerRow(
                         preferences.tr("輸入聲道", "Input Channel"),
                         selection: $preferences.inputChannel,
                         options: inputChannels,
                         name: { $0.displayName }
                     )
+                    settingsRow(
+                        preferences.tr("保持藍牙耳機音質", "Keep Bluetooth Headphone Quality"),
+                        caption: preferences.tr(
+                            "麥克風選「系統預設」時，不用藍牙耳機的麥克風，改用內建或 USB 麥克風，耳機就不會被切成通話音質。",
+                            "When the microphone is System Default, use the built-in or USB mic instead of the headset mic, so headphones never drop to call quality."
+                        )
+                    ) {
+                        Toggle("", isOn: $preferences.keepBluetoothHeadphoneQuality)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                    }
                     settingsRow(preferences.tr("錄音時靜音輸出", "Mute While Recording")) {
                         Toggle("", isOn: $preferences.muteWhileRecording)
                             .labelsHidden()
@@ -1598,8 +1638,8 @@ struct SettingsView: View {
                         settingsRow(
                             preferences.tr("雲端辨識", "Cloud recognition"),
                             caption: preferences.tr(
-                                "把錄音送到 Groq Whisper 或 OpenAI（gpt-4o-transcribe）辨識（用你自己的 key），英文專名較準、出字較快；講完停頓時就先送，按停止時多半已經辨識並整理好。失敗自動改用本機 Qwen3-ASR。錄音會上傳到你選的服務。",
-                                "Sends the recording to Groq Whisper or OpenAI (gpt-4o-transcribe) with your own key: better with English names and faster. It starts as soon as you pause, so text is usually ready when you stop. Falls back to local Qwen3-ASR on failure. Audio is uploaded to the service you pick.")
+                                "把錄音自動壓縮後送到 Groq Whisper、OpenAI（gpt-4o-transcribe）或 Gemini 辨識（用你自己的 key），英文專名較準、出字較快；講完停頓時就先送，按停止時多半已經辨識並整理好。失敗自動備援或改用本機 Qwen3-ASR。",
+                                "Compresses audio and sends it to Groq Whisper, OpenAI (gpt-4o-transcribe) or Gemini with your own key for faster, cleaner results. Falls back to backup provider or local Qwen3-ASR on failure.")
                         ) {
                             Toggle("", isOn: $preferences.cloudASREnabled)
                                 .labelsHidden()
@@ -1612,6 +1652,20 @@ struct SettingsView: View {
                                 }
                             }
                             .pickerStyle(.menu)
+                            if preferences.cloudASRProvider == .gemini {
+                                Toggle(isOn: $preferences.cloudOnePassCleanup) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(preferences.tr("一段式雲端整理（Gemini 專用）", "One-pass cloud cleanup (Gemini only)"))
+                                        Text(preferences.tr(
+                                            "直接把音訊與整理規則一次送給 Gemini 產出最終文字，省去第二次往返；失敗自動退回標準流程。",
+                                            "Sends audio and cleanup rules in one Gemini request to skip the second round-trip; falls back on error."
+                                        ))
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                    }
+                                }
+                                .toggleStyle(.switch)
+                            }
                             if preferences.cleanupProvider != preferences.cloudASRProvider.cleanupProvider {
                                 cleanupKeyCard(for: preferences.cloudASRProvider.cleanupProvider)
                                     .disabled(preferences.isolation != nil)
@@ -2146,6 +2200,71 @@ struct SettingsView: View {
                 .pickerStyle(.menu)
                 .disabled(!preferences.cleanupEnabled)
 
+                Picker(preferences.tr("備援服務", "Backup provider"), selection: $preferences.cleanupFallbackProvider) {
+                    Text(preferences.tr("自動（主服務忙碌或斷線時切另一把已存 Key）", "Auto (switch to another saved key on failure)")).tag("auto")
+                    Text(preferences.tr("關閉", "Off")).tag("off")
+                    ForEach(SmartCleanupProvider.allCases.filter { $0 != .custom }) { provider in
+                        Text(provider.displayName).tag(provider.rawValue)
+                    }
+                }
+                .pickerStyle(.menu)
+                .disabled(!preferences.cleanupEnabled)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Picker(preferences.tr("整理模式", "Cleanup mode"), selection: $preferences.activeCleanupPresetID) {
+                        ForEach(preferences.allCleanupPresets) { preset in
+                            Text(preset.localizedName(zh: preferences.isChineseUI)).tag(preset.id)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .disabled(!preferences.cleanupEnabled)
+
+                    DisclosureGroup(preferences.tr("自訂整理模式（對標 Superwhisper／聲筆）", "Custom cleanup modes")) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 8) {
+                                TextField(preferences.tr("模式名稱（如：會議摘要）", "Mode name"), text: $customModeNameDraft)
+                                    .textFieldStyle(.roundedBorder)
+                                    .frame(width: 160)
+                                TextField(preferences.tr("指示（如：整理成簡短行動清單）", "Instruction"), text: $customModeInstructionDraft)
+                                    .textFieldStyle(.roundedBorder)
+                                Button(preferences.tr("新增", "Add")) {
+                                    let name = customModeNameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                                    let instruction = customModeInstructionDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                                    guard !name.isEmpty, !instruction.isEmpty else { return }
+                                    let created = CleanupPreset(id: "custom-\(UUID().uuidString.prefix(8))",
+                                                                name: name, nameEn: name,
+                                                                instruction: instruction, isBuiltIn: false)
+                                    preferences.saveCustomCleanupPreset(created)
+                                    preferences.activeCleanupPresetID = created.id
+                                    customModeNameDraft = ""
+                                    customModeInstructionDraft = ""
+                                }
+                                .glassProminentButton()
+                                .disabled(customModeNameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                          || customModeInstructionDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            }
+                            ForEach(preferences.customCleanupPresets) { preset in
+                                HStack(spacing: 8) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(preset.name).font(.callout.weight(.medium))
+                                        Text(preset.instruction).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    }
+                                    Spacer()
+                                    Button(role: .destructive) {
+                                        preferences.removeCustomCleanupPreset(id: preset.id)
+                                    } label: {
+                                        Image(systemName: "trash")
+                                    }
+                                    .buttonStyle(.borderless)
+                                }
+                            }
+                        }
+                        .padding(.top, 4)
+                    }
+                    .font(.caption)
+                    .disabled(!preferences.cleanupEnabled)
+                }
+
                 switch preferences.cleanupProvider {
                 case .gemini, .groq, .claude, .openai:
                     cleanupKeyCard(for: preferences.cleanupProvider).disabled(preferences.isolation != nil)
@@ -2467,6 +2586,7 @@ struct SettingsView: View {
     /// 之前是 computed property 每次讀都打 CoreAudio HAL，而 FixedWidthPopUp 替每個選項呼叫一次 name closure，
     /// 一般分頁開啟量到約 0.9 s 全在這裡（09-17 sample）。
     @State private var inputDevicesCache: [AudioDeviceOption] = AudioDeviceCatalog.inputDevices()
+    @State private var inputCandidatesCache: [MicrophoneCandidate] = AudioDeviceCatalog.inputCandidates()
     @State private var outputDevicesCache: [AudioDeviceOption] = AudioDeviceCatalog.outputDevices()
 
     private var inputDevices: [AudioDeviceOption] { inputDevicesCache }

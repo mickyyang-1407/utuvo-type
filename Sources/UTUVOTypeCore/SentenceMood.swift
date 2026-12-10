@@ -36,6 +36,12 @@ public enum SentenceMood {
         let without = body.dropLast()
         // 整段只剩標點或空字串就別動（「。」本身是使用者唸的「句號」之類）。
         guard without.contains(where: { $0.isLetter || $0.isNumber }) else { return text }
+        // 2026-10-26（6ef5d03）：整句只有這一個句號且夠長時留著，避免單句短聽寫變成無標點長串。
+        if last == "。" {
+            let hasOtherPunctuation = without.contains { "，。！？、；：…,;:".contains($0) }
+            let visible = without.filter { $0.isLetter || $0.isNumber }.count
+            if !hasOtherPunctuation && visible >= 8 { return text }
+        }
         return String(without) + trailing
     }
 
@@ -46,6 +52,8 @@ public enum SentenceMood {
     /// 回傳要先插的前綴：「。」或空字串。只補中文句號——英文句點本來就不會被拿掉。
     public static func continuationPrefix(before: String?, previous: String?) -> String {
         guard let before, let previous, !previous.isEmpty else { return "" }
+        // 2026-10-26（b77bc58）：游標已經在新的一行時不要補句號。
+        if before.last?.isNewline ?? false { return "" }
         let trimmedBefore = before.replacingOccurrences(of: "\\s+$", with: "", options: .regularExpression)
         guard trimmedBefore.hasSuffix(previous), let last = previous.last else { return "" }
         // 上一段結尾已經是標點（？！。…）或英數字 → 不補。

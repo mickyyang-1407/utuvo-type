@@ -1,5 +1,6 @@
 import SwiftUI
 @preconcurrency import AVFAudio
+import UTUVOTypeCore
 
 /// 智慧整理（選配）：選服務、照步驟申請免費 key、貼上、測試。
 /// key 輸入放在獨立子頁（跟字典欄同表單會被 iOS 當登入表單，2026-09-18 實測）。
@@ -10,6 +11,9 @@ struct SmartCleanupScreen: View {
     @State private var audioAuthorized = DictationRouteSettings.audioUploadAuthorized
     @AppStorage(SmartCleanup.autoListKey, store: SmartCleanup.settingsDefaults) private var autoList = true   // 沒設過＝開（與 SmartCleanup.autoListEnabled 一致）
     @State private var provider = SmartCleanup.provider
+    @AppStorage(SmartCleanup.styleKey, store: SmartCleanup.settingsDefaults) private var style = SmartCleanup.Style.concise.rawValue
+    @AppStorage(SmartCleanup.activePresetIDKey, store: SmartCleanup.settingsDefaults) private var presetID = "default"
+    @AppStorage(SmartCleanup.fallbackProviderKey, store: SmartCleanup.settingsDefaults) private var fallbackProvider = "off"
     @State private var keyDraft = ""
     @State private var hasKey = false
     @State private var message: String?
@@ -54,8 +58,25 @@ struct SmartCleanupScreen: View {
             #endif
 
             Section {
+                Picker("整理風格", selection: $style) {
+                    Text("精簡").tag(SmartCleanup.Style.concise.rawValue)
+                    Text("忠實").tag(SmartCleanup.Style.faithful.rawValue)
+                }
+                .accessibilityIdentifier("cleanupStylePicker")
+                .feedbackOnChange(of: style)
+            } footer: {
+                Text("精簡：像 Typeless，把口語濃縮成簡潔的句子、修正錯字、自動條列；數字、人名、人稱不會被改。忠實：每個字都保留，只拿掉贅詞。只套用在雲端整理；手機上的模型一律用忠實。")
+            }
+
+            Section {
                 Toggle("自動條列", isOn: $autoList)
                     .feedbackOnChange(of: autoList)
+                Picker("整理模式", selection: $presetID) {
+                    ForEach(CleanupPreset.builtIns) { preset in
+                        Text(LocalizedStringKey(preset.name)).tag(preset.id)
+                    }
+                }
+                .feedbackOnChange(of: presetID)
             } footer: {
                 Text("講步驟、流程或幾個重點時，整理成 1. 2. 3.；關掉就只分段。")
             }
@@ -83,6 +104,16 @@ struct SmartCleanupScreen: View {
                     SmartCleanup.provider = new
                     refresh()
                 }
+                Picker("備援服務", selection: $fallbackProvider) {
+                    Text("關閉").tag("off")
+                    Text("自動（切換其他已存 Key）").tag("auto")
+                    Text("Groq").tag(SmartCleanup.Provider.groq.rawValue)
+                    Text("Claude").tag(SmartCleanup.Provider.claude.rawValue)
+                    Text("OpenAI").tag(SmartCleanup.Provider.openai.rawValue)
+                    Text("Google Gemini").tag(SmartCleanup.Provider.gemini.rawValue)
+                    Text("阿里雲百鍊").tag(SmartCleanup.Provider.dashscope.rawValue)
+                }
+                .feedbackOnChange(of: fallbackProvider)
                 if provider == .custom {
                     TextField("端點網址（…/chat/completions）", text: $customEndpoint)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()

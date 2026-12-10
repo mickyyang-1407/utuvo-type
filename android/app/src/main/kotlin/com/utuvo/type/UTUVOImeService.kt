@@ -1358,10 +1358,12 @@ class UTUVOImeService : InputMethodService() {
         val hotwords = VocabularyPacks.cloudHints(this)
         val outcomes = CloudASR.OutcomeTap(CloudASR.defaultLog(applicationContext))
         val guard = cloudGuard()
+        val backups = CloudASR.configuredBackups(applicationContext, provider)
         val finish = EarlyCloudFinish(earlyExecutor) {
             if (live != null) live.finish(last = liveLast, whole = samples, log = outcomes, guard = guard, stoppedAtNanos = stoppedAt)
             else CloudASR.transcribe(samples, CLOUD_LANGUAGE, hotwords, provider, key, log = outcomes, guard = guard,
-                maxBudgetMs = CloudASR.remainingBudgetMs(stoppedAt, samples.size / 16_000.0))
+                maxBudgetMs = CloudASR.remainingBudgetMs(stoppedAt, samples.size / 16_000.0),
+                fallbackProviders = backups)
         }
         earlyJobs.begin(turn, EarlyCloud(finish, outcomes, live))
         return true
@@ -1514,20 +1516,23 @@ class UTUVOImeService : InputMethodService() {
         // 記下最後一筆雲端結果：退回裝置端文字時要講清楚是網路慢還是服務失敗。
         val outcomes = early?.outcomes ?: CloudASR.OutcomeTap(CloudASR.defaultLog(app))
         val cloudGuard = cloudGuard()
+        val backups = CloudASR.configuredBackups(app, provider)
         cloudWorker.execute {
             val text = when {
                 // capture-latency-1：按停時就開跑的那一份（通常這時已經回來了）。它在總時限內放棄、
                 // 系統又什麼都沒聽到時，才整段再送一次、不設總時限（唯一的結果不能丟）。
                 early != null -> early.finish.await(raw) {
                     CloudASR.transcribe(samples, CLOUD_LANGUAGE, hotwords, provider, key,
-                        log = outcomes, guard = cloudGuard, maxBudgetMs = null)
+                        log = outcomes, guard = cloudGuard, maxBudgetMs = null,
+                        fallbackProviders = backups)
                 }
                 // Q3：分段送（前面幾段錄音中就送完了）→ 只等最後一段；沒分段就整段一次送。
                 live != null -> live.finish(last = liveLast, whole = samples,
                             log = outcomes, guard = cloudGuard, stoppedAtNanos = stoppedAt)
                 else -> CloudASR.transcribe(samples, CLOUD_LANGUAGE, hotwords, provider, key,
                     log = outcomes, guard = cloudGuard,
-                    maxBudgetMs = stoppedAt?.let { CloudASR.remainingBudgetMs(it, samples.size / 16_000.0) })
+                    maxBudgetMs = stoppedAt?.let { CloudASR.remainingBudgetMs(it, samples.size / 16_000.0) },
+                    fallbackProviders = backups)
             }
             keyboard?.post {
                 cloudAsrRunning = false

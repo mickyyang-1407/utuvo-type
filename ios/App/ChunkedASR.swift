@@ -359,7 +359,7 @@ enum ChunkedASR {
                 let data: Data
                 let response: URLResponse
                 do { (data, response) = try await transport(request) }
-                catch { return .failure(.transport) }
+                catch { return .failure(.transport(VoiceFailure.cloudTransportFailure(error))) }
                 try budget.check()
                 if let http = response as? HTTPURLResponse, http.statusCode != 200 {
                     return .failure(.http(http.statusCode))
@@ -486,10 +486,10 @@ actor LiveCloudASR {
 
     /// 講完：等前面都送完，送最後一段，接起來。
     /// `last`＝還沒講完的最後一段；`whole`＝整段錄音（任何退路都用它走舊做法）。
-    func finish(last: [Float]?, whole: [Float], log: @escaping CloudASR.Log) async -> String? {
+    func finish(last: [Float]?, whole: [Float], log: @escaping CloudASR.Log) async -> Result<String, VoiceFailure> {
         await chain?.value
-        let wholeFallback: () async -> String? = {
-            await CloudASR.transcribe(whole, language: self.language, hotwords: self.hotwords,
+        let wholeFallback: () async -> Result<String, VoiceFailure> = {
+            await CloudASR.transcribeResult(whole, language: self.language, hotwords: self.hotwords,
                                       provider: self.provider, key: self.key,
                                       transport: self.transport, log: log)
         }
@@ -498,13 +498,13 @@ actor LiveCloudASR {
         // 上限守門：段數超過就整段一次送（正常情況切段時已經卡住，這裡只是保險）。
         guard texts.count < ChunkStream.maxChunks else { return await wholeFallback() }
         guard let last, Double(last.count) / Double(ChunkStream.sampleRate) >= ChunkStream.minChunkSeconds else {
-            return ChunkedASR.join(texts)
+            return .success(ChunkedASR.join(texts))
         }
         let context = ChunkedASR.contextPrompt(previous: texts.last ?? "")
         switch await ChunkedASR.transcribeSegment(last, language: language, hotwords: hotwords,
                                                   provider: provider, key: key, context: context,
                                                   transport: transport) {
-        case .ok(let text): return ChunkedASR.join(texts + [text])
+        case .ok(let text): return .success(ChunkedASR.join(texts + [text]))
         case .rateLimited, .failed: return await wholeFallback()
         }
     }

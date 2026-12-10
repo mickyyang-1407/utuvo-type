@@ -109,6 +109,12 @@ enum VoiceBridge {
             var text: String
         }
         var error: String?
+        /// 失敗的**機器可讀分類**（`VoiceFailure.code`）。畫面上的句子給人看，這個給程式看：
+        /// 診斷日誌、歷史統計、鍵盤依失敗種類做不同建議都靠它（對標 Typeless 的
+        /// `messages__error__audio_service_*` 家族）。舊的 state 檔沒有這個欄位時是 nil。
+        var errorCode: String?
+        /// 定稿附帶的提醒（不是錯誤）：例如雲端辨識沒回應、這段改用手機上的辨識結果。鍵盤交付後顯示。
+        var notice: String?
         /// "onDevice"／"server"
         var route: String?
         /// 閒置多久後自動關麥克風（顯示用）。
@@ -168,14 +174,14 @@ enum VoiceBridge {
         case ignore
         case partial(String)
         case final(String, translated: String?)
-        case failed(String)
+        case failed(String, code: String? = nil)
     }
 
     static func delivery(for state: State, expecting id: UUID?) -> Delivery {
         guard let id, state.commandID == id else { return .ignore }
         // 錯誤要「黏著」：主 app 心跳會把 phase 蓋回 ready，但只要這個指令還沒有 final，錯誤就還沒交給鍵盤。
         if state.phase == .failed || (state.error != nil && state.final == nil) {
-            return .failed(state.error ?? String(localized: "語音工作階段出錯"))
+            return .failed(state.error ?? String(localized: "語音工作階段出錯"), code: state.errorCode)
         }
         if let final = state.final { return .final(final, translated: state.translated) }
         switch state.phase {
@@ -243,6 +249,27 @@ enum VoiceBridge {
 
     static let commandFile = "voice-command.json"
     static let stateFile = "voice-state.json"
+    static let openedFile = "app-opened.json"
+
+    /// 主 app 一收到鍵盤的 utuvotype://voice 就寫回執（還沒開麥克風、還沒問權限之前）。
+    /// iPad 桌面模式下鍵盤一直留在畫面上，App 冷啟動要好幾秒；鍵盤靠這張回執分辨「App 正在開」跟「系統沒理開啟要求」。
+    struct Opened: Codable, Equatable, Sendable {
+        var commandID: UUID?
+        var at: Date
+    }
+
+    static func markOpened(commandID: UUID?, now: Date = Date()) {
+        write(Opened(commandID: commandID, at: now), name: openedFile)
+    }
+
+    /// 這一次（同一個指令 id）主 app 有沒有收到開啟要求；一分鐘前的回執不算。
+    static func wasOpened(_ opened: Opened?, for id: UUID, now: Date = Date()) -> Bool {
+        guard let opened, opened.commandID == id else { return false }
+        let age = now.timeIntervalSince(opened.at)
+        return age >= -5 && age <= 60
+    }
+
+    static func readOpened() -> Opened? { read(Opened.self, name: openedFile) }
 
     static func readState() -> State? { read(State.self, name: stateFile) }
     static func writeState(_ state: State) { write(state, name: stateFile) }

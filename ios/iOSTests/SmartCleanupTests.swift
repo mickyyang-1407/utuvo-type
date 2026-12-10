@@ -65,6 +65,17 @@ final class SmartCleanupTests: XCTestCase {
         XCTAssertNotNil(SmartCleanup.Provider.openai.signupURL)
     }
 
+    func testGeminiMinimalPresetBlockAndFailoverPolicy() {
+        XCTAssertEqual(SmartCleanup.Provider.gemini.defaultModel, "gemini-3.5-flash-lite")
+        XCTAssertEqual(SmartCleanup.Provider.gemini.extraBody["reasoning_effort"] as? String, "minimal")
+        let prompt = SmartCleanup.systemPrompt(hints: [], context: .init(), style: .concise, presetInstruction: "整理成電子郵件")
+        XCTAssertTrue(prompt.contains("整理成電子郵件"))
+        XCTAssertEqual(SmartCleanup.systemPrompt(hints: [], context: .init(), style: .faithful, presetInstruction: ""),
+                       SmartCleanup.systemPrompt(hints: [], context: .init(), style: .faithful))
+        SmartCleanup.settingsDefaults.removeObject(forKey: SmartCleanup.fallbackProviderKey)
+        XCTAssertEqual(SmartCleanup.fallbackProviderSetting, "off")
+    }
+
     func testClaudeRequestOmitsTemperature() async throws {
         let body = BodyBox()
         _ = try? await SmartCleanup.complete(system: "s", user: "u", provider: .claude, key: "test-key", transport: { request in
