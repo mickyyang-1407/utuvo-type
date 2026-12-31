@@ -9,6 +9,7 @@ dist/
 .runtime/
 .env
 .env.*
+!.env.example
 config/*.json
 !config/*.example.json
 benchmarks/*.tmp
@@ -26,3 +27,8 @@ DerivedData/
 
 # Local speech fixtures
 /ios/iOSTests/Resources/*.wav
+
+# 錄音與個人資料：聽寫錄音、個人字典匯出檔不進 repo
+*.wav
+*.mp3
+*.m4a
