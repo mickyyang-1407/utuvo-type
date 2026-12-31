@@ -89,3 +89,7 @@ b821438b9a94e9cf85e2b47651d68dd6668dfe7e52f127ecfb8db4531a5855eb  # project.pbxp
 # 2026-12-10 release push: SmartCleanupTest.kt updated in cloud-speed-reliability (625e765 & 2db1b39), still uses synthetic fake key sk-utuv…not-a-real-key
 ecbe7642d40309a4ade363840039514c607ce68666607e467cac598372cf9c51  # SmartCleanupTest.kt (625e765)
 9198b34c3e54ff98fc02c50617600d6d927a044ef5aa3f08d605bf234b1c7098  # SmartCleanupTest.kt (2db1b39 / HEAD)
+11cba08d93bd197f4dca49bc0d7e59d697ba007b5040e86ba62777239056968c  # CloudTranslateTest.kt：刻意的假 key，字面寫 not-a-real-key（2026-12-31 逐行確認）
+70ba6d5eed28759052b3fa0399ee6e714ed06d86985974de94d02cce034d1232  # SmartCleanupTest.kt：刻意的假 key，字面寫 not-a-real-key（2026-12-31 逐行確認）
+e789ffa32ffda94b7ef4ff7a0725861de4588b3243f1a631891b6d30e61e0274  # OnDeviceLlm.kt：maxOutputToken 參數名含 Token 的誤判（2026-12-31 逐行確認）
+9dc4ce74d6942d0df127335158ddb985ccbc8286fae5e664d9a0be06ce338a7c  # CleanupFidelity.kt：token.substring 變數名的誤判（2026-12-31 逐行確認）
