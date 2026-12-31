@@ -164,7 +164,7 @@ final class LocalizationCompletenessTests: XCTestCase {
     /// 外語使用者會以為講任何語言都會貼翻譯。這道測試把前提釘住。
     func testTranslateArcEnglishKeepsTheSpeakChinesePremise() throws {
         let catalog = try loadCatalog("Shared/Localizable.xcstrings")
-        let entry = try XCTUnwrap(catalog.translatable.first { $0.key.hasPrefix("長按鍵盤的光球") },
+        let entry = try XCTUnwrap(catalog.translatable.first { $0.key.hasPrefix("長按鍵盤的錄音鍵") },
                                   "找不到翻譯弧的說明那句")
         let node = entry.node
         // 這句的繁中原文就是 key 本身（目錄 sourceLanguage = zh-Hant）。

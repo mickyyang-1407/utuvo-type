@@ -2,12 +2,42 @@ import SwiftUI
 @preconcurrency import AVFAudio
 import UTUVOTypeCore
 
+/// 「雲端辨識服務」選單的選項；Gemini 有兩種模型，用同一把 key，所以拆成兩個選項。
+enum ASRChoice: String, CaseIterable {
+    case geminiTranscribe, gemini, groq, openai, dashscope
+
+    var provider: SmartCleanup.Provider {
+        switch self {
+        case .groq: return .groq
+        case .openai: return .openai
+        case .gemini, .geminiTranscribe: return .gemini
+        case .dashscope: return .dashscope
+        }
+    }
+
+    static var current: ASRChoice {
+        switch DictationRouteSettings.asrProvider {
+        case .openai: return .openai
+        case .gemini: return DictationRouteSettings.usesGeminiTranscribe ? .geminiTranscribe : .gemini
+        case .dashscope: return .dashscope
+        case .groq, .claude, .custom: return .groq
+        }
+    }
+
+    func save() {
+        DictationRouteSettings.asrProvider = provider
+        // 選別家時不動：Gemini 當備援時沿用使用者上次選的模型。
+        if provider == .gemini { DictationRouteSettings.usesGeminiTranscribe = self == .geminiTranscribe }
+    }
+}
+
 /// 智慧整理（選配）：選服務、照步驟申請免費 key、貼上、測試。
 /// key 輸入放在獨立子頁（跟字典欄同表單會被 iOS 當登入表單，2026-09-18 實測）。
 struct SmartCleanupScreen: View {
     @AppStorage(SmartCleanup.enabledKey, store: SmartCleanup.settingsDefaults) private var enabled = true   // 沒動過＝開（與 SmartCleanup.enabledPreference 一致）
     @State private var processingMode = DictationRouteSettings.mode
     @State private var asrProvider = DictationRouteSettings.asrProvider
+    @State private var asrChoice = ASRChoice.current
     @State private var audioAuthorized = DictationRouteSettings.audioUploadAuthorized
     @AppStorage(SmartCleanup.autoListKey, store: SmartCleanup.settingsDefaults) private var autoList = true   // 沒設過＝開（與 SmartCleanup.autoListEnabled 一致）
     @State private var provider = SmartCleanup.provider
@@ -84,7 +114,7 @@ struct SmartCleanupScreen: View {
             Section("整理脈絡") {
                 Toggle("整理時參考前文（最多 500 字）", isOn: $includeAppContext)
                     .feedbackOnChange(of: includeAppContext)
-                Text("開啟後，會把目前欄位游標前最多 500 個字和辨識文字一起送到所選整理服務，只用來理解指涉與語氣。iOS 鍵盤無法讀取宿主 App 名稱，因此不會傳送 App 名稱。")
+                Text("開啟後，會把目前欄位游標前最多 500 個字、游標後最多 200 個字、欄位的提示文字和辨識文字一起送到所選整理服務，只用來理解指涉與語氣。iOS 鍵盤無法讀取宿主 App 名稱，因此不會傳送 App 名稱。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -92,10 +122,10 @@ struct SmartCleanupScreen: View {
             if processingMode == .cloud {
             Section("雲端文字整理服務") {
                 Picker("服務", selection: $provider) {
+                    Text("Google Gemini").tag(SmartCleanup.Provider.gemini)
                     Text("Groq").tag(SmartCleanup.Provider.groq)
                     Text("Claude").tag(SmartCleanup.Provider.claude)
                     Text("OpenAI").tag(SmartCleanup.Provider.openai)
-                    Text("Google Gemini").tag(SmartCleanup.Provider.gemini)
                     Text("阿里雲百鍊").tag(SmartCleanup.Provider.dashscope)
                     Text("自訂（OpenAI 相容）").tag(SmartCleanup.Provider.custom)
                 }
@@ -107,10 +137,10 @@ struct SmartCleanupScreen: View {
                 Picker("備援服務", selection: $fallbackProvider) {
                     Text("關閉").tag("off")
                     Text("自動（切換其他已存 Key）").tag("auto")
+                    Text("Google Gemini").tag(SmartCleanup.Provider.gemini.rawValue)
                     Text("Groq").tag(SmartCleanup.Provider.groq.rawValue)
                     Text("Claude").tag(SmartCleanup.Provider.claude.rawValue)
                     Text("OpenAI").tag(SmartCleanup.Provider.openai.rawValue)
-                    Text("Google Gemini").tag(SmartCleanup.Provider.gemini.rawValue)
                     Text("阿里雲百鍊").tag(SmartCleanup.Provider.dashscope.rawValue)
                 }
                 .feedbackOnChange(of: fallbackProvider)
@@ -131,7 +161,7 @@ struct SmartCleanupScreen: View {
                             .onDisappear { refresh() }
                     } label: {
                         Label("一步一步教我申請（約 3 分鐘）", systemImage: "hand.point.up.left.fill")
-                            .foregroundStyle(Aurora.orange)
+                            .foregroundStyle(Aurora.royalBlue)
                     }
                     .accessibilityIdentifier("groqTutorialRow")
                 }
@@ -225,14 +255,21 @@ struct SmartCleanupScreen: View {
                         audioAuthorized = true
                     }
                 }
-                Picker("雲端辨識服務", selection: $asrProvider) {
-                    Text("Groq").tag(SmartCleanup.Provider.groq)
-                    Text("OpenAI").tag(SmartCleanup.Provider.openai)
-                    Text("Google Gemini").tag(SmartCleanup.Provider.gemini)
-                    Text("阿里雲百鍊").tag(SmartCleanup.Provider.dashscope)
+                Picker("雲端辨識服務", selection: $asrChoice) {
+                    Text("Gemini Transcribe 1（新）").tag(ASRChoice.geminiTranscribe)
+                    Text("Google Gemini").tag(ASRChoice.gemini)
+                    Text("Groq").tag(ASRChoice.groq)
+                    Text("OpenAI").tag(ASRChoice.openai)
+                    Text("阿里雲百鍊").tag(ASRChoice.dashscope)
                 }
-                .onChange(of: asrProvider) { _, provider in DictationRouteSettings.asrProvider = provider }
-                Text("辨識與文字整理可選不同服務。辨識只使用這裡選定的服務，不會自動改用其他已儲存的 key。")
+                .onChange(of: asrChoice) { _, choice in
+                    asrProvider = choice.provider
+                    choice.save()
+                }
+                if asrChoice == .geminiTranscribe {
+                    Text("Google專門做聽寫的新模型，跟Gemini共用同一把key。用免費額度時，Google可能會拿錄音去改進產品。")
+                }
+                Text("辨識與文字整理可選不同服務。選定的服務失敗時，只有開了「備援服務」才會把錄音改送另一家。")
                 Button {
                     TapPulse.shared.fire()
                     Task { await testCloudASR() }
@@ -308,7 +345,7 @@ struct SmartCleanupScreen: View {
     }
 
     private var cloudASRFooter: String {
-        String(localized: "本機模式不傳送錄音。雲端模式使用選定辨識服務的 key；尚未儲存時，請在上方選擇該服務儲存 key，再選回文字整理服務。失敗時保留 Apple 裝置端辨識結果。")
+        String(localized: "本機模式不傳送錄音。雲端模式會把錄音，連同個人字典與已開啟詞庫的詞，用你的 key 送到選定的辨識服務；尚未儲存 key 時，請在上方選擇該服務儲存 key，再選回文字整理服務。iPhone 提供給鍵盤的詞（文字替換、聯絡人姓名）不會當成提示詞送出。失敗時保留 Apple 裝置端辨識結果。")
     }
 
     private func refresh() {

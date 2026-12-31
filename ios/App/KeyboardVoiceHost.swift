@@ -33,6 +33,7 @@ final class KeyboardVoiceHost: ObservableObject {
     private var finalizeWatchdog: Task<Void, Never>?
     private let cleanupTasks = CleanupTaskOwner()
     private var polishingID: UUID?
+    private var turnQuality = DictationQuality(speech: nil, text: nil)
     private var cloudFailure: VoiceFailure?
     private var shouldPolishDictation = true
     private var finalizingASRID: UUID?
@@ -124,10 +125,10 @@ final class KeyboardVoiceHost: ObservableObject {
             publish()
         } else if micLost || !engine.isRunning {
             // 講完電話／跟別的 app 語音對話完，鍵盤把主 app 叫回來：工作階段還在，但麥克風早就停了。
-            // 以前這裡直接跳過，之後每一句都錄到空白，只能滑掉 app 重開（10-06 Micky 回報）。
+            // 以前這裡直接跳過，之後每一句都錄到空白，只能滑掉 app 重開（10-06 使用者 回報）。
             guard reclaimMic() else {
                 micTaken()
-                fail(String(localized: "麥克風正被通話或其他 App 使用，結束後再點一次光球"), commandID: commandID,
+                fail(String(localized: "麥克風正被通話或其他 App 使用，結束後再點一次錄音鍵"), commandID: commandID,
                      failure: .microphoneBusy)
                 return
             }
@@ -251,7 +252,7 @@ final class KeyboardVoiceHost: ObservableObject {
             // 就收掉工作階段，下一次點光球會叫起主 app 重開。
             guard reclaimMic() else {
                 endSession()
-                fail(String(localized: "麥克風被通話或其他 App 拿走了，再點一次光球重新開啟"), commandID: cmd.id,
+                fail(String(localized: "麥克風被通話或其他 App 拿走了，再點一次錄音鍵重新開啟"), commandID: cmd.id,
                      failure: .microphoneTaken)
                 return
             }
@@ -345,13 +346,14 @@ final class KeyboardVoiceHost: ObservableObject {
         let cloudReady = plan.usesCloud
         let route: RecognitionRoute = cloudReady ? .thirdPartyCloud : .onDevice
         let rerecog: Rerecognition = cloudReady ? .cloud : .none
+        turnQuality = .current()
         cloudFailure = nil
         polishingID = nil
         finalizingASRID = nil
         cleanupTasks.cancelAll()
         box.begin(captureAudio: rerecog != .none)
-        startLiveCloudIfNeeded(rerecog: rerecog, language: language)
-        let contextual = Self.contextualStrings()
+        let contextual = Self.contextualStrings(for: .thisDevice, context: hintContext(id: id))
+        startLiveCloudIfNeeded(id: id, rerecog: rerecog, language: language)
         if plan.usesLocal {
             Task { @MainActor [weak self] in
                 let started = await SpeechEngine.start(language: language, legacy: recognizer, onDevice: true,
@@ -438,12 +440,13 @@ final class KeyboardVoiceHost: ObservableObject {
     }
 
     /// Q3：走雲端重辨識時，錄音中就把停頓切出來的段先送去辨識（背景並行）；講完只等最後一段。
-    private func startLiveCloudIfNeeded(rerecog: Rerecognition, language: String) {
+    private func startLiveCloudIfNeeded(id: UUID, rerecog: Rerecognition, language: String) {
         stopLiveCloud()
         guard rerecog == .cloud else { return }
         guard let route = CloudASR.route() else { return }
         let live = LiveCloudASR(provider: route.provider, key: route.key, language: language,
-                                hotwords: Array(SpeechEngine.cloudHints(personal: Self.contextualStrings(), language: language).prefix(80)))
+                                hotwords: Self.hotwords(for: .cloud, language: language, context: hintContext(id: id)),
+                                backups: CloudASR.configuredBackups(excluding: route.provider))
         liveCloud = live
         liveSubmitter = LiveChunkSubmitter(live: live)
         // 走發號器：Task 排程不保證 FIFO，直接 `Task { await live.submit(chunk) }` 會讓後段先到（Q3-repair1 ③）。
@@ -472,7 +475,10 @@ final class KeyboardVoiceHost: ObservableObject {
         liveCloud = nil
         liveSubmitter = nil
         let box = self.box
-        let hotwords = Array(SpeechEngine.cloudHints(personal: Self.contextualStrings(), language: language).prefix(80))
+        // LiveCloudASR already holds this turn's hints, including for retries.
+        let hotwords = live == nil
+            ? Self.hotwords(for: .cloud, language: language, context: hintContext(id: id)) : []
+        let asrLog = CloudASR.tracking(turnQuality)
         let task = Task { @MainActor () -> Result<String, VoiceFailure> in
             // 音訊執行緒上可能還有一個剛過 `recording` 檢查的 buffer 在寫入：等它落地再取整段。
             try? await Task.sleep(for: .milliseconds(40))
@@ -482,12 +488,12 @@ final class KeyboardVoiceHost: ObservableObject {
             guard !samples.isEmpty else { return .failure(.cloudRecognitionFailed) }
             if let live {
                 await submitter?.drain()
-                return await live.finish(last: finalChunk, whole: samples, log: CloudASR.defaultLog)
+                return await live.finish(last: finalChunk, whole: samples, log: asrLog)
             }
             guard let route = CloudASR.route() else { return .failure(.cloudRecognitionFailed) }
             return await CloudASR.transcribeResult(samples, language: language, hotwords: hotwords,
                                                    provider: route.provider, key: route.key,
-                                                   fallbackProviders: CloudASR.configuredBackups(excluding: route.provider))
+                                                   fallbackProviders: CloudASR.configuredBackups(excluding: route.provider), log: asrLog)
         }
         earlyCloud = (id, task, live)
         diag("early-cloud", ["id": String(id.uuidString.prefix(8)), "chunked": "\(live != nil)"])
@@ -574,7 +580,9 @@ final class KeyboardVoiceHost: ObservableObject {
                     state.phase = .finishing
                     publish()
                     let language = currentLanguage
-                    let hotwords = Array(SpeechEngine.cloudHints(personal: Self.contextualStrings(), language: language).prefix(80))
+                    let hotwords = early == nil && live == nil
+                        ? Self.hotwords(for: .cloud, language: language, context: hintContext(id: id)) : []
+                    let asrLog = CloudASR.tracking(turnQuality)
                     Task { @MainActor [weak self] in
                         let result: Result<String, VoiceFailure>
                         if let early {
@@ -582,11 +590,11 @@ final class KeyboardVoiceHost: ObservableObject {
                         } else if let live {
                             // 等錄音中的分段都排進去，最後一段才會接在正確的位置。
                             await submitter?.drain()
-                            result = await live.finish(last: finalChunk, whole: samples, log: CloudASR.defaultLog)
+                            result = await live.finish(last: finalChunk, whole: samples, log: asrLog)
                         } else if let route = CloudASR.route() {
                             result = await CloudASR.transcribeResult(samples, language: language, hotwords: hotwords,
                                                                      provider: route.provider, key: route.key,
-                                                                     fallbackProviders: CloudASR.configuredBackups(excluding: route.provider))
+                                                                     fallbackProviders: CloudASR.configuredBackups(excluding: route.provider), log: asrLog)
                         } else {
                             result = .failure(.cloudRecognitionFailed)
                         }
@@ -671,8 +679,7 @@ final class KeyboardVoiceHost: ObservableObject {
                 // 主 app 翻（已預熱，實測約 0.65 s）；失敗就不帶 translated，鍵盤自己翻。
                 // 先過一次固定規則整理（贅詞、數字、標點；不呼叫模型、不加等待）再翻：
                 // Typeless 是整理＋翻譯一次做完，直接翻原始逐字稿會把「呃、那個」也翻出去。
-                let source = TextPipeline(language: pending.source,
-                                          variant: LanguageVariantStore.currentVariant(language: pending.source)).clean(text).output
+                let source = TextPipeline.beforeSending(language: pending.source).clean(text).output
                 // 雲端模式以前這裡直接給 nil、全丟給鍵盤翻；現在主 app 也走同一條「失敗換下一條」的路。
                 let target = TranslationTarget.all.first { $0.code == pending.target }
                 let translated: String? = if let target {
@@ -706,14 +713,16 @@ final class KeyboardVoiceHost: ObservableObject {
         let language = currentLanguage
         let context = cleanupContextByCommand.removeValue(forKey: id) ?? SmartCleanup.PromptContext()
         let localFallback = cloudFailure != nil
+        let quality = turnQuality
         cleanupTasks.start(id: id, work: {
             await SmartCleanup.finalize(text, language: language, context: context, forceLocal: localFallback,
                                         log: { outcome, start, input, output in
-                                            SmartLog.record(outcome: outcome, start: start, input: input, output: output, traceID: id)
-                                        })
+                                            SmartLog.record(outcome: outcome, start: start, input: input, output: output, traceID: id, actualProvider: quality.actualTextProvider)
+                                        }, quality: quality)
         }, apply: { [weak self] output in
             guard let self, self.state.commandID == id, self.state.phase == .finishing, let output else { return }
             self.state.final = output
+            self.state.notice = quality.notice ?? self.state.notice
             self.state.rawTranscript = text
             self.state.outputLanguage = language
             self.state.outputVariant = context.variant.rawValue
@@ -723,21 +732,36 @@ final class KeyboardVoiceHost: ObservableObject {
         })
     }
 
-    /// 個人字典（來源詞與輸出詞）去重，再補 iPhone 文字替換／聯絡人姓名（鍵盤讀 UILexicon 存下來的），最多 100 條。
-    static func contextualStrings() -> [String] {
+    private func hintContext(id: UUID) -> SmartCleanup.PromptContext? {
+        SmartCleanup.includeAppContext ? cleanupContextByCommand[id] : nil
+    }
+
+    /// 重辨識用的提示詞。`.cloud`＝跟錄音一起送出去的那一份，不含系統詞彙；`.thisDevice`＝本機Qwen。
+    static func hotwords(for audience: VocabularyAudience, language: String,
+                         context: SmartCleanup.PromptContext? = nil) -> [String] {
+        Array(SpeechEngine.cloudHints(personal: contextualStrings(for: audience, context: context), language: language).prefix(80))
+    }
+
+    static func contextualStrings(for audience: VocabularyAudience, context: SmartCleanup.PromptContext? = nil) -> [String] {
+        recognitionTerms(state: DictionaryStore.shared.syncState, lexicon: LearnedVocabulary.lexicon(for: audience),
+                         packs: context == nil ? [] : VocabularyPacks.prioritizedPackTerms(), context: context)
+    }
+
+    /// Only the intended spelling can bias recognition. The source may be the
+    /// exact recognition error that the user just corrected.
+    static func recognitionTerms(state: DictionarySync, lexicon: [String], packs: [String],
+                                 context: SmartCleanup.PromptContext?) -> [String] {
+        let priority = DictationPriority.terms(dictionary: state, packs: packs,
+            before: context?.surroundingText ?? "", after: context?.textAfterCursor ?? "",
+            labels: [context?.fieldHint ?? ""])
+        let personal = state.live.sorted { $0.key < $1.key }.map { $0.value.isEmpty ? $0.key : $0.value }
         var seen = Set<String>()
-        var out: [String] = []
-        for (k, v) in DictionaryStore.shared.dictionary {
-            for term in [v, k] where !term.isEmpty && seen.insert(term).inserted {
-                out.append(term)
-                if out.count == 100 { return out }
-            }
+        var terms: [String] = []
+        for term in priority + personal + lexicon where !term.isEmpty && seen.insert(term).inserted {
+            terms.append(term)
+            if terms.count == 100 { break }
         }
-        for term in LearnedVocabulary.lexicon where seen.insert(term).inserted {
-            out.append(term)
-            if out.count == 100 { return out }
-        }
-        return out
+        return terms
     }
 
     /// 這一段語音失敗了。
@@ -905,7 +929,7 @@ final class KeyboardVoiceHost: ObservableObject {
     }
 
     /// 錄音中連續收到全零：麥克風被別的 App（ChatGPT 語音、通話、遠端遙控）佔著。
-    /// 先試一次不混音地要回輸入；還是全零就明講，不要默默貼出空白（10-06 Micky：講完 AI 對話後光球錄到的全是空的）。
+    /// 先試一次不混音地要回輸入；還是全零就明講，不要默默貼出空白（10-06 使用者：講完 AI 對話後光球錄到的全是空的）。
     private func inputMuted(id: UUID) {
         diag("input-muted", ["retried": "\(mutedRetried)"])
         if !mutedRetried {
@@ -914,7 +938,7 @@ final class KeyboardVoiceHost: ObservableObject {
             if reclaimMic(exclusive: true) { return }
         }
         if !state.partial.isEmpty { stopRecognition(id: id); return }
-        fail(String(localized: "收不到麥克風的聲音：可能被通話、其他 App 的語音模式佔著，或 iPhone 正被電腦鏡像；先結束它再點光球"), commandID: id,
+        fail(String(localized: "收不到麥克風的聲音：可能被通話、其他 App 的語音模式佔著，或 iPhone 正被電腦鏡像；先結束它再點錄音鍵"), commandID: id,
              failure: .microphoneSilent)
     }
 

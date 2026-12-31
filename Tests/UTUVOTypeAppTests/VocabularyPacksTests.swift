@@ -28,23 +28,23 @@ final class VocabularyPacksTests: XCTestCase {
     }
 
     /// W2-1 verifier（2026-10-22）：個人詞的順序照 key 排（同 Android `personalTermsInKeyOrder`）。
-    /// 修之前用 Dictionary.map，順序每個 process 都不一樣；「Dami Music」「DAMI music」折成同一個寫法時修正器先到先得，
-    /// 同一台 Mac 跑 6 次有 4 次輸出 Dami Music、2 次 DAMI music，也跟 Android 對不上。
+    /// 修之前用 Dictionary.map，順序每個 process 都不一樣；「Domi Music」「DOMI music」折成同一個寫法時修正器先到先得，
+    /// 同一台 Mac 跑 6 次有 4 次輸出 Domi Music、2 次 DOMI music，也跟 Android 對不上。
     func testPersonalTermOrderIsFixedAndMatchesAndroid() {
         var orders = Set<[String]>(), outputs = Set<String>()
         for capacity in [0, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144] {
-            for insertion in [["Dami Music", "DAMI music"], ["DAMI music", "Dami Music"]] {
+            for insertion in [["Domi Music", "DOMI music"], ["DOMI music", "Domi Music"]] {
                 var dictionary = [String: String](minimumCapacity: capacity)
                 for key in insertion { dictionary[key] = "" }
                 orders.insert(VocabularyPacks.personalTerms(dictionary))
                 let terms = VocabularyPacks.latinTermsForCleanedText(personal: dictionary, enabled: [])
-                outputs.insert(Normalizer.applyVocabulary("我在 dami music 上課", dictionary: dictionary, latinTerms: terms))
+                outputs.insert(Normalizer.applyVocabulary("我在 domi music 上課", dictionary: dictionary, latinTerms: terms))
                 XCTAssertEqual(VocabularyPacks.latinTermsForFixer(personal: dictionary, enabled: []).prefix(2),
-                               ["DAMI music", "Dami Music"])
+                               ["DOMI music", "Domi Music"])
             }
         }
-        XCTAssertEqual(orders, [["DAMI music", "Dami Music"]], "照 key 的 code point 排：D-A 在 D-a 前面")
-        XCTAssertEqual(outputs, ["我在 DAMI music 上課"])
+        XCTAssertEqual(orders, [["DOMI music", "Domi Music"]], "照 key 的 code point 排：D-A 在 D-a 前面")
+        XCTAssertEqual(outputs, ["我在 DOMI music 上課"])
     }
 
     /// asr-vocab-v2：輸出寫法留空的「詞彙」模式條目（從 iPhone／Android 同步、匯入的單詞）也要進 LatinNameFixer 詞表。
@@ -179,9 +179,9 @@ final class VocabularyPacksTests: XCTestCase {
 
     /// 整理後補套的英文專名：個人字典＋產品名全留，包內只留多字詞。
     func testLatinTermsForCleanedText() {
-        let terms = VocabularyPacks.latinTermsForCleanedText(personal: ["DAMI music": "", "bad": "Canonical Fixture"],
+        let terms = VocabularyPacks.latinTermsForCleanedText(personal: ["DOMI music": "", "bad": "Canonical Fixture"],
                                                              enabled: ["ai", "tw", "audio"])
-        XCTAssertEqual(Array(terms.prefix(4)).sorted(), ["Canonical Fixture", "DAMI music", "UTUVO", "UTUVO Type"])
+        XCTAssertEqual(Array(terms.prefix(4)).sorted(), ["Canonical Fixture", "DOMI music", "UTUVO", "UTUVO Type"])
         for term in ["Claude Code", "Pro Tools", "Spatial Audio", "Google Gemini"] { XCTAssertTrue(terms.contains(term), term) }
         for term in ["Claude", "Gemini", "iPhone", "Typeless", "AIFC", "bad"] { XCTAssertFalse(terms.contains(term), term) }
     }
@@ -242,13 +242,13 @@ final class VocabularyPacksPreferencesTests: XCTestCase {
         let context = try IsolatedContext.make(); defer { context.tearDown() }
         let preferences = AppPreferences(isolation: context)
         preferences.enabledVocabularyPackIDs = Set(VocabularyCatalog.Catalog.knownIDs).union(BuiltInVocabulary.ids)
-        preferences.dictionaryJSON = #"{"DAMI music":""}"#
+        preferences.dictionaryJSON = #"{"DOMI music":""}"#
         let model = AppModel(preferences: preferences)
         let apple = model.asrHints(limit: AudioCaptureSession.speechHintLimit)
         XCTAssertEqual(apple.count, 100)
         XCTAssertEqual(Array(apple.prefix(80)), model.asrHints(limit: 80))
         XCTAssertEqual(Array(apple.prefix(50)), model.asrHints(limit: 50))
-        XCTAssertEqual(apple.first, "DAMI music")
+        XCTAssertEqual(apple.first, "DOMI music")
         XCTAssertTrue(apple.contains("Pro Tools"))
     }
 

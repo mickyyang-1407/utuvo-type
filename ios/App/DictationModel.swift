@@ -88,7 +88,6 @@ final class DictationModel: NSObject, ObservableObject {
     /// 麥克風 → 辨識：引擎起來前的話先存著。
     private let feed = SpeechFeed()
     private var recognizer: SFSpeechRecognizer?
-    private var pipeline: TextPipeline { TextPipeline(language: language.rawValue, variant: LanguageVariantStore.currentVariant(language: language.rawValue)) }
     private let cleanupTasks = CleanupTaskOwner()
     /// 同音校正中（畫面顯示「整理中…」用）。
     @Published var isCorrecting = false
@@ -113,6 +112,7 @@ final class DictationModel: NSObject, ObservableObject {
     /// 這一輪錄音的秒數計時。**在錄音結束（按停）那一刻凍結**，交付時讀凍結值——
     /// 不要在交付當下才去算，那會把等待雲端辨識／整理的時間算進「說了幾秒」。
     private var recordingClock = DictationClock()
+    var recordingStartedAt: Date? { recordingClock.startedAt }
 
     override init() {
         let saved = UserDefaults.standard.string(forKey: "utuvo.type.ios.language")
@@ -253,7 +253,7 @@ final class DictationModel: NSObject, ObservableObject {
 
             // 新引擎（SpeechTranscriber）優先、舊引擎備援；建引擎期間講的話 feed 先存著。
             let started = await SpeechEngine.start(language: language.rawValue, legacy: recognizer, onDevice: chosenRoute == .onDevice,
-                                                   contextualStrings: KeyboardVoiceHost.contextualStrings()) { [weak self] text, isFinal, errorCode, errorText, tokens in
+                                                   contextualStrings: KeyboardVoiceHost.contextualStrings(for: chosenRoute == .onDevice ? .thisDevice : .cloud)) { [weak self] text, isFinal, errorCode, errorText, tokens in
                 // R3-1（luna-review 2026-09-25）：帶 myTake 進去，舊輪的回呼一律不理。
                 self?.ingest(take: myTake, text: text, isFinal: isFinal, errorCode: errorCode, errorText: errorText, tokens: tokens)
             }
@@ -343,20 +343,20 @@ final class DictationModel: NSObject, ObservableObject {
                     // 與鍵盤同一條路：最後文字用本機 Qwen3-ASR 或雲端重辨識，失敗或逾時用 Apple 的。
                     pcm.reset(enabled: false)
                     let lang = language.rawValue
-                    let hotwords = Array(SpeechEngine.cloudHints(personal: KeyboardVoiceHost.contextualStrings(), language: lang).prefix(80))
                     // R2-1 → R3（luna-review 2026-09-25）：用可測的 `RerecognitionGate` 取代 R2 的 tuple，
                     // 多帶 isEdit 讓編輯意圖在新一輪 flush 時作廢。
+                    let quality = DictationQuality.current()
                     let pendingID = gate.begin(text: text, base: appleBase, isEdit: intent.isEdit)
                     Task { @MainActor [weak self] in
                         let refined: String?
                         switch rerecog {
                         case .localQwen:
-                            refined = await LocalQwenASR.shared.transcribe(samples, language: lang, hotwords: hotwords)
+                            refined = await LocalQwenASR.shared.transcribe(samples, language: lang, hotwords: KeyboardVoiceHost.hotwords(for: .thisDevice, language: lang))
                         case .cloud:
                             if let route = CloudASR.route() {
-                                refined = await CloudASR.transcribe(samples, language: lang, hotwords: hotwords,
+                                refined = await CloudASR.transcribe(samples, language: lang, hotwords: KeyboardVoiceHost.hotwords(for: .cloud, language: lang),
                                                                      provider: route.provider, key: route.key,
-                                                                     fallbackProviders: CloudASR.configuredBackups(excluding: route.provider))
+                                                                     fallbackProviders: CloudASR.configuredBackups(excluding: route.provider), log: CloudASR.tracking(quality))
                             } else {
                                 refined = nil
                             }
@@ -367,7 +367,7 @@ final class DictationModel: NSObject, ObservableObject {
                         // Whisper／Qwen 補的「謝謝大家收看」：Apple 逐字稿沒有這句才去掉。
                         let kept = refined.map { TranscriptGuard.dropOutroHallucination($0, reference: p.base) }
                             .flatMap { $0.isEmpty ? nil : $0 }
-                        self.ingestFinal(text: kept ?? p.text, base: kept ?? p.base, forceLocal: rerecog == .cloud && kept == nil)
+                        self.ingestFinal(text: kept ?? p.text, base: kept ?? p.base, forceLocal: rerecog == .cloud && kept == nil, quality: quality)
                     }
                     return
                 }
@@ -393,19 +393,23 @@ final class DictationModel: NSObject, ObservableObject {
     }
 
     /// 定稿（Apple 或本機 Qwen 的結果）→ 同音校正／智慧整理 → commit。
-    private func ingestFinal(text: String, base: String, forceLocal: Bool = false) {
+    private func ingestFinal(text: String, base: String, forceLocal: Bool = false, quality: DictationQuality = .current()) {
         guard !intent.isEdit else { commit(base); return }
         let language = language.rawValue
         let context = SmartCleanup.PromptContext(variant: LanguageVariantStore.currentVariant(language: language))
+        let originalTake = take
         isCorrecting = true
         cleanupTasks.start(id: UUID(), work: {
-            await SmartCleanup.finalize(text, language: language, context: context, forceLocal: forceLocal)
+            await SmartCleanup.finalize(base, language: language, context: context, forceLocal: forceLocal,
+                                        log: { SmartLog.record(outcome: $0, start: $1, input: $2, output: $3, actualProvider: quality.actualTextProvider) },
+                                        quality: quality)
         }, apply: { [weak self] output in
             guard let self else { return }
             self.isCorrecting = self.cleanupTasks.pendingCount > 0
             guard let output else { return }
             self.commit(output, originalTranscript: text, outputLanguage: language, outputVariant: context.variant)
-            SmartLog.record(outcome: "delivered", start: Date(), input: text, output: self.finalText)
+            if self.take == originalTake, self.errorMessage == nil { self.errorMessage = quality.notice }
+            SmartLog.record(outcome: "delivered", start: Date(), input: text, output: self.finalText, actualProvider: quality.actualTextProvider)
         })
     }
 
@@ -460,7 +464,7 @@ final class DictationModel: NSObject, ObservableObject {
                 DailyUsageStore.shared.recordExclusive(words: UsageText.wordCount(output), seconds: seconds ?? 0)
             }
         case .edit(let original):
-            let instruction = pipeline.clean(trimmed).output
+            let instruction = TextPipeline.beforeSending(language: language.rawValue).clean(trimmed).output
             rewrite(original, instruction: instruction)
         }
     }

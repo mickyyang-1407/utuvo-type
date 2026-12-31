@@ -155,16 +155,15 @@ enum SmartCleanup {
         set { defaults.set(newValue.rawValue, forKey: providerKey) }
     }
 
-    /// 推薦服務（2026-09-26 Micky：改推薦 Groq；Gemini 免費版實測每天只有 20 次）。
-    static let recommendedProvider: Provider = .groq
+    /// 推薦服務（2026-12-14 使用者：Google 設為主要首選，Gemini 3.5 Flash-Lite 搭配 minimal 思考）。
+    static let recommendedProvider: Provider = .gemini
 
-    /// 沒選過服務時用哪一家。0.2.2 以前預設是 Gemini、而且不會寫入 providerKey，
-    /// 所以「沒存過 provider 但有 Gemini key」＝舊使用者正在用 Gemini，要維持。
-    /// 例外：鑰匙圈在刪 App 重裝後還在、偏好不在；兩把 key 都有時選推薦的 Groq（不猜成舊的 Gemini）。
+    /// 沒選過服務時用哪一家：明確存過的永遠優先；未存過時有 Gemini key 先選 Gemini，
+    /// 其次有 Groq key 選 Groq，兩者皆無時回推薦的 Gemini。
     static func resolvedDefaultProvider(stored: String?, hasGeminiKey: Bool, hasGroqKey: Bool = false) -> Provider {
         if let stored, let value = Provider(rawValue: stored) { return value }
-        if hasGroqKey { return .groq }
-        return hasGeminiKey ? .gemini : recommendedProvider
+        if hasGeminiKey { return .gemini }
+        return hasGroqKey ? .groq : recommendedProvider
     }
     static var customEndpoint: String { loadCustomEndpoint(from: defaults) }
     static func loadCustomEndpoint(from store: UserDefaults) -> String {
@@ -206,12 +205,12 @@ enum SmartCleanup {
     /// 開著、但沒設 key：用 Apple Intelligence 在手機上整理（文字不離機、免費）；
     /// 沒有 Apple Intelligence 的 iPhone 改用主 app 下載的 Gemma 4（2026-10-11）。
     static var usesOnDevice: Bool {
-        enabledPreference && (DictationRouteSettings.mode == .local || key(for: provider).isEmpty) && OnDeviceCleanup.available
+        enabledPreference && configuration().key.isEmpty && OnDeviceCleanup.available
     }
 
     /// 開著，而且有 key（雲端）或手機上的模型可用（Apple Intelligence 或 Gemma）。
     static var isEnabled: Bool {
-        enabledPreference && (OnDeviceCleanup.available || (DictationRouteSettings.mode == .cloud && !key(for: provider).isEmpty))
+        enabledPreference && (OnDeviceCleanup.available || !configuration().key.isEmpty)
     }
 
     /// Background cleanup gets 4 seconds for a short sentence and scales to at most 10 seconds for longer text.
@@ -283,8 +282,8 @@ enum SmartCleanup {
     - 改數字、日期、金額、時間的值。
 
     範例：
-    逐字稿：嗯，我覺得那個，就是，這個 low end 還可以再收一點。
-    整理：我覺得這個 low end 還可以再收一點。
+    逐字稿：嗯，我覺得那個，就是，這個 blue line 還可以再長一點。
+    整理：我覺得這個 blue line 還可以再長一點。
     逐字稿：今天要做三件事，第一，更新 Pro Tools，第二，匯出 stems，第三，寫交付說明。
     整理：今天要做三件事：
     1. 更新 Pro Tools
@@ -331,12 +330,14 @@ enum SmartCleanup {
     static func configuration() -> Configuration {
         let selected = provider
         let enabled = enabledPreference
-        return Configuration(enabled: enabled, provider: selected,
+        let primary = Configuration(enabled: enabled, provider: selected,
                              endpoint: selected.endpoint, model: selected.defaultModel,
                              key: enabled && DictationRouteSettings.mode == .cloud ? key(for: selected) : "",
                              style: style,
                              fallbackProvider: fallbackProviderSetting,
                              presetInstruction: CleanupPreset.resolve(id: activePresetID, customPresets: []).instruction)
+        guard enabled, DictationRouteSettings.mode == .cloud, primary.key.isEmpty else { return primary }
+        return backupConfiguration(for: primary) ?? primary
     }
 
     /// The same monotonic budget covers preparation, compatibility resend and the caller's fallback.
@@ -352,6 +353,7 @@ enum SmartCleanup {
                       normalize: @escaping Normalization = { text, traditional in traditional ? TraditionalFixer.shared.fix(text) : text },
                       onDevice: OnDeviceCompletion? = OnDeviceCleanup.completion,
                       log: @escaping Log = { SmartLog.record(outcome: $0, start: $1, input: $2, output: $3) },
+                      quality: DictationQuality? = nil,
                       onRejected: @escaping Rejection = { _ in }) async -> String? {
         let budget = suppliedBudget ?? CleanupBudget(seconds: timeout)
         let start = Date()
@@ -373,10 +375,12 @@ enum SmartCleanup {
                                                      onRejected: onRejected)
                 }
                 do {
-                    return try await perform(text, configuration: config, traditional: traditional,
+                    let output = try await perform(text, configuration: config, traditional: traditional,
                                              budget: budget, attempts: 1, terms: terms, transport: transport,
                                              normalize: normalize, context: context,
                                              validationSource: validationSource ?? text, dictionary: dictionary, onRejected: onRejected)
+                    quality?.usedTextProvider(config.provider)
+                    return output
                 } catch {
                     guard !Task.isCancelled,
                           shouldAttemptFailover(error),
@@ -384,10 +388,12 @@ enum SmartCleanup {
                           let backup = backupConfiguration(for: config) else {
                         throw error
                     }
-                    return try await perform(text, configuration: backup, traditional: traditional,
+                    let backupOutput = try await perform(text, configuration: backup, traditional: traditional,
                                              budget: budget, attempts: 1, terms: terms, transport: transport,
                                              normalize: normalize, context: context,
                                              validationSource: validationSource ?? text, dictionary: dictionary, onRejected: onRejected)
+                    quality?.usedTextProvider(backup.provider)
+                    return backupOutput
                 }
             }
             try Task.checkCancellation()
@@ -397,7 +403,7 @@ enum SmartCleanup {
             return nil
         } catch {
             // Ending a session must not append diagnostics for its canceled correction.
-            if !Task.isCancelled { log("\(error)", start, text, nil) }
+            if !Task.isCancelled { log(SmartLog.code(for: error), start, text, nil) }
             return nil
         }
     }
@@ -444,6 +450,7 @@ enum SmartCleanup {
                          transport: @escaping Transport = { try await StrictCleanupSession.shared.send($0) },
                          onDevice: OnDeviceCompletion? = OnDeviceCleanup.completion,
                          log: @escaping Log = { SmartLog.record(outcome: $0, start: $1, input: $2, output: $3) },
+                         quality: DictationQuality? = nil,
                          cloudTimeout: TimeInterval? = nil, localTimeout: TimeInterval? = nil) async -> String? {
         guard !Task.isCancelled else { return nil }
         let configured = configuration()
@@ -463,7 +470,7 @@ enum SmartCleanup {
         if !config.key.isEmpty {
             if let output = await clean(text, language: language, timeout: cloudTimeout ?? cleanupTimeout(for: text),
                                         context: context, configuration: { config }, terms: terms,
-                                        transport: transport, onDevice: nil, log: log) { return present(output) }
+                                        transport: transport, onDevice: nil, log: log, quality: quality) { return present(output) }
             guard !Task.isCancelled else { return nil }
         }
         if let onDevice {
@@ -472,9 +479,13 @@ enum SmartCleanup {
                                         context: context, configuration: { local }, terms: terms,
                                         transport: transport, onDevice: onDevice, log: { outcome, start, input, output in
                                             log("local:" + outcome, start, input, output)
-                                        }) { return present(output) }
+                                        }) {
+                quality?.usedLocalCleanup()
+                return present(output)
+            }
         }
         guard !Task.isCancelled else { return nil }
+        quality?.usedRaw()
         log("raw-fallback", Date(), text, nil)
         return present(text)
     }
@@ -482,7 +493,7 @@ enum SmartCleanup {
     /// Existing opt-in warmup. No transcript or authorization is sent.
     static func warmUp() {
         if usesOnDevice { OnDeviceCleanup.prewarm(); return }
-        guard isEnabled, let url = URL(string: provider.endpoint) else { return }
+        guard isEnabled, let url = URL(string: configuration().endpoint) else { return }
         var request = URLRequest(url: url, timeoutInterval: 5)
         request.httpMethod = "HEAD"
         StrictCleanupSession.shared.session.dataTask(with: request).resume()
@@ -630,7 +641,7 @@ enum SmartCleanup {
         return out
     }
 
-    // MARK: - 整理風格（2026-11-14 Micky：開支線改寬鬆＋濃縮，Kordan 的版本留一個）
+    // MARK: - 整理風格（2026-11-14 使用者：開支線改寬鬆＋濃縮，Kordan 的版本留一個）
 
     /// 雲端整理的風格。裝置端模型（Apple Intelligence／Gemma）一律用「忠實」：小模型放寬把關容易亂改。
     enum Style: String, CaseIterable, Sendable {
@@ -646,7 +657,7 @@ enum SmartCleanup {
     }
 
     /// 「精簡」風格的指示：Typeless 會把口語濃縮成簡單的書面句
-    /// （11-14 Micky：「我們的都還是會把我所講的話包含錯字與助詞無意義的字全部寫出來」）。
+    /// （11-14 使用者：「我們的都還是會把我所講的話包含錯字與助詞無意義的字全部寫出來」）。
     static let conciseListRule = "- 講步驟、流程或幾個重點（「第一、第二」「首先、接著、另外、最後」），或一口氣列三樣以上的東西時，整理成編號清單：引言一行、以冒號結尾，每項一行（1. 2. 3.）寫成簡短的重點；結尾的總結（「總之…」）另起一行，不編號。"
     static let conciseParagraphRule = "- 講步驟或幾個重點時不要改成清單，在換話題處分段（空一行）。"
     static let conciseInstructions = """
@@ -669,8 +680,8 @@ enum SmartCleanup {
     - 加入原文沒有的事實、意見或結論；把問句改成答案；翻譯成別的語言；寫成生硬公文腔。
 
     範例：
-    逐字稿：你能不能幫我確認一下那個檔案是不是最新版
-    整理：你能不能幫我確認一下檔案是不是最新版？
+    逐字稿：你能不能幫忙查查那個書單是不是最新的
+    整理：你能不能幫忙查查書單是不是最新的？
     逐字稿：嗯，等一下我想一下喔，就是明天那個簡報，我覺得那個封面太擠了，就是資訊太多有點太擠，看能不能稍微簡化一點
     整理：明天的簡報封面資訊太多、有點太擠，看能不能簡化一點。
     逐字稿：原本約週二晚上七點開會，喔不對，改週四晚上八點好了，然後舊的行事曆邀請先不要取消
@@ -797,7 +808,7 @@ struct OnDeviceFallback: Sendable {
 enum OnDeviceCleanup {
     nonisolated(unsafe) static var fallback: OnDeviceFallback?
 
-    /// 有 Apple Intelligence 就永遠用它（Micky 10-11 核准：有的機型不換）。
+    /// 有 Apple Intelligence 就永遠用它（使用者 10-11 核准：有的機型不換）。
     static var usesFallback: Bool { !OnDeviceAssistant.onDeviceAvailable && (fallback?.isReady() ?? false) }
     static var available: Bool { OnDeviceAssistant.onDeviceAvailable || usesFallback }
 
@@ -838,25 +849,79 @@ enum SmartLog {
     static func metadata(outcome: String, start: Date, elapsedMs: Int, provider: String,
                          inputChars: Int, outputChars: Int, traceID: UUID? = nil) -> [String: String] {
         var result = ["at": ISO8601DateFormatter().string(from: start), "ms": String(elapsedMs),
-         "provider": provider, "outcome": outcome,
+         "provider": provider, "outcome": safeOutcome(outcome),
          "inputChars": String(inputChars), "outputChars": String(outputChars)]
         if let traceID { result["traceID"] = traceID.uuidString }
         result["stage"] = outcome == "delivered" || outcome.hasPrefix("delivery-") ? "delivery" : "polish"
         return result
     }
 
+    /// 可以留下名稱的錯誤來源。不在這裡的只留代碼。
+    private static let knownDomains: Set<String> = [
+        NSURLErrorDomain, NSCocoaErrorDomain, NSPOSIXErrorDomain, NSOSStatusErrorDomain,
+        "FoundationModels.LanguageModelSession.GenerationError"
+    ]
+    private static let knownOutcomes: Set<String> = [
+        "ok", "candidate", "delivered", "delivery-skipped-field-changed", "raw-fallback",
+        "timeout", "rejected", "malformed", "notConfigured", "rateLimited", "cancelled", "error"
+    ]
+
+    /// 錯誤只留種類和代碼。描述、網址、查詢參數、伺服器回應都可能帶著使用者的內容，一律不記。
+    static func code(for error: Error) -> String {
+        switch error {
+        case SmartCleanup.Failure.http(let status): return "http(\(status))"
+        case SmartCleanup.Failure.rateLimited: return "rateLimited"
+        case SmartCleanup.Failure.timeout: return "timeout"
+        case SmartCleanup.Failure.rejected: return "rejected"
+        case SmartCleanup.Failure.malformed: return "malformed"
+        case SmartCleanup.Failure.notConfigured: return "notConfigured"
+        case is CancellationError: return "cancelled"
+        default:
+            let error = error as NSError
+            return "\(knownDomains.contains(error.domain) ? error.domain : "error")(\(error.code))"
+        }
+    }
+
+    /// 存進去和讀出來都過這一關，舊版存下的整串錯誤也會縮成種類和代碼；看不懂的一律變成`error`。
+    static func safeOutcome(_ raw: String) -> String {
+        if raw.hasPrefix("local:") { return "local:" + safeOutcome(String(raw.dropFirst(6))) }
+        if knownOutcomes.contains(raw) { return raw }
+        if raw.hasPrefix("rateLimited(") { return "rateLimited" }
+        if let match = raw.wholeMatch(of: /([A-Za-z.]+)\((-?[0-9]{1,10})\)/) {
+            let kind = String(match.1)
+            if kind == "http" || kind == "error" || knownDomains.contains(kind) { return raw }
+        }
+        if let match = raw.firstMatch(of: /Error Domain=([A-Za-z.]+) Code=(-?[0-9]{1,10})/) {
+            return "\(knownDomains.contains(String(match.1)) ? String(match.1) : "error")(\(match.2))"
+        }
+        return "error"
+    }
+
+    private static let keptKeys: Set<String> = ["at", "ms", "provider", "outcome", "inputChars", "outputChars",
+                                                "traceID", "stage"]
+
     static func removeTranscript(_ entry: [String: String]) -> [String: String] {
-        var safe = entry
-        if let input = safe.removeValue(forKey: "input") { safe["inputChars"] = String(input.count) }
-        if let output = safe.removeValue(forKey: "output") { safe["outputChars"] = String(output.count) }
+        var safe = entry.filter { keptKeys.contains($0.key) }
+        if let input = entry["input"] { safe["inputChars"] = String(input.count) }
+        if let output = entry["output"] { safe["outputChars"] = String(output.count) }
+        if let outcome = entry["outcome"] { safe["outcome"] = safeOutcome(outcome) }
         return safe
     }
 
-    static func record(outcome: String, start: Date, input: String, output: String?, traceID: UUID? = nil) {
+    /// 開App時把舊版留下的紀錄洗乾淨，不等下一次整理。
+    static func cleanStored() {
+        queue.async {
+            guard let stored = defaults.array(forKey: key) as? [[String: String]] else { return }
+            let safe = stored.map(removeTranscript)
+            if safe != stored { defaults.set(safe, forKey: key) }
+        }
+    }
+
+    static func record(outcome: String, start: Date, input: String, output: String?, traceID: UUID? = nil, actualProvider: String? = nil) {
         let elapsedMs = Int(Date().timeIntervalSince(start) * 1000)
         let inputChars = input.count, outputChars = output?.count ?? 0
-        let provider = outcome.hasPrefix("local:") || SmartCleanup.usesOnDevice
-            ? (OnDeviceCleanup.usesFallback ? "gemma" : "apple-intelligence") : SmartCleanup.provider.rawValue
+        let provider = actualProvider ?? (outcome.hasPrefix("local:") || SmartCleanup.usesOnDevice
+            ? (OnDeviceCleanup.usesFallback ? "gemma" : "apple-intelligence") : SmartCleanup.provider.rawValue)
         queue.async {
             var entries = (defaults.array(forKey: key) as? [[String: String]] ?? []).map(removeTranscript)
             entries.append(metadata(outcome: outcome, start: start, elapsedMs: elapsedMs, provider: provider,
@@ -945,7 +1010,7 @@ enum SmartLog {
 
     /// 讀 App Group 裡的最近紀錄（只讀，不寫）。
     static func recentEntries() -> [[String: String]] {
-        defaults.array(forKey: key) as? [[String: String]] ?? []
+        (defaults.array(forKey: key) as? [[String: String]] ?? []).map(removeTranscript)
     }
 }
 
@@ -1012,6 +1077,46 @@ private final class CleanupRace<Value: Sendable>: @unchecked Sendable {
         lock.unlock()
         tasks.forEach { $0.cancel() }
         continuation?.resume(with: result)
+    }
+}
+
+/// One instance per dictation, never shared across overlapping requests.
+/// Retain route metadata only. A rule-based result is not an AI failure.
+final class DictationQuality: @unchecked Sendable {
+    private let lock = NSLock()
+    private let expectedSpeech: SmartCleanup.Provider?
+    private let expectedText: SmartCleanup.Provider?
+    private var speech: SmartCleanup.Provider?
+    private var text: SmartCleanup.Provider?
+    private var local = false
+    private var raw = false
+
+    init(speech: SmartCleanup.Provider?, text: SmartCleanup.Provider?) {
+        expectedSpeech = speech
+        expectedText = text
+    }
+
+    static func current() -> DictationQuality {
+        let cloud = DictationRouteSettings.mode == .cloud
+        return DictationQuality(speech: cloud && DictationRouteSettings.audioUploadAuthorized ? DictationRouteSettings.asrProvider : nil,
+                                text: cloud && SmartCleanup.enabledPreference ? SmartCleanup.provider : nil)
+    }
+
+    func usedSpeechProvider(_ provider: SmartCleanup.Provider?) { lock.withLock { speech = provider } }
+    func usedTextProvider(_ provider: SmartCleanup.Provider) { lock.withLock { text = provider } }
+    func usedLocalCleanup() { lock.withLock { local = true } }
+    func usedRaw() { lock.withLock { raw = true } }
+    var actualTextProvider: String? { lock.withLock { text?.rawValue } }
+
+    var notice: String? {
+        lock.withLock {
+            if raw { return String(localized: "本次未校稿") }
+            if expectedSpeech != nil && speech == nil { return String(localized: "本次用手機辨識") }
+            if expectedText != nil && local { return String(localized: "本次用手機校稿") }
+            if let speech, let expectedSpeech, speech != expectedSpeech { return String(localized: "已用備援辨識") }
+            if let text, let expectedText, text != expectedText { return String(localized: "已用備援校稿") }
+            return nil
+        }
     }
 }
 

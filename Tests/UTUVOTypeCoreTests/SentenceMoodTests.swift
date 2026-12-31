@@ -1,7 +1,7 @@
 import XCTest
 @testable import UTUVOTypeCore
 
-/// 2026-10-02 Micky：「不要每個句子或最後都用句點，偶爾可以有問號、驚嘆號……一直使用句點會顯得很 AI」。
+/// 2026-10-02 使用者回報。
 /// 正例（要改）與反例（不能改）一樣多：錯放問號比多一個句號更難看。
 final class SentenceMoodTests: XCTestCase {
 
@@ -83,27 +83,27 @@ final class SentenceMoodTests: XCTestCase {
     /// 2026-10-26：整句只有一個句號時不能拿掉，否則短聽寫會變成完全沒有標點的一串字。
     func testFinishKeepsTheOnlyPeriodInASentence() {
         XCTAssertEqual(SentenceMood.finish("取樣率用九十六K。"), "取樣率用九十六K。")
-        XCTAssertEqual(SentenceMood.finish("我這邊沒有收到你的檔案。"), "我這邊沒有收到你的檔案。")
-        XCTAssertEqual(SentenceMood.finish("金額是一萬兩千塊。"), "金額是一萬兩千塊。")
-        XCTAssertEqual(SentenceMood.finish("我們約4:00開會，地點在三樓。"), "我們約4:00開會，地點在三樓")
+        XCTAssertEqual(SentenceMood.finish("我還沒找到你的畫冊。"), "我還沒找到你的畫冊。")
+        XCTAssertEqual(SentenceMood.finish("票價是一萬兩千塊。"), "票價是一萬兩千塊。")
+        XCTAssertEqual(SentenceMood.finish("我們約4:00開會，地點在北館三樓。"), "我們約4:00開會，地點在北館三樓")
         XCTAssertEqual(SentenceMood.finish("好。"), "好")
         XCTAssertEqual(SentenceMood.finish("謝謝。"), "謝謝")
     }
 
     /// 句尾吊著的逗號／頓號（Groq 講到一半停住）一起拿掉；句中的不動，英文逗號不動。
     func testFinishDropsDanglingComma() {
-        XCTAssertEqual(SentenceMood.finish("幫我準備四樣東西，播放器、耳機、線材、還有轉接頭，"),
-                       "幫我準備四樣東西，播放器、耳機、線材、還有轉接頭")
+        XCTAssertEqual(SentenceMood.finish("今天要準備四樣東西，播放器、耳機、線材、還有轉接頭，"),
+                       "今天要準備四樣東西，播放器、耳機、線材、還有轉接頭")
         XCTAssertEqual(SentenceMood.finish("取樣率用96k，"), "取樣率用96k")
-        XCTAssertEqual(SentenceMood.finish("轉寄給小雅跟小潘、 "), "轉寄給小雅跟小潘 ")
+        XCTAssertEqual(SentenceMood.finish("轉寄給小葵跟小白、 "), "轉寄給小葵跟小白 ")
         XCTAssertEqual(SentenceMood.finish("，"), "，")
         XCTAssertEqual(SentenceMood.finish("Hello world,"), "Hello world,")
         XCTAssertEqual(SentenceMood.finish("第一段，\n\n第二段，"), "第一段，\n\n第二段，")
     }
 
-    /// Micky 原話：這段辨識出來每句都是句號——整理後至少最後一句不再有句號。
-    func testMickysOwnExample() {
-        let raw = "我覺得現在越來越棒，但我一直想修改的是不要每個句子或最後都用句點，偶爾可以有問號、驚歎號等。你還是要稍微了解前後的意思再下判斷，因為一直使用句點會顯得很 AI。就像現在這樣，幾乎都會有句點。"
+    /// 合成陳述段落：這段辨識出來每句都是句號——整理後至少最後一句不再有句號。
+    func testDeclarativeParagraph() {
+        let raw = "圖書館今天開放新展區，入口旁邊有導覽圖。沿著藍色地標走到二樓，右側就是閱讀室。窗邊還有幾張空桌。"
         let out = SentenceMood.finish(raw)
         XCTAssertFalse(out.hasSuffix("。"), out)
         XCTAssertEqual(out.filter { $0 == "？" }.count, 0, "這段沒有問句，不能亂放問號：\(out)")

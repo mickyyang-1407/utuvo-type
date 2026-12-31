@@ -51,7 +51,7 @@ final class GemmaCleanupTests: XCTestCase {
         XCTAssertFalse(OnDeviceCleanup.available)
     }
 
-    /// 有 Apple Intelligence 的機型維持 Apple 的（Micky 10-11 核准）——即使 Gemma 也準備好了。
+    /// 有 Apple Intelligence 的機型維持 Apple 的（使用者 10-11 核准）——即使 Gemma 也準備好了。
     func testAppleIntelligenceWinsWhenAvailable() throws {
         KeyboardPresence.defaults.removeObject(forKey: OnDeviceAssistant.debugDisableKey)
         try XCTSkipUnless(OnDeviceAssistant.onDeviceAvailable, "這台模擬器沒有 Apple Intelligence")

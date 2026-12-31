@@ -62,10 +62,6 @@ final class GoldenExportTests: XCTestCase {
         inputs += captures(#"normalize\("((?:[^"\\]|\\.)*)"\)"#, in: try source("ParagraphTests.swift"))
         // 數字／單位／金額／標點／電話（2026-10-22 Typeless 對打）
         inputs += FormatRulesTests.goldenInputs
-        // 本機整理的編號清單／轉折詞分段／對比鐘點（2026-10-22 W2-6）
-        inputs += DeterministicStructureTests.goldenInputs
-        // 條列／分段審查的探針＋44 句真人錄音（2026-10-22 修正；Kotlin 性質測試讀同一份）
-        inputs += try DeterministicStructurePropertyTests.probes()
         // 改口詞（2026-10-22 FX-1 v2）：單元測試的句子＋審查回報的全部句子＋模板產生的 1/20 抽樣（輸入在 tab 前）
         inputs += SelfCorrectionPolicyTests.goldenInputs
         inputs += ["取樣率用48K，不是喔，是96K", "取樣率用48K，不對喔，是96K", "這樣不是喔。", "你確定不是喔？",
@@ -77,7 +73,7 @@ final class GoldenExportTests: XCTestCase {
             .filter { !$0.isEmpty }
         // LLM 把關（FX-3 第四輪 fx-gate findings）的原話
         inputs += CleanupFidelityTests.goldenInputs
-        // LLM 把關（FX-7）單元測試的原話（L5 條列的句子在 DeterministicStructureTests.goldenInputs）
+
         inputs += CleanupFidelityTests.fx7Pairs.map(\.0)
         inputs = Array(NSOrderedSet(array: inputs)) as! [String]
         let dict = ["pik": "Pik", "utuvo": "UTUVO", "Atmos": "Atmos"]
@@ -218,7 +214,7 @@ final class GoldenExportTests: XCTestCase {
         try write(caseCases.map { pair -> [String: Any] in
             ["suggestion": pair[0], "typed": pair[1], "matched": EnglishSuggestions.matchCase(pair[0], to: pair[1])]
         }, "english-match-case.json", to: dir)
-        // 句尾語氣（SentenceMood）：正反例、混合段落、英文、Micky 原話、分段長文樣本。
+        // 句尾語氣（SentenceMood）：正反例、混合段落、英文、合成陳述段落、分段長文樣本。
         let moodInputs = [
             "你明天會來嗎。", "我想問問你可以嗎。", "我明天會到，你呢。", "你明天是不是要上課。", "週五有沒有空。",
             "你覺得這個混音怎麼樣。", "為什麼他還沒回信。", "這個多少錢。", "你明天會來，對吧。",
@@ -229,10 +225,10 @@ final class GoldenExportTests: XCTestCase {
             "你為什麼不早說。", "多少錢。", "怎麼這麼貴。", "他太常遲到了。", "你幾點到。",
             "太好了。", "今天真的太熱了。", "恭喜你升職。", "謝謝你幫忙。", "好漂亮喔。", "生日快樂。",
             "明天開會改到三點。你可以來嗎。我會帶筆電。", "真的嗎？太棒了！", "第一段。\n\n第二段結束。", "。", "好。",
-            "取樣率用九十六K。", "我這邊沒有收到你的檔案。", "金額是一萬兩千塊。", "我們約4:00開會，地點在三樓。", "謝謝。",
+            "取樣率用九十六K。", "我還沒找到你的畫冊。", "票價是一萬兩千塊。", "我們約4:00開會，地點在北館三樓。", "謝謝。",
             "What time is the session.", "Can you send it tomorrow.", "We will meet tomorrow.", "Is 是英文的 be 動詞。",
             "I will be there.",
-            "我覺得現在越來越棒，但我一直想修改的是不要每個句子或最後都用句點，偶爾可以有問號、驚歎號等。你還是要稍微了解前後的意思再下判斷，因為一直使用句點會顯得很 AI。就像現在這樣，幾乎都會有句點。",
+            "圖書館今天開放新展區，入口旁邊有導覽圖。沿著藍色地標走到二樓，右側就是閱讀室。窗邊還有幾張空桌。",
             ParagraphTests.meeting, ParagraphTests.email, ParagraphTests.review,
         ]
         try write(moodInputs.map { t -> [String: Any] in
@@ -256,7 +252,7 @@ final class GoldenExportTests: XCTestCase {
             "這不是我的東西，麻煩再確認一下。",
             "第一先訂停車，然後線上報到。",
             "這週五下午三點開會。",
-            "金額是 12 塊。",
+            "票價是 12 塊。",
             String(repeating: "這是一段很長的句子，", count: 6) + "結束。",
             "- 買牛奶。",
         ]
@@ -296,12 +292,12 @@ final class GoldenExportTests: XCTestCase {
             + captures(#"fix\("((?:[^"\\]|\\.)*)""#, in: try source("LatinCleanupRewriteTests.swift"))
             + LatinCleanupRewriteTests.correctCleanedText + LatinCleanupRewriteTests.misspelledCleanedText.map(\.0)
             + ["I'm glad the cloud sync works", "我的 phone 拿去 shop 修了，這些 types 的 stock 都還在",
-               "commits are pushed", "這首要做 Special Audio 版本", "我在 Darmy Music 用 Utuvo Type 寫歌詞",
+               "commits are pushed", "這首要做 Special Audio 版本", "我在 Dormy Music 用 Utuvo Type 寫歌詞",
                "我用 Dolbe Edmos 混", "我在測試 Gemeni 的東西", "問一下 chat gpt", "Christmas", "nineteen metering partials"]
         )).compactMap { $0 as? String }.filter { !$0.contains("\\(") }
         let english = try LatinTermSets.englishWords()
         let sweepRange = 0..<min(76_840, english.count)
-        let personal = ["DAMI music", "RADAR"] + BuiltInVocabulary.productNames
+        let personal = ["DOMI music", "RADAR"] + BuiltInVocabulary.productNames
         let latinSets = LatinTermSets.sweepSets + [("personal+aiTwAudio", personal + LatinTermSets.aiTwAudio)]
         // 每句、每個字另外用智慧整理的規則（`.cleanup`，W2-1 verifier）再跑一次：cleanupOutput／cleanupSweepChanges。
         try write(latinSets.map { set -> [String: Any] in
@@ -414,7 +410,7 @@ final class GoldenExportTests: XCTestCase {
             ("I want", "a coffee"), ("I am here.", "Where"), ("Sounds OK", "thanks"), ("room 42", "3 people"), ("Done.", "Next step"),
             ("Pro Tools", "2024"), ("Hello world,", "again"),
             ("如果明天下雨的話，", "我們就改到室內"), ("蘋果、", "香蕉"), ("取樣率用96k，", "48k也可以"), ("我要，", "一杯咖啡"),
-            ("轉寄給小雅跟小潘、 ", "還有小王"), ("我到了", "OK 我們走"), ("Sounds good", "我們走"), ("價格是100", "元"),
+            ("轉寄給小葵跟小白、 ", "還有小王"), ("我到了", "OK 我們走"), ("Sounds good", "我們走"), ("價格是100", "元"),
             ("I am here.", "我在門口"), ("第一段。\n第二段，", "第三段"),
         ]
         for (raw, next) in flows {

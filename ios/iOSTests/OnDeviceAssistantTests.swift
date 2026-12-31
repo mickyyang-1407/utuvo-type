@@ -1,7 +1,7 @@
 import XCTest
 @testable import UTUVOTypeiOS
 
-/// 09-29 Micky：紫色光球（說出要怎麼改）每次都「失敗」。iOS 27.0 的 Apple Intelligence 回報可用，
+/// 09-29 使用者：紫色光球（說出要怎麼改）每次都「失敗」。iOS 27.0 的 Apple Intelligence 回報可用，
 /// 但每次生成都被系統的內容安全模型擋掉（SensitiveContentAnalysisML 15 → ModelManagerError 1001），
 /// 舊碼沒有退路。這裡驗：裝置端失敗 → 用智慧整理的雲端 key；錯誤訊息說得出原因。
 final class OnDeviceAssistantTests: XCTestCase {
@@ -130,7 +130,7 @@ private actor Captured {
 }
 
 
-/// 11-17 Micky：按住光球滑到英文、講中文，常常翻譯失敗。
+/// 11-17 使用者：按住光球滑到英文、講中文，常常翻譯失敗。
 /// 舊碼：雲端模式主 app 完全不翻、雲端失敗也不試系統翻譯；本機模式系統翻譯沒語言包就只剩 Apple Intelligence。
 /// 這裡驗「一條失敗換下一條」的順序，以及沒下載語言包時講得出去哪裡下載。
 final class TranslateChainTests: XCTestCase {

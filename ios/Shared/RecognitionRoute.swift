@@ -66,7 +66,14 @@ enum DictationRouteSettings {
     static let modeKey = "utuvo.type.dictation.mode"
     static let audioConsentKey = "utuvo.type.dictation.audioUploadAuthorized"
     static let asrProviderKey = "utuvo.type.dictation.asrProvider"
+    static let geminiTranscribeKey = "utuvo.type.dictation.geminiTranscribe"
     static var defaults: UserDefaults { UserDefaults(suiteName: "group.com.utuvo.type") ?? .standard }
+
+    /// 用 Gemini 辨識時改用專門聽寫的 Gemini Transcribe 1（2026-12-14 使用者：Google 主要首選預設開啟）。
+    static var usesGeminiTranscribe: Bool {
+        get { defaults.object(forKey: geminiTranscribeKey) == nil ? true : defaults.bool(forKey: geminiTranscribeKey) }
+        set { defaults.set(newValue, forKey: geminiTranscribeKey) }
+    }
 
     static func migratedMode(localOnly: Bool, hasCloudKey: Bool, cloudASREnabled: Bool) -> DictationProcessingMode {
         if localOnly { return .local }
@@ -96,7 +103,7 @@ enum DictationRouteSettings {
     }
 
     /// 能辨識語音的服務（同 `CloudASR.supports`；這份檔案鍵盤 extension 也會編，看不到 CloudASR）。
-    static let asrCapable: [SmartCleanup.Provider] = [.groq, .gemini, .dashscope, .openai]
+    static let asrCapable: [SmartCleanup.Provider] = [.gemini, .groq, .openai, .dashscope]
 
     /// Explicit, pinned ASR selection; changing the polish provider never changes the audio recipient.
     static var asrProvider: SmartCleanup.Provider {
@@ -104,9 +111,9 @@ enum DictationRouteSettings {
             if let raw = defaults.string(forKey: asrProviderKey), let provider = SmartCleanup.Provider(rawValue: raw),
                asrCapable.contains(provider) { return provider }
             let selected = SmartCleanup.provider
-            let resolved = [selected, .groq, .gemini, .dashscope, .openai].first {
+            let resolved = [selected, .gemini, .groq, .openai, .dashscope].first {
                 asrCapable.contains($0) && !SmartCleanup.key(for: $0).isEmpty
-            } ?? .groq
+            } ?? .gemini
             defaults.set(resolved.rawValue, forKey: asrProviderKey)
             return resolved
         }

@@ -1160,12 +1160,12 @@
     "previous" : "我要"
   },
   {
-    "before" : "轉寄給小雅跟小潘 ",
+    "before" : "轉寄給小葵跟小白 ",
     "droppedMark" : "、",
     "fn" : "joinPrefix",
     "next" : "還有小王",
     "prefix" : "",
-    "previous" : "轉寄給小雅跟小潘 "
+    "previous" : "轉寄給小葵跟小白 "
   },
   {
     "before" : "我到了",
@@ -1568,10 +1568,10 @@
     "text" : "我要，"
   },
   {
-    "finish" : "轉寄給小雅跟小潘 ",
+    "finish" : "轉寄給小葵跟小白 ",
     "fn" : "finishDroppedMark",
     "mark" : "、",
-    "text" : "轉寄給小雅跟小潘、 "
+    "text" : "轉寄給小葵跟小白、 "
   },
   {
     "finish" : "Sounds good",

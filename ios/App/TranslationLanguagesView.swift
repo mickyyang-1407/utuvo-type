@@ -24,14 +24,14 @@ struct TranslationLanguagesView: View {
                             .font(.footnote.weight(.semibold))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
-                            .background(Capsule().fill(Aurora.orange.opacity(index == selected.count / 2 ? 0.28 : 0.14)))
+                            .background(Capsule().fill(Aurora.royalBlue.opacity(index == selected.count / 2 ? 0.28 : 0.14)))
                     }
                 }
                 .padding(.vertical, 4)
             } header: {
                 Text("鍵盤上的順序（中間那個是長按時預選的）")
             } footer: {
-                Text("長按鍵盤的光球，這些語言會排在光球上方；滑到語言放開、講中文，就貼上翻譯。最多 \(QuickPickStore.maxCount) 個，至少 1 個。弧的最後一格是「＋語言」，滑過去放開可以直接在鍵盤裡加新的語言，不用回到這裡。")
+                Text("長按鍵盤的錄音鍵，這些語言會排在錄音鍵上方；滑到語言放開、講中文，就貼上翻譯。最多 \(QuickPickStore.maxCount) 個，至少 1 個。弧的最後一格是「＋語言」，滑過去放開可以直接在鍵盤裡加新的語言，不用回到這裡。")
             }
 
             Section("語言") {
@@ -53,7 +53,7 @@ struct TranslationLanguagesView: View {
         return HStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .fill(index != nil ? Aurora.orange : Color.secondary.opacity(0.15))
+                    .fill(index != nil ? Aurora.royalBlue : Color.secondary.opacity(0.15))
                     .frame(width: 26, height: 26)
                 if let index {
                     Text("\(index + 1)").font(.caption.weight(.bold)).foregroundStyle(.white)

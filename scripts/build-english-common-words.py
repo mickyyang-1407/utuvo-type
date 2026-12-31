@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """編出 Mac 修改學習用的常用英文字表 `Sources/UTUVOTypeCore/EnglishCommonWords.swift`。
 
-為什麼需要（2026-10-22 修補 verifier mac-learning2）：從修改學字典時，全大寫的詞要分得出是品牌縮寫（UTUVO、DAMI）
+為什麼需要（2026-10-22 修補 verifier mac-learning2）：從修改學字典時，全大寫的詞要分得出是品牌縮寫（UTUVO、DOMI）
 還是強調（important→IMPORTANT）。`LatinNameFixer.commonWords` 只有約 400 字，important 不在裡面。
 core 是純 Foundation、沒有資源檔，所以從 repo 既有的英文詞表取一段常用字，產生成 Swift 原始碼。
 

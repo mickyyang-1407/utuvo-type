@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * 手機上的智慧整理模型（Gemma 4 E2B，LiteRT-LM；Apache 2.0）。
  *
- * 2026-10-11 Micky 核准：沒填雲端 key 時改在手機上整理，文字不離機；選配下載（約 2.5 GB），不放進安裝檔。
+ * 2026-10-11 核准：沒填雲端 key 時改在手機上整理，文字不離機；選配下載（約 2.5 GB），不放進安裝檔。
  * 下載交給系統 DownloadManager（離開 App 也會續傳、只走 Wi-Fi），完成後驗 SHA-256 才算可用。
  * 檔案放在 App 專屬的外部儲存（其他 App 讀不到、移除 App 會一起刪）。
  */

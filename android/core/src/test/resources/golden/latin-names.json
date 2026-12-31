@@ -162,9 +162,9 @@
         "output" : "我用 Dolbe Edmos 混"
       },
       {
-        "cleanupOutput" : "我在 Darmy Music 上班",
-        "input" : "我在 Darmy Music 上班",
-        "output" : "我在 Darmy Music 上班"
+        "cleanupOutput" : "我在 Dormy Music 上班",
+        "input" : "我在 Dormy Music 上班",
+        "output" : "我在 Dormy Music 上班"
       },
       {
         "cleanupOutput" : "用 UTUVO Type 打字",
@@ -242,9 +242,9 @@
         "output" : "這些 GPTs 都很好用"
       },
       {
-        "cleanupOutput" : "我在 DAMI music 用 UTUVO Type 寫歌詞。",
-        "input" : "我在 DAMI music 用 UTUVO Type 寫歌詞。",
-        "output" : "我在 DAMI music 用 UTUVO Type 寫歌詞。"
+        "cleanupOutput" : "我在 DOMI music 用 UTUVO Type 寫歌詞。",
+        "input" : "我在 DOMI music 用 UTUVO Type 寫歌詞。",
+        "output" : "我在 DOMI music 用 UTUVO Type 寫歌詞。"
       },
       {
         "cleanupOutput" : "這首歌要交 Dolby Atmos 的 ADM BWF，還有 stereo 的 AIFF。",
@@ -307,9 +307,9 @@
         "output" : "Tonmeister 這個職位在德國很常見。"
       },
       {
-        "cleanupOutput" : "我是 Tonmeister，也是 DAMI music 的音樂總監。",
-        "input" : "我是 Tonmeister，也是 DAMI music 的音樂總監。",
-        "output" : "我是 Tonmeister，也是 DAMI music 的音樂總監。"
+        "cleanupOutput" : "請把 Tonmeister 這個詞加到 DOMI music 的簡介。",
+        "input" : "請把 Tonmeister 這個詞加到 DOMI music 的簡介。",
+        "output" : "請把 Tonmeister 這個詞加到 DOMI music 的簡介。"
       },
       {
         "cleanupOutput" : "用 Spatial Audio 聽聽看 binaural 的版本。",
@@ -367,19 +367,19 @@
         "output" : "Mickey Mouse 的配樂是誰做的？"
       },
       {
-        "cleanupOutput" : "Micky 老師下週要上課。",
-        "input" : "Micky 老師下週要上課。",
-        "output" : "Micky 老師下週要上課。"
+        "cleanupOutput" : "Micki 老師下週要上課。",
+        "input" : "Micki 老師下週要上課。",
+        "output" : "Micki 老師下週要上課。"
       },
       {
-        "cleanupOutput" : "我今天跟 Eva 開會，討論 Mix Bites 的腳本。",
-        "input" : "我今天跟 Eva 開會，討論 Mix Bites 的腳本。",
-        "output" : "我今天跟 Eva 開會，討論 Mix Bites 的腳本。"
+        "cleanupOutput" : "我今天跟 Ava 開會，討論 Mix Notes 的腳本。",
+        "input" : "我今天跟 Ava 開會，討論 Mix Notes 的腳本。",
+        "output" : "我今天跟 Ava 開會，討論 Mix Notes 的腳本。"
       },
       {
-        "cleanupOutput" : "Morten 的 renderer 跟 Dolby 的不一樣。",
-        "input" : "Morten 的 renderer 跟 Dolby 的不一樣。",
-        "output" : "Morten 的 renderer 跟 Dolby 的不一樣。"
+        "cleanupOutput" : "Mertin 正在讀 Dolby 的 renderer 手冊。",
+        "input" : "Mertin 正在讀 Dolby 的 renderer 手冊。",
+        "output" : "Mertin 正在讀 Dolby 的 renderer 手冊。"
       },
       {
         "cleanupOutput" : "這個 logic 有問題，要重寫。",
@@ -552,49 +552,49 @@
         "output" : "UTUVO Types 這個名字不好。"
       },
       {
-        "cleanupOutput" : "Mix Bites 第三集要錄了。",
-        "input" : "Mix Bites 第三集要錄了。",
-        "output" : "Mix Bites 第三集要錄了。"
+        "cleanupOutput" : "Mix Notes 第三集要錄了。",
+        "input" : "Mix Notes 第三集要錄了。",
+        "output" : "Mix Notes 第三集要錄了。"
       },
       {
-        "cleanupOutput" : "mix bites 是一個系列。",
-        "input" : "mix bites 是一個系列。",
-        "output" : "mix bites 是一個系列。"
+        "cleanupOutput" : "mix notes 是一個系列。",
+        "input" : "mix notes 是一個系列。",
+        "output" : "mix notes 是一個系列。"
       },
       {
-        "cleanupOutput" : "他是 Eva 的同事 Evan。",
-        "input" : "他是 Eva 的同事 Evan。",
-        "output" : "他是 Eva 的同事 Evan。"
+        "cleanupOutput" : "他是 Ava 的同事 Avan。",
+        "input" : "他是 Ava 的同事 Avan。",
+        "output" : "他是 Ava 的同事 Avan。"
       },
       {
-        "cleanupOutput" : "Martin 跟 Morten 是兩個人。",
-        "input" : "Martin 跟 Morten 是兩個人。",
-        "output" : "Martin 跟 Morten 是兩個人。"
+        "cleanupOutput" : "Martin 跟 Mertin 是兩個人。",
+        "input" : "Martin 跟 Mertin 是兩個人。",
+        "output" : "Martin 跟 Mertin 是兩個人。"
       },
       {
-        "cleanupOutput" : "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 Darmy Music 的教室去示範。",
-        "input" : "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 Darmy Music 的教室去示範。",
-        "output" : "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 Darmy Music 的教室去示範。"
+        "cleanupOutput" : "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 Dormy Music 的展場去播放。",
+        "input" : "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 Dormy Music 的展場去播放。",
+        "output" : "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 Dormy Music 的展場去播放。"
       },
       {
-        "cleanupOutput" : "我最近在研究 ToneMaster 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。",
-        "input" : "我最近在研究 ToneMaster 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。",
-        "output" : "我最近在研究 ToneMaster 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。"
+        "cleanupOutput" : "圖書館收藏了 ToneMaster 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。",
+        "input" : "圖書館收藏了 ToneMaster 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。",
+        "output" : "圖書館收藏了 ToneMaster 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。"
       },
       {
-        "cleanupOutput" : "Type 那個 app 在 Mac 上叫做 UTUVO Type，在手機上面也叫做 UTUVO Type，被搞混了。",
-        "input" : "Type 那個 app 在 Mac 上叫做 Utuvo Type，在手機上面也叫做 Utuvo Type，被搞混了。",
-        "output" : "Type 那個 app 在 Mac 上叫做 UTUVO Type，在手機上面也叫做 UTUVO Type，被搞混了。"
+        "cleanupOutput" : "展示用的 app 在筆電上標為 UTUVO Type，在平板上面也叫做 UTUVO Type，容易弄混。",
+        "input" : "展示用的 app 在筆電上標為 Utuvo Type，在平板上面也叫做 Utuvo Type，容易弄混。",
+        "output" : "展示用的 app 在筆電上標為 UTUVO Type，在平板上面也叫做 UTUVO Type，容易弄混。"
       },
       {
-        "cleanupOutput" : "DAMI Music 的 logo 要改。",
-        "input" : "DAMI Music 的 logo 要改。",
-        "output" : "DAMI Music 的 logo 要改。"
+        "cleanupOutput" : "DOMI Music 的 logo 要改。",
+        "input" : "DOMI Music 的 logo 要改。",
+        "output" : "DOMI Music 的 logo 要改。"
       },
       {
-        "cleanupOutput" : "我在 Darmy Music 用 UTUVO Type 寫歌詞。",
-        "input" : "我在 Darmy Music 用 Utuvo Type 寫歌詞。",
-        "output" : "我在 Darmy Music 用 UTUVO Type 寫歌詞。"
+        "cleanupOutput" : "我在 Dormy Music 用 UTUVO Type 寫歌詞。",
+        "input" : "我在 Dormy Music 用 Utuvo Type 寫歌詞。",
+        "output" : "我在 Dormy Music 用 UTUVO Type 寫歌詞。"
       },
       {
         "cleanupOutput" : "更新 Protus 之後再匯出 stems。",
@@ -617,9 +617,9 @@
         "output" : "commits are pushed"
       },
       {
-        "cleanupOutput" : "我在 Darmy Music 用 UTUVO Type 寫歌詞",
-        "input" : "我在 Darmy Music 用 Utuvo Type 寫歌詞",
-        "output" : "我在 Darmy Music 用 UTUVO Type 寫歌詞"
+        "cleanupOutput" : "我在 Dormy Music 用 UTUVO Type 寫歌詞",
+        "input" : "我在 Dormy Music 用 Utuvo Type 寫歌詞",
+        "output" : "我在 Dormy Music 用 UTUVO Type 寫歌詞"
       },
       {
         "cleanupOutput" : "nineteen metering partials",
@@ -1087,9 +1087,9 @@
         "output" : "我用 Dolbe Edmos 混"
       },
       {
-        "cleanupOutput" : "我在 Darmy Music 上班",
-        "input" : "我在 Darmy Music 上班",
-        "output" : "我在 Darmy Music 上班"
+        "cleanupOutput" : "我在 Dormy Music 上班",
+        "input" : "我在 Dormy Music 上班",
+        "output" : "我在 Dormy Music 上班"
       },
       {
         "cleanupOutput" : "用 Utuvo Type 打字",
@@ -1167,9 +1167,9 @@
         "output" : "這些 GPTs 都很好用"
       },
       {
-        "cleanupOutput" : "我在 DAMI music 用 UTUVO Type 寫歌詞。",
-        "input" : "我在 DAMI music 用 UTUVO Type 寫歌詞。",
-        "output" : "我在 DAMI music 用 UTUVO Type 寫歌詞。"
+        "cleanupOutput" : "我在 DOMI music 用 UTUVO Type 寫歌詞。",
+        "input" : "我在 DOMI music 用 UTUVO Type 寫歌詞。",
+        "output" : "我在 DOMI music 用 UTUVO Type 寫歌詞。"
       },
       {
         "cleanupOutput" : "這首歌要交 Dolby Atmos 的 ADM BWF，還有 stereo 的 AIFF。",
@@ -1232,9 +1232,9 @@
         "output" : "Tonmeister 這個職位在德國很常見。"
       },
       {
-        "cleanupOutput" : "我是 Tonmeister，也是 DAMI music 的音樂總監。",
-        "input" : "我是 Tonmeister，也是 DAMI music 的音樂總監。",
-        "output" : "我是 Tonmeister，也是 DAMI music 的音樂總監。"
+        "cleanupOutput" : "請把 Tonmeister 這個詞加到 DOMI music 的簡介。",
+        "input" : "請把 Tonmeister 這個詞加到 DOMI music 的簡介。",
+        "output" : "請把 Tonmeister 這個詞加到 DOMI music 的簡介。"
       },
       {
         "cleanupOutput" : "用 Spatial Audio 聽聽看 binaural 的版本。",
@@ -1292,19 +1292,19 @@
         "output" : "Mickey Mouse 的配樂是誰做的？"
       },
       {
-        "cleanupOutput" : "Micky 老師下週要上課。",
-        "input" : "Micky 老師下週要上課。",
-        "output" : "Micky 老師下週要上課。"
+        "cleanupOutput" : "Micki 老師下週要上課。",
+        "input" : "Micki 老師下週要上課。",
+        "output" : "Micki 老師下週要上課。"
       },
       {
-        "cleanupOutput" : "我今天跟 Eva 開會，討論 Mix Bites 的腳本。",
-        "input" : "我今天跟 Eva 開會，討論 Mix Bites 的腳本。",
-        "output" : "我今天跟 Eva 開會，討論 Mix Bites 的腳本。"
+        "cleanupOutput" : "我今天跟 Ava 開會，討論 Mix Notes 的腳本。",
+        "input" : "我今天跟 Ava 開會，討論 Mix Notes 的腳本。",
+        "output" : "我今天跟 Ava 開會，討論 Mix Notes 的腳本。"
       },
       {
-        "cleanupOutput" : "Morten 的 renderer 跟 Dolby 的不一樣。",
-        "input" : "Morten 的 renderer 跟 Dolby 的不一樣。",
-        "output" : "Morten 的 renderer 跟 Dolby 的不一樣。"
+        "cleanupOutput" : "Mertin 正在讀 Dolby 的 renderer 手冊。",
+        "input" : "Mertin 正在讀 Dolby 的 renderer 手冊。",
+        "output" : "Mertin 正在讀 Dolby 的 renderer 手冊。"
       },
       {
         "cleanupOutput" : "這個 logic 有問題，要重寫。",
@@ -1477,49 +1477,49 @@
         "output" : "UTUVO Types 這個名字不好。"
       },
       {
-        "cleanupOutput" : "Mix Bites 第三集要錄了。",
-        "input" : "Mix Bites 第三集要錄了。",
-        "output" : "Mix Bites 第三集要錄了。"
+        "cleanupOutput" : "Mix Notes 第三集要錄了。",
+        "input" : "Mix Notes 第三集要錄了。",
+        "output" : "Mix Notes 第三集要錄了。"
       },
       {
-        "cleanupOutput" : "mix bites 是一個系列。",
-        "input" : "mix bites 是一個系列。",
-        "output" : "mix bites 是一個系列。"
+        "cleanupOutput" : "mix notes 是一個系列。",
+        "input" : "mix notes 是一個系列。",
+        "output" : "mix notes 是一個系列。"
       },
       {
-        "cleanupOutput" : "他是 Eva 的同事 Evan。",
-        "input" : "他是 Eva 的同事 Evan。",
-        "output" : "他是 Eva 的同事 Evan。"
+        "cleanupOutput" : "他是 Ava 的同事 Avan。",
+        "input" : "他是 Ava 的同事 Avan。",
+        "output" : "他是 Ava 的同事 Avan。"
       },
       {
-        "cleanupOutput" : "Martin 跟 Morten 是兩個人。",
-        "input" : "Martin 跟 Morten 是兩個人。",
-        "output" : "Martin 跟 Morten 是兩個人。"
+        "cleanupOutput" : "Martin 跟 Mertin 是兩個人。",
+        "input" : "Martin 跟 Mertin 是兩個人。",
+        "output" : "Martin 跟 Mertin 是兩個人。"
       },
       {
-        "cleanupOutput" : "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 Darmy Music 的教室去示範。",
-        "input" : "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 Darmy Music 的教室去示範。",
-        "output" : "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 Darmy Music 的教室去示範。"
+        "cleanupOutput" : "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 Dormy Music 的展場去播放。",
+        "input" : "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 Dormy Music 的展場去播放。",
+        "output" : "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 Dormy Music 的展場去播放。"
       },
       {
-        "cleanupOutput" : "我最近在研究 ToneMaster 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。",
-        "input" : "我最近在研究 ToneMaster 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。",
-        "output" : "我最近在研究 ToneMaster 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。"
+        "cleanupOutput" : "圖書館收藏了 ToneMaster 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。",
+        "input" : "圖書館收藏了 ToneMaster 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。",
+        "output" : "圖書館收藏了 ToneMaster 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。"
       },
       {
-        "cleanupOutput" : "Type 那個 app 在 Mac 上叫做 Utuvo Type，在手機上面也叫做 Utuvo Type，被搞混了。",
-        "input" : "Type 那個 app 在 Mac 上叫做 Utuvo Type，在手機上面也叫做 Utuvo Type，被搞混了。",
-        "output" : "Type 那個 app 在 Mac 上叫做 Utuvo Type，在手機上面也叫做 Utuvo Type，被搞混了。"
+        "cleanupOutput" : "展示用的 app 在筆電上標為 Utuvo Type，在平板上面也叫做 Utuvo Type，容易弄混。",
+        "input" : "展示用的 app 在筆電上標為 Utuvo Type，在平板上面也叫做 Utuvo Type，容易弄混。",
+        "output" : "展示用的 app 在筆電上標為 Utuvo Type，在平板上面也叫做 Utuvo Type，容易弄混。"
       },
       {
-        "cleanupOutput" : "DAMI Music 的 logo 要改。",
-        "input" : "DAMI Music 的 logo 要改。",
-        "output" : "DAMI Music 的 logo 要改。"
+        "cleanupOutput" : "DOMI Music 的 logo 要改。",
+        "input" : "DOMI Music 的 logo 要改。",
+        "output" : "DOMI Music 的 logo 要改。"
       },
       {
-        "cleanupOutput" : "我在 Darmy Music 用 Utuvo Type 寫歌詞。",
-        "input" : "我在 Darmy Music 用 Utuvo Type 寫歌詞。",
-        "output" : "我在 Darmy Music 用 Utuvo Type 寫歌詞。"
+        "cleanupOutput" : "我在 Dormy Music 用 Utuvo Type 寫歌詞。",
+        "input" : "我在 Dormy Music 用 Utuvo Type 寫歌詞。",
+        "output" : "我在 Dormy Music 用 Utuvo Type 寫歌詞。"
       },
       {
         "cleanupOutput" : "更新 Protus 之後再匯出 stems。",
@@ -1542,9 +1542,9 @@
         "output" : "commits are pushed"
       },
       {
-        "cleanupOutput" : "我在 Darmy Music 用 Utuvo Type 寫歌詞",
-        "input" : "我在 Darmy Music 用 Utuvo Type 寫歌詞",
-        "output" : "我在 Darmy Music 用 Utuvo Type 寫歌詞"
+        "cleanupOutput" : "我在 Dormy Music 用 Utuvo Type 寫歌詞",
+        "input" : "我在 Dormy Music 用 Utuvo Type 寫歌詞",
+        "output" : "我在 Dormy Music 用 Utuvo Type 寫歌詞"
       },
       {
         "cleanupOutput" : "nineteen metering partials",
@@ -2889,9 +2889,9 @@
         "output" : "我用 Dolby Atmos 混"
       },
       {
-        "cleanupOutput" : "我在 Darmy Music 上班",
-        "input" : "我在 Darmy Music 上班",
-        "output" : "我在 Darmy Music 上班"
+        "cleanupOutput" : "我在 Dormy Music 上班",
+        "input" : "我在 Dormy Music 上班",
+        "output" : "我在 Dormy Music 上班"
       },
       {
         "cleanupOutput" : "用 Utuvo Type 打字",
@@ -2969,9 +2969,9 @@
         "output" : "這些 GPTs 都很好用"
       },
       {
-        "cleanupOutput" : "我在 DAMI music 用 UTUVO Type 寫歌詞。",
-        "input" : "我在 DAMI music 用 UTUVO Type 寫歌詞。",
-        "output" : "我在 DAMI music 用 UTUVO Type 寫歌詞。"
+        "cleanupOutput" : "我在 DOMI music 用 UTUVO Type 寫歌詞。",
+        "input" : "我在 DOMI music 用 UTUVO Type 寫歌詞。",
+        "output" : "我在 DOMI music 用 UTUVO Type 寫歌詞。"
       },
       {
         "cleanupOutput" : "這首歌要交 Dolby Atmos 的 ADM BWF，還有 stereo 的 AIFF。",
@@ -3034,9 +3034,9 @@
         "output" : "Tonmeister 這個職位在德國很常見。"
       },
       {
-        "cleanupOutput" : "我是 Tonmeister，也是 DAMI music 的音樂總監。",
-        "input" : "我是 Tonmeister，也是 DAMI music 的音樂總監。",
-        "output" : "我是 Tonmeister，也是 DAMI music 的音樂總監。"
+        "cleanupOutput" : "請把 Tonmeister 這個詞加到 DOMI music 的簡介。",
+        "input" : "請把 Tonmeister 這個詞加到 DOMI music 的簡介。",
+        "output" : "請把 Tonmeister 這個詞加到 DOMI music 的簡介。"
       },
       {
         "cleanupOutput" : "用 Spatial Audio 聽聽看 binaural 的版本。",
@@ -3094,19 +3094,19 @@
         "output" : "Mickey Mouse 的配樂是誰做的？"
       },
       {
-        "cleanupOutput" : "Micky 老師下週要上課。",
-        "input" : "Micky 老師下週要上課。",
-        "output" : "Micky 老師下週要上課。"
+        "cleanupOutput" : "Micki 老師下週要上課。",
+        "input" : "Micki 老師下週要上課。",
+        "output" : "Micki 老師下週要上課。"
       },
       {
-        "cleanupOutput" : "我今天跟 Eva 開會，討論 Mix Bites 的腳本。",
-        "input" : "我今天跟 Eva 開會，討論 Mix Bites 的腳本。",
-        "output" : "我今天跟 Eva 開會，討論 Mix Bites 的腳本。"
+        "cleanupOutput" : "我今天跟 Ava 開會，討論 Mix Notes 的腳本。",
+        "input" : "我今天跟 Ava 開會，討論 Mix Notes 的腳本。",
+        "output" : "我今天跟 Ava 開會，討論 Mix Notes 的腳本。"
       },
       {
-        "cleanupOutput" : "Morten 的 renderer 跟 Dolby 的不一樣。",
-        "input" : "Morten 的 renderer 跟 Dolby 的不一樣。",
-        "output" : "Morten 的 renderer 跟 Dolby 的不一樣。"
+        "cleanupOutput" : "Mertin 正在讀 Dolby 的 renderer 手冊。",
+        "input" : "Mertin 正在讀 Dolby 的 renderer 手冊。",
+        "output" : "Mertin 正在讀 Dolby 的 renderer 手冊。"
       },
       {
         "cleanupOutput" : "這個 logic 有問題，要重寫。",
@@ -3279,49 +3279,49 @@
         "output" : "UTUVO Types 這個名字不好。"
       },
       {
-        "cleanupOutput" : "Mix Bites 第三集要錄了。",
-        "input" : "Mix Bites 第三集要錄了。",
-        "output" : "Mix Bites 第三集要錄了。"
+        "cleanupOutput" : "Mix Notes 第三集要錄了。",
+        "input" : "Mix Notes 第三集要錄了。",
+        "output" : "Mix Notes 第三集要錄了。"
       },
       {
-        "cleanupOutput" : "mix bites 是一個系列。",
-        "input" : "mix bites 是一個系列。",
-        "output" : "mix bites 是一個系列。"
+        "cleanupOutput" : "mix notes 是一個系列。",
+        "input" : "mix notes 是一個系列。",
+        "output" : "mix notes 是一個系列。"
       },
       {
-        "cleanupOutput" : "他是 Eva 的同事 Evan。",
-        "input" : "他是 Eva 的同事 Evan。",
-        "output" : "他是 Eva 的同事 Evan。"
+        "cleanupOutput" : "他是 Ava 的同事 Avan。",
+        "input" : "他是 Ava 的同事 Avan。",
+        "output" : "他是 Ava 的同事 Avan。"
       },
       {
-        "cleanupOutput" : "Martin 跟 Morten 是兩個人。",
-        "input" : "Martin 跟 Morten 是兩個人。",
-        "output" : "Martin 跟 Morten 是兩個人。"
+        "cleanupOutput" : "Martin 跟 Mertin 是兩個人。",
+        "input" : "Martin 跟 Mertin 是兩個人。",
+        "output" : "Martin 跟 Mertin 是兩個人。"
       },
       {
-        "cleanupOutput" : "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 Darmy Music 的教室去示範。",
-        "input" : "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 Darmy Music 的教室去示範。",
-        "output" : "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 Darmy Music 的教室去示範。"
+        "cleanupOutput" : "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 Dormy Music 的展場去播放。",
+        "input" : "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 Dormy Music 的展場去播放。",
+        "output" : "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 Dormy Music 的展場去播放。"
       },
       {
-        "cleanupOutput" : "我最近在研究 Tonmeister 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。",
-        "input" : "我最近在研究 ToneMaster 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。",
-        "output" : "我最近在研究 Tonmeister 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。"
+        "cleanupOutput" : "圖書館收藏了 Tonmeister 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。",
+        "input" : "圖書館收藏了 ToneMaster 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。",
+        "output" : "圖書館收藏了 Tonmeister 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。"
       },
       {
-        "cleanupOutput" : "Type 那個 app 在 Mac 上叫做 Utuvo Type，在手機上面也叫做 Utuvo Type，被搞混了。",
-        "input" : "Type 那個 app 在 Mac 上叫做 Utuvo Type，在手機上面也叫做 Utuvo Type，被搞混了。",
-        "output" : "Type 那個 app 在 Mac 上叫做 Utuvo Type，在手機上面也叫做 Utuvo Type，被搞混了。"
+        "cleanupOutput" : "展示用的 app 在筆電上標為 Utuvo Type，在平板上面也叫做 Utuvo Type，容易弄混。",
+        "input" : "展示用的 app 在筆電上標為 Utuvo Type，在平板上面也叫做 Utuvo Type，容易弄混。",
+        "output" : "展示用的 app 在筆電上標為 Utuvo Type，在平板上面也叫做 Utuvo Type，容易弄混。"
       },
       {
-        "cleanupOutput" : "DAMI Music 的 logo 要改。",
-        "input" : "DAMI Music 的 logo 要改。",
-        "output" : "DAMI Music 的 logo 要改。"
+        "cleanupOutput" : "DOMI Music 的 logo 要改。",
+        "input" : "DOMI Music 的 logo 要改。",
+        "output" : "DOMI Music 的 logo 要改。"
       },
       {
-        "cleanupOutput" : "我在 Darmy Music 用 Utuvo Type 寫歌詞。",
-        "input" : "我在 Darmy Music 用 Utuvo Type 寫歌詞。",
-        "output" : "我在 Darmy Music 用 Utuvo Type 寫歌詞。"
+        "cleanupOutput" : "我在 Dormy Music 用 Utuvo Type 寫歌詞。",
+        "input" : "我在 Dormy Music 用 Utuvo Type 寫歌詞。",
+        "output" : "我在 Dormy Music 用 Utuvo Type 寫歌詞。"
       },
       {
         "cleanupOutput" : "更新 Pro Tools 之後再匯出 stems。",
@@ -3344,9 +3344,9 @@
         "output" : "commits are pushed"
       },
       {
-        "cleanupOutput" : "我在 Darmy Music 用 Utuvo Type 寫歌詞",
-        "input" : "我在 Darmy Music 用 Utuvo Type 寫歌詞",
-        "output" : "我在 Darmy Music 用 Utuvo Type 寫歌詞"
+        "cleanupOutput" : "我在 Dormy Music 用 Utuvo Type 寫歌詞",
+        "input" : "我在 Dormy Music 用 Utuvo Type 寫歌詞",
+        "output" : "我在 Dormy Music 用 Utuvo Type 寫歌詞"
       },
       {
         "cleanupOutput" : "nineteen metering partials",
@@ -5009,9 +5009,9 @@
         "output" : "我用 Dolby Atmos 混"
       },
       {
-        "cleanupOutput" : "我在 Darmy Music 上班",
-        "input" : "我在 Darmy Music 上班",
-        "output" : "我在 Darmy Music 上班"
+        "cleanupOutput" : "我在 Dormy Music 上班",
+        "input" : "我在 Dormy Music 上班",
+        "output" : "我在 Dormy Music 上班"
       },
       {
         "cleanupOutput" : "用 UTUVO Type 打字",
@@ -5089,9 +5089,9 @@
         "output" : "這些 GPTs 都很好用"
       },
       {
-        "cleanupOutput" : "我在 DAMI music 用 UTUVO Type 寫歌詞。",
-        "input" : "我在 DAMI music 用 UTUVO Type 寫歌詞。",
-        "output" : "我在 DAMI music 用 UTUVO Type 寫歌詞。"
+        "cleanupOutput" : "我在 DOMI music 用 UTUVO Type 寫歌詞。",
+        "input" : "我在 DOMI music 用 UTUVO Type 寫歌詞。",
+        "output" : "我在 DOMI music 用 UTUVO Type 寫歌詞。"
       },
       {
         "cleanupOutput" : "這首歌要交 Dolby Atmos 的 ADM BWF，還有 stereo 的 AIFF。",
@@ -5154,9 +5154,9 @@
         "output" : "Tonmeister 這個職位在德國很常見。"
       },
       {
-        "cleanupOutput" : "我是 Tonmeister，也是 DAMI music 的音樂總監。",
-        "input" : "我是 Tonmeister，也是 DAMI music 的音樂總監。",
-        "output" : "我是 Tonmeister，也是 DAMI music 的音樂總監。"
+        "cleanupOutput" : "請把 Tonmeister 這個詞加到 DOMI music 的簡介。",
+        "input" : "請把 Tonmeister 這個詞加到 DOMI music 的簡介。",
+        "output" : "請把 Tonmeister 這個詞加到 DOMI music 的簡介。"
       },
       {
         "cleanupOutput" : "用 Spatial Audio 聽聽看 binaural 的版本。",
@@ -5214,19 +5214,19 @@
         "output" : "Mickey Mouse 的配樂是誰做的？"
       },
       {
-        "cleanupOutput" : "Micky 老師下週要上課。",
-        "input" : "Micky 老師下週要上課。",
-        "output" : "Micky 老師下週要上課。"
+        "cleanupOutput" : "Micki 老師下週要上課。",
+        "input" : "Micki 老師下週要上課。",
+        "output" : "Micki 老師下週要上課。"
       },
       {
-        "cleanupOutput" : "我今天跟 Eva 開會，討論 Mix Bites 的腳本。",
-        "input" : "我今天跟 Eva 開會，討論 Mix Bites 的腳本。",
-        "output" : "我今天跟 Eva 開會，討論 Mix Bites 的腳本。"
+        "cleanupOutput" : "我今天跟 Ava 開會，討論 Mix Notes 的腳本。",
+        "input" : "我今天跟 Ava 開會，討論 Mix Notes 的腳本。",
+        "output" : "我今天跟 Ava 開會，討論 Mix Notes 的腳本。"
       },
       {
-        "cleanupOutput" : "Morten 的 renderer 跟 Dolby 的不一樣。",
-        "input" : "Morten 的 renderer 跟 Dolby 的不一樣。",
-        "output" : "Morten 的 renderer 跟 Dolby 的不一樣。"
+        "cleanupOutput" : "Mertin 正在讀 Dolby 的 renderer 手冊。",
+        "input" : "Mertin 正在讀 Dolby 的 renderer 手冊。",
+        "output" : "Mertin 正在讀 Dolby 的 renderer 手冊。"
       },
       {
         "cleanupOutput" : "這個 logic 有問題，要重寫。",
@@ -5399,49 +5399,49 @@
         "output" : "UTUVO Types 這個名字不好。"
       },
       {
-        "cleanupOutput" : "Mix Bites 第三集要錄了。",
-        "input" : "Mix Bites 第三集要錄了。",
-        "output" : "Mix Bites 第三集要錄了。"
+        "cleanupOutput" : "Mix Notes 第三集要錄了。",
+        "input" : "Mix Notes 第三集要錄了。",
+        "output" : "Mix Notes 第三集要錄了。"
       },
       {
-        "cleanupOutput" : "mix bites 是一個系列。",
-        "input" : "mix bites 是一個系列。",
-        "output" : "mix bites 是一個系列。"
+        "cleanupOutput" : "mix notes 是一個系列。",
+        "input" : "mix notes 是一個系列。",
+        "output" : "mix notes 是一個系列。"
       },
       {
-        "cleanupOutput" : "他是 Eva 的同事 Evan。",
-        "input" : "他是 Eva 的同事 Evan。",
-        "output" : "他是 Eva 的同事 Evan。"
+        "cleanupOutput" : "他是 Ava 的同事 Avan。",
+        "input" : "他是 Ava 的同事 Avan。",
+        "output" : "他是 Ava 的同事 Avan。"
       },
       {
-        "cleanupOutput" : "Martin 跟 Morten 是兩個人。",
-        "input" : "Martin 跟 Morten 是兩個人。",
-        "output" : "Martin 跟 Morten 是兩個人。"
+        "cleanupOutput" : "Martin 跟 Mertin 是兩個人。",
+        "input" : "Martin 跟 Mertin 是兩個人。",
+        "output" : "Martin 跟 Mertin 是兩個人。"
       },
       {
-        "cleanupOutput" : "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 Darmy Music 的教室去示範。",
-        "input" : "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 Darmy Music 的教室去示範。",
-        "output" : "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 Darmy Music 的教室去示範。"
+        "cleanupOutput" : "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 Dormy Music 的展場去播放。",
+        "input" : "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 Dormy Music 的展場去播放。",
+        "output" : "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 Dormy Music 的展場去播放。"
       },
       {
-        "cleanupOutput" : "我最近在研究 ToneMaster 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。",
-        "input" : "我最近在研究 ToneMaster 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。",
-        "output" : "我最近在研究 ToneMaster 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。"
+        "cleanupOutput" : "圖書館收藏了 ToneMaster 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。",
+        "input" : "圖書館收藏了 ToneMaster 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。",
+        "output" : "圖書館收藏了 ToneMaster 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。"
       },
       {
-        "cleanupOutput" : "Type 那個 app 在 Mac 上叫做 UTUVO Type，在手機上面也叫做 UTUVO Type，被搞混了。",
-        "input" : "Type 那個 app 在 Mac 上叫做 Utuvo Type，在手機上面也叫做 Utuvo Type，被搞混了。",
-        "output" : "Type 那個 app 在 Mac 上叫做 UTUVO Type，在手機上面也叫做 UTUVO Type，被搞混了。"
+        "cleanupOutput" : "展示用的 app 在筆電上標為 UTUVO Type，在平板上面也叫做 UTUVO Type，容易弄混。",
+        "input" : "展示用的 app 在筆電上標為 Utuvo Type，在平板上面也叫做 Utuvo Type，容易弄混。",
+        "output" : "展示用的 app 在筆電上標為 UTUVO Type，在平板上面也叫做 UTUVO Type，容易弄混。"
       },
       {
-        "cleanupOutput" : "DAMI Music 的 logo 要改。",
-        "input" : "DAMI Music 的 logo 要改。",
-        "output" : "DAMI Music 的 logo 要改。"
+        "cleanupOutput" : "DOMI Music 的 logo 要改。",
+        "input" : "DOMI Music 的 logo 要改。",
+        "output" : "DOMI Music 的 logo 要改。"
       },
       {
-        "cleanupOutput" : "我在 Darmy Music 用 UTUVO Type 寫歌詞。",
-        "input" : "我在 Darmy Music 用 Utuvo Type 寫歌詞。",
-        "output" : "我在 Darmy Music 用 UTUVO Type 寫歌詞。"
+        "cleanupOutput" : "我在 Dormy Music 用 UTUVO Type 寫歌詞。",
+        "input" : "我在 Dormy Music 用 Utuvo Type 寫歌詞。",
+        "output" : "我在 Dormy Music 用 UTUVO Type 寫歌詞。"
       },
       {
         "cleanupOutput" : "更新 Pro Tools 之後再匯出 stems。",
@@ -5464,9 +5464,9 @@
         "output" : "commits are pushed"
       },
       {
-        "cleanupOutput" : "我在 Darmy Music 用 UTUVO Type 寫歌詞",
-        "input" : "我在 Darmy Music 用 Utuvo Type 寫歌詞",
-        "output" : "我在 Darmy Music 用 UTUVO Type 寫歌詞"
+        "cleanupOutput" : "我在 Dormy Music 用 UTUVO Type 寫歌詞",
+        "input" : "我在 Dormy Music 用 Utuvo Type 寫歌詞",
+        "output" : "我在 Dormy Music 用 UTUVO Type 寫歌詞"
       },
       {
         "cleanupOutput" : "nineteen metering partials",
@@ -5728,9 +5728,9 @@
         "output" : "我用 Dolby Atmos 混"
       },
       {
-        "cleanupOutput" : "我在 Darmy Music 上班",
-        "input" : "我在 Darmy Music 上班",
-        "output" : "我在 Darmy Music 上班"
+        "cleanupOutput" : "我在 Dormy Music 上班",
+        "input" : "我在 Dormy Music 上班",
+        "output" : "我在 Dormy Music 上班"
       },
       {
         "cleanupOutput" : "用 UTUVO Type 打字",
@@ -5808,9 +5808,9 @@
         "output" : "這些 GPTs 都很好用"
       },
       {
-        "cleanupOutput" : "我在 DAMI music 用 UTUVO Type 寫歌詞。",
-        "input" : "我在 DAMI music 用 UTUVO Type 寫歌詞。",
-        "output" : "我在 DAMI music 用 UTUVO Type 寫歌詞。"
+        "cleanupOutput" : "我在 DOMI music 用 UTUVO Type 寫歌詞。",
+        "input" : "我在 DOMI music 用 UTUVO Type 寫歌詞。",
+        "output" : "我在 DOMI music 用 UTUVO Type 寫歌詞。"
       },
       {
         "cleanupOutput" : "這首歌要交 Dolby Atmos 的 ADM BWF，還有 stereo 的 AIFF。",
@@ -5873,9 +5873,9 @@
         "output" : "Tonmeister 這個職位在德國很常見。"
       },
       {
-        "cleanupOutput" : "我是 Tonmeister，也是 DAMI music 的音樂總監。",
-        "input" : "我是 Tonmeister，也是 DAMI music 的音樂總監。",
-        "output" : "我是 Tonmeister，也是 DAMI music 的音樂總監。"
+        "cleanupOutput" : "請把 Tonmeister 這個詞加到 DOMI music 的簡介。",
+        "input" : "請把 Tonmeister 這個詞加到 DOMI music 的簡介。",
+        "output" : "請把 Tonmeister 這個詞加到 DOMI music 的簡介。"
       },
       {
         "cleanupOutput" : "用 Spatial Audio 聽聽看 binaural 的版本。",
@@ -5933,19 +5933,19 @@
         "output" : "Mickey Mouse 的配樂是誰做的？"
       },
       {
-        "cleanupOutput" : "Micky 老師下週要上課。",
-        "input" : "Micky 老師下週要上課。",
-        "output" : "Micky 老師下週要上課。"
+        "cleanupOutput" : "Micki 老師下週要上課。",
+        "input" : "Micki 老師下週要上課。",
+        "output" : "Micki 老師下週要上課。"
       },
       {
-        "cleanupOutput" : "我今天跟 Eva 開會，討論 Mix Bites 的腳本。",
-        "input" : "我今天跟 Eva 開會，討論 Mix Bites 的腳本。",
-        "output" : "我今天跟 Eva 開會，討論 Mix Bites 的腳本。"
+        "cleanupOutput" : "我今天跟 Ava 開會，討論 Mix Notes 的腳本。",
+        "input" : "我今天跟 Ava 開會，討論 Mix Notes 的腳本。",
+        "output" : "我今天跟 Ava 開會，討論 Mix Notes 的腳本。"
       },
       {
-        "cleanupOutput" : "Morten 的 renderer 跟 Dolby 的不一樣。",
-        "input" : "Morten 的 renderer 跟 Dolby 的不一樣。",
-        "output" : "Morten 的 renderer 跟 Dolby 的不一樣。"
+        "cleanupOutput" : "Mertin 正在讀 Dolby 的 renderer 手冊。",
+        "input" : "Mertin 正在讀 Dolby 的 renderer 手冊。",
+        "output" : "Mertin 正在讀 Dolby 的 renderer 手冊。"
       },
       {
         "cleanupOutput" : "這個 logic 有問題，要重寫。",
@@ -6118,49 +6118,49 @@
         "output" : "UTUVO Types 這個名字不好。"
       },
       {
-        "cleanupOutput" : "Mix Bites 第三集要錄了。",
-        "input" : "Mix Bites 第三集要錄了。",
-        "output" : "Mix Bites 第三集要錄了。"
+        "cleanupOutput" : "Mix Notes 第三集要錄了。",
+        "input" : "Mix Notes 第三集要錄了。",
+        "output" : "Mix Notes 第三集要錄了。"
       },
       {
-        "cleanupOutput" : "mix bites 是一個系列。",
-        "input" : "mix bites 是一個系列。",
-        "output" : "mix bites 是一個系列。"
+        "cleanupOutput" : "mix notes 是一個系列。",
+        "input" : "mix notes 是一個系列。",
+        "output" : "mix notes 是一個系列。"
       },
       {
-        "cleanupOutput" : "他是 Eva 的同事 Evan。",
-        "input" : "他是 Eva 的同事 Evan。",
-        "output" : "他是 Eva 的同事 Evan。"
+        "cleanupOutput" : "他是 Ava 的同事 Avan。",
+        "input" : "他是 Ava 的同事 Avan。",
+        "output" : "他是 Ava 的同事 Avan。"
       },
       {
-        "cleanupOutput" : "Martin 跟 Morten 是兩個人。",
-        "input" : "Martin 跟 Morten 是兩個人。",
-        "output" : "Martin 跟 Morten 是兩個人。"
+        "cleanupOutput" : "Martin 跟 Mertin 是兩個人。",
+        "input" : "Martin 跟 Mertin 是兩個人。",
+        "output" : "Martin 跟 Mertin 是兩個人。"
       },
       {
-        "cleanupOutput" : "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 Darmy Music 的教室去示範。",
-        "input" : "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 Darmy Music 的教室去示範。",
-        "output" : "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 Darmy Music 的教室去示範。"
+        "cleanupOutput" : "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 Dormy Music 的展場去播放。",
+        "input" : "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 Dormy Music 的展場去播放。",
+        "output" : "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 Dormy Music 的展場去播放。"
       },
       {
-        "cleanupOutput" : "我最近在研究 ToneMaster 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。",
-        "input" : "我最近在研究 ToneMaster 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。",
-        "output" : "我最近在研究 ToneMaster 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。"
+        "cleanupOutput" : "圖書館收藏了 ToneMaster 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。",
+        "input" : "圖書館收藏了 ToneMaster 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。",
+        "output" : "圖書館收藏了 ToneMaster 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。"
       },
       {
-        "cleanupOutput" : "Type 那個 app 在 Mac 上叫做 UTUVO Type，在手機上面也叫做 UTUVO Type，被搞混了。",
-        "input" : "Type 那個 app 在 Mac 上叫做 Utuvo Type，在手機上面也叫做 Utuvo Type，被搞混了。",
-        "output" : "Type 那個 app 在 Mac 上叫做 UTUVO Type，在手機上面也叫做 UTUVO Type，被搞混了。"
+        "cleanupOutput" : "展示用的 app 在筆電上標為 UTUVO Type，在平板上面也叫做 UTUVO Type，容易弄混。",
+        "input" : "展示用的 app 在筆電上標為 Utuvo Type，在平板上面也叫做 Utuvo Type，容易弄混。",
+        "output" : "展示用的 app 在筆電上標為 UTUVO Type，在平板上面也叫做 UTUVO Type，容易弄混。"
       },
       {
-        "cleanupOutput" : "DAMI Music 的 logo 要改。",
-        "input" : "DAMI Music 的 logo 要改。",
-        "output" : "DAMI Music 的 logo 要改。"
+        "cleanupOutput" : "DOMI Music 的 logo 要改。",
+        "input" : "DOMI Music 的 logo 要改。",
+        "output" : "DOMI Music 的 logo 要改。"
       },
       {
-        "cleanupOutput" : "我在 Darmy Music 用 UTUVO Type 寫歌詞。",
-        "input" : "我在 Darmy Music 用 Utuvo Type 寫歌詞。",
-        "output" : "我在 Darmy Music 用 UTUVO Type 寫歌詞。"
+        "cleanupOutput" : "我在 Dormy Music 用 UTUVO Type 寫歌詞。",
+        "input" : "我在 Dormy Music 用 Utuvo Type 寫歌詞。",
+        "output" : "我在 Dormy Music 用 UTUVO Type 寫歌詞。"
       },
       {
         "cleanupOutput" : "更新 Pro Tools 之後再匯出 stems。",
@@ -6183,9 +6183,9 @@
         "output" : "commits are pushed"
       },
       {
-        "cleanupOutput" : "我在 Darmy Music 用 UTUVO Type 寫歌詞",
-        "input" : "我在 Darmy Music 用 Utuvo Type 寫歌詞",
-        "output" : "我在 Darmy Music 用 UTUVO Type 寫歌詞"
+        "cleanupOutput" : "我在 Dormy Music 用 UTUVO Type 寫歌詞",
+        "input" : "我在 Dormy Music 用 Utuvo Type 寫歌詞",
+        "output" : "我在 Dormy Music 用 UTUVO Type 寫歌詞"
       },
       {
         "cleanupOutput" : "nineteen metering partials",
@@ -6727,9 +6727,9 @@
         "output" : "我用 Dolby Atmos 混"
       },
       {
-        "cleanupOutput" : "我在 DAMI music 上班",
-        "input" : "我在 Darmy Music 上班",
-        "output" : "我在 DAMI music 上班"
+        "cleanupOutput" : "我在 DOMI music 上班",
+        "input" : "我在 Dormy Music 上班",
+        "output" : "我在 DOMI music 上班"
       },
       {
         "cleanupOutput" : "用 UTUVO Type 打字",
@@ -6807,9 +6807,9 @@
         "output" : "這些 GPTs 都很好用"
       },
       {
-        "cleanupOutput" : "我在 DAMI music 用 UTUVO Type 寫歌詞。",
-        "input" : "我在 DAMI music 用 UTUVO Type 寫歌詞。",
-        "output" : "我在 DAMI music 用 UTUVO Type 寫歌詞。"
+        "cleanupOutput" : "我在 DOMI music 用 UTUVO Type 寫歌詞。",
+        "input" : "我在 DOMI music 用 UTUVO Type 寫歌詞。",
+        "output" : "我在 DOMI music 用 UTUVO Type 寫歌詞。"
       },
       {
         "cleanupOutput" : "這首歌要交 Dolby Atmos 的 ADM BWF，還有 stereo 的 AIFF。",
@@ -6872,9 +6872,9 @@
         "output" : "Tonmeister 這個職位在德國很常見。"
       },
       {
-        "cleanupOutput" : "我是 Tonmeister，也是 DAMI music 的音樂總監。",
-        "input" : "我是 Tonmeister，也是 DAMI music 的音樂總監。",
-        "output" : "我是 Tonmeister，也是 DAMI music 的音樂總監。"
+        "cleanupOutput" : "請把 Tonmeister 這個詞加到 DOMI music 的簡介。",
+        "input" : "請把 Tonmeister 這個詞加到 DOMI music 的簡介。",
+        "output" : "請把 Tonmeister 這個詞加到 DOMI music 的簡介。"
       },
       {
         "cleanupOutput" : "用 Spatial Audio 聽聽看 binaural 的版本。",
@@ -6932,19 +6932,19 @@
         "output" : "Mickey Mouse 的配樂是誰做的？"
       },
       {
-        "cleanupOutput" : "Micky 老師下週要上課。",
-        "input" : "Micky 老師下週要上課。",
-        "output" : "Micky 老師下週要上課。"
+        "cleanupOutput" : "Micki 老師下週要上課。",
+        "input" : "Micki 老師下週要上課。",
+        "output" : "Micki 老師下週要上課。"
       },
       {
-        "cleanupOutput" : "我今天跟 Eva 開會，討論 Mix Bites 的腳本。",
-        "input" : "我今天跟 Eva 開會，討論 Mix Bites 的腳本。",
-        "output" : "我今天跟 Eva 開會，討論 Mix Bites 的腳本。"
+        "cleanupOutput" : "我今天跟 Ava 開會，討論 Mix Notes 的腳本。",
+        "input" : "我今天跟 Ava 開會，討論 Mix Notes 的腳本。",
+        "output" : "我今天跟 Ava 開會，討論 Mix Notes 的腳本。"
       },
       {
-        "cleanupOutput" : "Morten 的 renderer 跟 Dolby 的不一樣。",
-        "input" : "Morten 的 renderer 跟 Dolby 的不一樣。",
-        "output" : "Morten 的 renderer 跟 Dolby 的不一樣。"
+        "cleanupOutput" : "Mertin 正在讀 Dolby 的 renderer 手冊。",
+        "input" : "Mertin 正在讀 Dolby 的 renderer 手冊。",
+        "output" : "Mertin 正在讀 Dolby 的 renderer 手冊。"
       },
       {
         "cleanupOutput" : "這個 logic 有問題，要重寫。",
@@ -7117,49 +7117,49 @@
         "output" : "UTUVO Types 這個名字不好。"
       },
       {
-        "cleanupOutput" : "Mix Bites 第三集要錄了。",
-        "input" : "Mix Bites 第三集要錄了。",
-        "output" : "Mix Bites 第三集要錄了。"
+        "cleanupOutput" : "Mix Notes 第三集要錄了。",
+        "input" : "Mix Notes 第三集要錄了。",
+        "output" : "Mix Notes 第三集要錄了。"
       },
       {
-        "cleanupOutput" : "mix bites 是一個系列。",
-        "input" : "mix bites 是一個系列。",
-        "output" : "mix bites 是一個系列。"
+        "cleanupOutput" : "mix notes 是一個系列。",
+        "input" : "mix notes 是一個系列。",
+        "output" : "mix notes 是一個系列。"
       },
       {
-        "cleanupOutput" : "他是 Eva 的同事 Evan。",
-        "input" : "他是 Eva 的同事 Evan。",
-        "output" : "他是 Eva 的同事 Evan。"
+        "cleanupOutput" : "他是 Ava 的同事 Avan。",
+        "input" : "他是 Ava 的同事 Avan。",
+        "output" : "他是 Ava 的同事 Avan。"
       },
       {
-        "cleanupOutput" : "Martin 跟 Morten 是兩個人。",
-        "input" : "Martin 跟 Morten 是兩個人。",
-        "output" : "Martin 跟 Morten 是兩個人。"
+        "cleanupOutput" : "Martin 跟 Mertin 是兩個人。",
+        "input" : "Martin 跟 Mertin 是兩個人。",
+        "output" : "Martin 跟 Mertin 是兩個人。"
       },
       {
-        "cleanupOutput" : "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 DAMI music 的教室去示範。",
-        "input" : "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 Darmy Music 的教室去示範。",
-        "output" : "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 DAMI music 的教室去示範。"
+        "cleanupOutput" : "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 DOMI music 的展場去播放。",
+        "input" : "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 Dormy Music 的展場去播放。",
+        "output" : "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 DOMI music 的展場去播放。"
       },
       {
-        "cleanupOutput" : "我最近在研究 Tonmeister 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。",
-        "input" : "我最近在研究 ToneMaster 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。",
-        "output" : "我最近在研究 Tonmeister 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。"
+        "cleanupOutput" : "圖書館收藏了 Tonmeister 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。",
+        "input" : "圖書館收藏了 ToneMaster 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。",
+        "output" : "圖書館收藏了 Tonmeister 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。"
       },
       {
-        "cleanupOutput" : "Type 那個 app 在 Mac 上叫做 UTUVO Type，在手機上面也叫做 UTUVO Type，被搞混了。",
-        "input" : "Type 那個 app 在 Mac 上叫做 Utuvo Type，在手機上面也叫做 Utuvo Type，被搞混了。",
-        "output" : "Type 那個 app 在 Mac 上叫做 UTUVO Type，在手機上面也叫做 UTUVO Type，被搞混了。"
+        "cleanupOutput" : "展示用的 app 在筆電上標為 UTUVO Type，在平板上面也叫做 UTUVO Type，容易弄混。",
+        "input" : "展示用的 app 在筆電上標為 Utuvo Type，在平板上面也叫做 Utuvo Type，容易弄混。",
+        "output" : "展示用的 app 在筆電上標為 UTUVO Type，在平板上面也叫做 UTUVO Type，容易弄混。"
       },
       {
-        "cleanupOutput" : "DAMI music 的 logo 要改。",
-        "input" : "DAMI Music 的 logo 要改。",
-        "output" : "DAMI music 的 logo 要改。"
+        "cleanupOutput" : "DOMI music 的 logo 要改。",
+        "input" : "DOMI Music 的 logo 要改。",
+        "output" : "DOMI music 的 logo 要改。"
       },
       {
-        "cleanupOutput" : "我在 DAMI music 用 UTUVO Type 寫歌詞。",
-        "input" : "我在 Darmy Music 用 Utuvo Type 寫歌詞。",
-        "output" : "我在 DAMI music 用 UTUVO Type 寫歌詞。"
+        "cleanupOutput" : "我在 DOMI music 用 UTUVO Type 寫歌詞。",
+        "input" : "我在 Dormy Music 用 Utuvo Type 寫歌詞。",
+        "output" : "我在 DOMI music 用 UTUVO Type 寫歌詞。"
       },
       {
         "cleanupOutput" : "更新 Pro Tools 之後再匯出 stems。",
@@ -7182,9 +7182,9 @@
         "output" : "commits are pushed"
       },
       {
-        "cleanupOutput" : "我在 DAMI music 用 UTUVO Type 寫歌詞",
-        "input" : "我在 Darmy Music 用 Utuvo Type 寫歌詞",
-        "output" : "我在 DAMI music 用 UTUVO Type 寫歌詞"
+        "cleanupOutput" : "我在 DOMI music 用 UTUVO Type 寫歌詞",
+        "input" : "我在 Dormy Music 用 Utuvo Type 寫歌詞",
+        "output" : "我在 DOMI music 用 UTUVO Type 寫歌詞"
       },
       {
         "cleanupOutput" : "nineteen metering partials",
@@ -8634,7 +8634,7 @@
       76840
     ],
     "terms" : [
-      "DAMI music",
+      "DOMI music",
       "RADAR",
       "UTUVO Type",
       "UTUVO",

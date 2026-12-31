@@ -1,12 +1,11 @@
 import UIKit
 import UTUVOTypeCore
 
-/// UTUVO Type 鍵盤——「光球鍵盤」（2026-09-17 產品決定：功能對齊，外表是我們自己的）。
-/// 視覺語彙沿用主 app：光球（OrbView，Metal）當主角、玻璃圓鈕；錄音時光球跟著主 app 傳來的音量動。
+/// UTUVO Type 語音鍵盤。中央花瓣跟隨主程式提供的即時音量。
 ///   - 頂緣「即時字幕帶」：閒置時是品牌（BrandMark＋字標），錄音時逐字稿在這裡跑；右上是語言徽章。
-///   - 中央光球：點一下聽寫；有選取＝說出要怎麼改；長按出現弧形語言點，滑到放開就翻譯。
-///   - 光球兩側對稱的玻璃圓鈕直排（2026-09-18 重設計）：左＝切打字 EN／繁／简，右＝⌫／@／送出。
-///   - 打字模式：左上小光球回語音、右上一顆循環切 EN→繁→简。
+///   - 中央錄音鍵：點一下聽寫；有選取＝說出要怎麼改；長按出現弧形語言點，滑到放開就翻譯。
+///   - 左側切換打字，右側放標點、刪除、空白與換行。
+///   - 打字模式：左上小錄音鍵回語音、右上一顆循環切 EN→繁→简。
 /// 三種模式由 KeyboardMode.decide 決定；改寫／翻譯引擎見 OnDeviceAssistant。
 final class KeyboardViewController: UIInputViewController {
     // MARK: - Speech state
@@ -73,15 +72,21 @@ final class KeyboardViewController: UIInputViewController {
     private let liveDot = UIView()
     private let brandIcon = UIImageView(image: UIImage(named: "BrandMark"))
     private let brandLabel = UILabel()
-    /// 品牌字後面的小齒輪：點品牌區＝跳回 UTUVO Type 的設定（09-30 Micky：「在輸入框裡加一個設定，可以跳回 App」）。
+    /// 品牌字後面的小齒輪：點品牌區＝跳回 UTUVO Type 的設定（09-30 使用者：「在輸入框裡加一個設定，可以跳回 App」）。
     private let settingsGlyph = UIImageView(image: UIImage(systemName: "gearshape.fill",
         withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)))
     private let hintLabel = UILabel()
-    private let micButton = OrbButton()
-    /// 主 app 錄音時寫的即時音量（App Group 小檔案），光球每幀讀。
+    private lazy var hintTop = hintLabel.topAnchor.constraint(equalTo: micButton.topAnchor, constant: 62)
+    private lazy var hintBottom = hintLabel.bottomAnchor.constraint(equalTo: micButton.bottomAnchor)
+    private lazy var hintWidth = hintLabel.widthAnchor.constraint(equalTo: micButton.widthAnchor, constant: -4)
+    private lazy var translationWidth = hintLabel.widthAnchor.constraint(equalTo: voiceGuide.widthAnchor, constant: -24)
+    private lazy var splitTranslationWidth = hintLabel.widthAnchor.constraint(equalTo: micButton.widthAnchor)
+    private var narrowToolbar = false
+    private let micButton = VoiceRecordButton()
+    /// 主 app 錄音時寫的即時音量（App Group 小檔案），錄音鍵每幀讀。
     private lazy var levelChannel = VoiceLevelChannel(writable: false)
     private let languageButton = UIButton(type: .system)
-    /// 頂列右邊的模式鍵：點一下循環 聽寫 → 幫我寫 → 改寫 → 問問題（翻譯是長按光球，不在這裡）。
+    /// 頂列右邊的模式鍵：點一下循環 聽寫 → 幫我寫 → 改寫 → 問問題（翻譯是長按錄音鍵，不在這裡）。
     private let modeChip = UIButton(type: .system)
     /// 復原鍵：上一次幫我寫／改寫完成後才出現，用掉或換模式就消失。
     private let undoChip = UIButton(type: .system)
@@ -90,17 +95,19 @@ final class KeyboardViewController: UIInputViewController {
     /// Speak to edit 的範圍選擇：這一段／全部文字（跟模式鍵同一個位置，兩者不同時出現）。
     private let paragraphChip = UIButton(type: .system)
     private let allChip = UIButton(type: .system)
-    /// 「↩ LINE」：開麥克風（要跳去主 app）之後自動回到哪個 App。只在下一次點光球會跳去主 app 時出現（Hex 的 Return to）。
+    /// 「↩ LINE」：開麥克風（要跳去主 app）之後自動回到哪個 App。只在下一次點錄音鍵會跳去主 app 時出現（Hex 的 Return to）。
     private let returnChip = UIButton(type: .system)
     private let topBar = UIStackView()
     private var answerCardHeight: NSLayoutConstraint?
     /// Ask anything 的回答卡（鍵盤下方浮出，鍵盤整個變高）。
     private let answerCard = AnswerCardView()
     private let deleteButton = UIButton(type: .custom)
-    private let atButton = UIButton(type: .custom)
+    private let spaceButton = UIButton(type: .custom)
+    private let emojiButton = UIButton(type: .custom)
+    private let punctuationButton = UIButton(type: .custom)
     private let returnButton = UIButton(type: .custom)
     private let globeButton = UIButton(type: .custom)
-    /// iPad：收起鍵盤（跟 iPad 系統鍵盤右下角那顆一樣），語音面排在右欄「換行」下面。
+    /// iPad：收起鍵盤（跟 iPad 系統鍵盤右下角那顆一樣），語音面排在語言鍵右側。
     private let dismissButton = UIButton(type: .custom)
     // 打字模式（語音不準時就地修正；對齊同類產品的「語音／EN／繁」切換）
     private let voiceContainer = UIView()
@@ -110,13 +117,11 @@ final class KeyboardViewController: UIInputViewController {
     private let hansButton = UIButton(type: .custom)
     /// 打字鍵盤增刪排序（`TypingSurfaces`）：目前啟用的、照使用者排的順序。
     private var enabledTyping: [TypingSurfaces.Kind] = TypingSurfaces.defaultOrder
-    /// 語音面左側三顆鈕的垂直位置（依啟用的數量重新置中）。
-    private lazy var sideCenterY: [TypingSurfaces.Kind: NSLayoutConstraint] = [
-        .english: englishButton.centerYAnchor.constraint(equalTo: micButton.centerYAnchor, constant: -Self.sideStep),
-        .hant: hantButton.centerYAnchor.constraint(equalTo: micButton.centerYAnchor),
-        .hans: hansButton.centerYAnchor.constraint(equalTo: micButton.centerYAnchor, constant: Self.sideStep),
-    ]
-    /// 打字區頂列：左＝回語音（小光球）、右＝循環切版面。
+    private var geometry = KeyboardGeometry(screen: .zero, isPad: isPad, closed: false)
+    private var hingeClosed = false
+    private var splitKeyboard = false
+    private var voicePositions: [NSLayoutConstraint] = []
+    /// 打字區頂列：左＝回語音（小錄音鍵）、右＝循環切版面。
     private let voiceKey = UIButton(type: .custom)
     private let layoutKey = UIButton(type: .custom)
     private let typingView = TypingKeyboardView()
@@ -124,7 +129,7 @@ final class KeyboardViewController: UIInputViewController {
     private let candidatePanel = CandidatePanelView()
     private var heightConstraint: NSLayoutConstraint?
     /// 「換行被當成送出」提示顯示到這個時間（見 insertGuardedNewline）。
-    private var newlineNoticeUntil: Date?
+    private var hintNoticeUntil: Date?
     private var zhuyinSession: ImeSession?
     private var pinyinSession: ImeSession?
     private var pinyinHantSession: ImeSession?
@@ -185,28 +190,14 @@ final class KeyboardViewController: UIInputViewController {
     private var commandFieldSnapshot: FieldGeneration?
     private var ownMutationResetScheduled = false
 
-    static let brandOrange = UIColor(red: 0.976, green: 0.451, blue: 0.086, alpha: 1)
-    static let brandAmber = UIColor(red: 1.0, green: 0.72, blue: 0.29, alpha: 1)
-    // 2026-09-18 產品決定：鍵盤太高 → 300→236 pt，光球與右側按鈕一起收緊。
-    private static let orbSize: CGFloat = 88
-    private static let orbCenterY: CGFloat = 132
-    /// 光球兩側圓鈕：同尺寸、同邊距、同上下間距（左右完全對稱）。頂列品牌與語言徽章也對齊同一條邊線。
-    private static let sideKey: CGFloat = 44
-    private static let sideInset: CGFloat = 16
-    private static let sideStep: CGFloat = 50
-    private static let arcRadius: CGFloat = 98
+    private static let hintColor = UIColor.label.withAlphaComponent(0.82)
+    private static let brandBlue = UIColor(named: "AccentColor") ?? .systemBlue
+    /// 錄音鍵兩側使用相同的兩列按鍵。頂列品牌與語言徽章也對齊同一條邊線。
+    private static let sideInset: CGFloat = 12
     static let globeIdentifier = "utuvoGlobeKey"
     static let dismissIdentifier = "utuvoDismissKey"
-    // iPad：左欄多一顆地球鍵（iPad 沒有 iOS 26 iPhone 那條系統地球列），語音面加高放得下。
-    private static let voiceHeight: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 268 : 236
-    /// iPad（2026-11-12 iPad 版）：打字鍵盤跟 iPhone 一樣滿版，但加高，鍵才不會是扁長條；
-    /// 語音面的按鈕收在光球周圍一欄（`voiceGuide`），不散到螢幕兩端。iPhone 數字不變。
     private static let isPad = UIDevice.current.userInterfaceIdiom == .pad
-    private static let voiceMaxWidthOnPad: CGFloat = 720
-    private static let englishHeight: CGFloat = isPad ? 340 : 262
-    private static let zhuyinHeight: CGFloat = isPad ? 384 : 296
-    private static let pinyinHeight: CGFloat = isPad ? 340 : 262
-    /// 語音面左右邊界：iPhone＝整個鍵盤寬；iPad＝置中最多 720 pt。
+    /// 兩側按鍵靠近握持處，超寬視窗限制最遠距離。
     private let voiceGuide = UILayoutGuide()
 
     /// documentIdentifier 在 Swift 是非 optional 的 UUID，但系統有時回 nil（剛 attach 時）——直接讀會 trap 讓整個鍵盤 crash
@@ -226,7 +217,14 @@ final class KeyboardViewController: UIInputViewController {
         // 整個鍵盤還沒顯示就 crash（2026-09-20 真機回報，manager 在 keyboard-startup-crash.ips
         // 找到的 stack）。改在 viewWillAppear 第一次有 proxy context 時再 seed。
         setupUI()
-        // iPhone 文字替換的展開詞＋聯絡人姓名（系統給鍵盤的 UILexicon）→ 只當語音辨識提示，人名更容易聽對；資料不離開手機。
+        if #available(iOS 27.1, *) {
+            // 收合時維持原有的緊湊排版。左右分欄看螢幕短邊、是否收合和鍵盤寬度，不讀摺線位置。
+            view.addInteraction(UIHingeInteraction { [weak self] _, update in
+                self?.hingeClosed = update.hinge?.status == .closed
+                self?.view.setNeedsLayout()
+            })
+        }
+        // iPhone 文字替換的展開詞＋聯絡人姓名（系統給鍵盤的 UILexicon）→ 只當手機上的語音辨識提示和拼字建議，人名更容易聽對；不送到任何雲端服務。
         requestSupplementaryLexicon(completion: Self.lexiconHandler())
         bridgeObserver = DarwinObserver(.update) { [weak self] in self?.bridgeUpdated() }
         // 主 app 改了外觀 → 這把已經開著的鍵盤立刻套用（不必等下次 viewWillAppear）。
@@ -261,17 +259,123 @@ final class KeyboardViewController: UIInputViewController {
         noteKeyboardActivity()
     }
 
-    /// 地球鍵（換輸入法）：iOS 26 起 iPhone 的系統會在自訂鍵盤下方放一條地球＋聽寫列，再畫一顆就重複了；
-    /// iPad 沒有那條列（11-13 Micky：「iPad 沒有地球可以換輸入法」），語音面與打字面都要自己放。
-    /// `needsInputModeSwitchKey` 要等鍵盤出現後才準，所以每次出現都重算。
+    // 外螢幕的系統切換列可能被收起。兩種鍵盤都提供同一個系統長按選單。
     private func updateGlobeVisibility() {
-        let systemProvidesGlobe: Bool
-        if #available(iOS 26.0, *) { systemProvidesGlobe = !Self.isPad } else { systemProvidesGlobe = false }
-        let show = !systemProvidesGlobe && (Self.isPad || needsInputModeSwitchKey)
-        globeButton.isHidden = !show
+        let show = geometry.pad || geometry.expanded || geometry.compact || needsInputModeSwitchKey
+        if globeButton.isHidden == show {
+            globeButton.isHidden = !show
+            if !voicePositions.isEmpty { positionVoiceKeys() }
+        }
         typingView.inputModeController = self
-        typingView.showsGlobe = show && Self.isPad
-        typingView.showsDismiss = Self.isPad
+        typingView.showsGlobe = show
+        typingView.showsDismiss = geometry.pad
+        dismissButton.isHidden = !geometry.pad
+    }
+
+    private func updateHeight() {
+        let extra = answerCard.isHidden ? 0 : answerCardHeight?.constant ?? 0
+        let typing = surface == .zhuyin && !KeyboardPresence.hantUsesPinyin ? geometry.zhuyin : geometry.letters
+        heightConstraint?.constant = surface == .voice ? geometry.voice + extra : typing
+    }
+
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        guard let screen = view.window?.windowScene?.screen else { return }
+        let next = KeyboardGeometry(screen: screen.bounds.size, isPad: Self.isPad, closed: hingeClosed,
+                                    viewportWidth: view.bounds.width)
+        let split = TypingKeyboardLayout.split(width: view.bounds.width, screen: screen.bounds.size,
+                                               isPad: Self.isPad, closed: hingeClosed)
+        if next != geometry || split != splitKeyboard {
+            splitKeyboard = split
+            typingView.split = split
+            geometry = next
+            typingView.compactRows = next.compact
+            dismissModePicker()
+            positionVoiceKeys()
+            updateHeight()
+        }
+        let narrow = next.pad && view.bounds.width < 500
+        if narrowToolbar != narrow {
+            narrowToolbar = narrow
+            updateTopBar()
+            for button in [modeChip, returnChip] {
+                button.invalidateIntrinsicContentSize()
+            }
+            topBar.setNeedsLayout()
+        }
+        updateGlobeVisibility()
+    }
+
+    private func positionVoiceKeys() {
+        NSLayoutConstraint.deactivate(voicePositions)
+        let gap = KeyboardGeometry.keyGap
+        let row = KeyboardGeometry.keyHeight
+        // 保留原有的花朵寬高。分欄時花朵和提示一起移到左半邊。
+        let fraction: CGFloat = geometry.expanded ? 0.24 : 1.0 / 3
+        let half = TypingKeyboardLayout.displayHalfGap(scale: traitCollection.displayScale)
+        voicePositions = [
+            splitKeyboard ? micButton.trailingAnchor.constraint(equalTo: view.centerXAnchor, constant: -half)
+                          : micButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            splitKeyboard ? candidateBar.trailingAnchor.constraint(equalTo: view.centerXAnchor, constant: -half)
+                          : candidateBar.trailingAnchor.constraint(equalTo: layoutKey.leadingAnchor, constant: -6),
+            splitKeyboard ? candidatePanel.trailingAnchor.constraint(equalTo: view.centerXAnchor, constant: -half)
+                          : candidatePanel.trailingAnchor.constraint(equalTo: typingView.trailingAnchor),
+            micButton.centerYAnchor.constraint(equalTo: view.topAnchor, constant: geometry.center),
+            micButton.widthAnchor.constraint(equalTo: voiceGuide.widthAnchor, multiplier: fraction,
+                                             constant: geometry.expanded ? 8 : -(2 * Self.sideInset + 2 * gap) / 3),
+            micButton.heightAnchor.constraint(equalToConstant: geometry.recordHeight),
+            languageButton.trailingAnchor.constraint(equalTo: voiceGuide.trailingAnchor,
+                                                     constant: -Self.sideInset - (geometry.pad ? 44 : 0))
+        ]
+        if splitKeyboard {
+            voicePositions.append(transcriptPill.trailingAnchor.constraint(lessThanOrEqualTo: view.centerXAnchor, constant: -half))
+        }
+        func placeRow(_ keys: [UIButton], left: Bool, bottom: Bool) {
+            guard let first = keys.first, let last = keys.last else { return }
+            let edge = left ? first.leadingAnchor.constraint(equalTo: voiceGuide.leadingAnchor, constant: Self.sideInset)
+                            : last.trailingAnchor.constraint(equalTo: voiceGuide.trailingAnchor, constant: -Self.sideInset)
+            voicePositions.append(edge)
+            // 花朵保留原尺寸，左側兩排在剩下的空間均分。
+            if left && splitKeyboard {
+                voicePositions.append(last.trailingAnchor.constraint(equalTo: micButton.leadingAnchor, constant: -gap))
+            }
+            for (index, key) in keys.enumerated() {
+                voicePositions += [
+                    key.heightAnchor.constraint(equalToConstant: row),
+                    bottom ? key.bottomAnchor.constraint(equalTo: micButton.bottomAnchor)
+                           : key.topAnchor.constraint(equalTo: micButton.topAnchor)
+                ]
+                if left && splitKeyboard {
+                    if index > 0 { voicePositions.append(key.widthAnchor.constraint(equalTo: first.widthAnchor)) }
+                } else {
+                    voicePositions.append(key.widthAnchor.constraint(equalTo: micButton.widthAnchor,
+                                              multiplier: keys.count == 1 ? 1 : 0.5,
+                                              constant: keys.count == 1 ? 0 : -gap / 2))
+                }
+                if index > 0 {
+                    voicePositions.append(key.leadingAnchor.constraint(equalTo: first.trailingAnchor, constant: gap))
+                }
+            }
+        }
+        let keys = enabledTyping.map { $0 == .english ? englishButton : $0 == .hant ? hantButton : hansButton }
+        let rows = TypingSurfaces.voiceRows(keys, globe: globeButton.isHidden ? nil : globeButton, emoji: emojiButton)
+        // 外螢幕及 iPad 需要地球鍵，左側已滿時把笑臉移到工具列，保留每顆原有按鍵。
+        styleKey(emojiButton, toolbar: rows.emojiInToolbar)
+        let neighbor: UIView = rows.emojiInToolbar ? emojiButton : topBar
+        voicePositions.append(transcriptPill.trailingAnchor.constraint(lessThanOrEqualTo: neighbor.leadingAnchor, constant: -8))
+        if rows.emojiInToolbar {
+            voicePositions += [
+                emojiButton.trailingAnchor.constraint(equalTo: topBar.leadingAnchor, constant: -gap),
+                emojiButton.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
+                emojiButton.widthAnchor.constraint(equalToConstant: 44),
+                emojiButton.heightAnchor.constraint(equalTo: topBar.heightAnchor)
+            ]
+        }
+        placeRow(rows.top, left: true, bottom: false)
+        placeRow(rows.bottom, left: true, bottom: true)
+        placeRow([punctuationButton, deleteButton], left: false, bottom: false)
+        placeRow([spaceButton, returnButton], left: false, bottom: true)
+        NSLayoutConstraint.activate(voicePositions)
     }
 
     /// 收起鍵盤：先把組字區上屏、停掉錄音，再交給系統收。
@@ -288,8 +392,10 @@ final class KeyboardViewController: UIInputViewController {
     /// 不會套到鍵盤，鍵盤介面語言跟著**系統**走——這點在 App 的設定頁有誠實寫出來。
     private func applyAppearancePreference() {
         let style = AppearanceStore.current.interfaceStyle
-        guard overrideUserInterfaceStyle != style else { return }
-        overrideUserInterfaceStyle = style
+        // 跟隨系統時讓 iOS 的鍵盤材質直接透出，和底部系統列連成一片。
+        // 手動指定外觀時，避免相反色的宿主背景把文字吃掉。
+        view.backgroundColor = style == .unspecified ? .clear : .secondarySystemBackground
+        if overrideUserInterfaceStyle != style { overrideUserInterfaceStyle = style }
     }
 
     /// 系統深淺色切換（控制中心、太陽符號、自動排程）→ 現在就換，不用等鍵盤收起來再叫出來。
@@ -306,7 +412,7 @@ final class KeyboardViewController: UIInputViewController {
 
     /// 讀 textDocumentProxy（return 鍵、選取文字）一律等鍵盤真的出現之後：
     /// iOS 27.0.1 在 viewWillAppear 時 proxy 可能還掛著上一個輸入框已釋放的狀態，
-    /// 一讀 returnKeyType 就 SIGSEGV／doesNotRecognizeSelector（10-04、10-05 Micky 17PMX 0.2.7 兩次閃退，
+    /// 一讀 returnKeyType 就 SIGSEGV／doesNotRecognizeSelector（10-04、10-05 使用者 17PMX 0.2.7 兩次閃退，
     /// 都在 refreshContext ← viewWillAppear）。
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -340,6 +446,7 @@ final class KeyboardViewController: UIInputViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         layoutArc()
+        layoutHint()
     }
 
     override func textWillChange(_ textInput: UITextInput?) {
@@ -359,6 +466,7 @@ final class KeyboardViewController: UIInputViewController {
         if consumeOwnMutationCallback() { return }
         noteKeyboardActivity()
         HostAppResolver.harvest()
+        if modePicker?.accessibilityIdentifier == "utuvoPunctuationPicker" { dismissModePicker() }
         // Delegate notifications represent external host changes. Keep host text intact.
         abandonComposition()
         refreshContext()
@@ -369,6 +477,7 @@ final class KeyboardViewController: UIInputViewController {
         super.selectionDidChange(textInput)
         if consumeOwnMutationCallback() { return }
         HostAppResolver.harvest()
+        if modePicker?.accessibilityIdentifier == "utuvoPunctuationPicker" { dismissModePicker() }
         abandonComposition()
         refreshContext()
         rereadEnglishWord()
@@ -399,7 +508,7 @@ final class KeyboardViewController: UIInputViewController {
     /// 回呼是不是我們自己造成的文字變更。是→呼叫端可以略過重讀宿主的昂貴路徑。
     /// 否→照常走外部變更處理。
     /// 注意：這裡**不再**判斷換欄位。換欄位改由 `documentIdentifier` 在定稿時比對（Q3-repair2 ⑤），
-    /// 回呼次數猜不出來（整理中連按光球、同欄位移動游標都會誤判）。
+    /// 回呼次數猜不出來（整理中連按錄音鍵、同欄位移動游標都會誤判）。
     private func consumeOwnMutationCallback() -> Bool {
         guard ownMutationCallbacks > 0 else { return false }
         ownMutationCallbacks -= 1
@@ -436,8 +545,8 @@ final class KeyboardViewController: UIInputViewController {
         let preview = KeyboardMode.decide(selectedText: textDocumentProxy.selectedText,
                                           translateTarget: nil, preferred: preferredMode)
         // 「換行被當成送出」的提示留幾秒：宿主清空輸入框會觸發 textDidChange，別馬上蓋掉。
-        if newlineNoticeUntil.map({ $0 < Date() }) ?? true {
-            newlineNoticeUntil = nil
+        if hintNoticeUntil.map({ $0 < Date() }) ?? true {
+            hintNoticeUntil = nil
             setHint(preview.idleHint, error: false)
         }
         if case .edit = preview {
@@ -445,7 +554,7 @@ final class KeyboardViewController: UIInputViewController {
         } else {
             micButton.setTint(edit: false)
         }
-        if micButton.orb.phase != .processing { micButton.orb.phase = .idle }
+        if micButton.phase != .processing { micButton.phase = .idle }
     }
 
     // MARK: - Layout
@@ -458,7 +567,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func setupUI() {
-        let height = view.heightAnchor.constraint(equalToConstant: Self.voiceHeight)
+        let height = view.heightAnchor.constraint(equalToConstant: geometry.voice)
         height.priority = UILayoutPriority(999)
         height.isActive = true
         heightConstraint = height
@@ -469,10 +578,10 @@ final class KeyboardViewController: UIInputViewController {
         brandIcon.layer.cornerCurve = .continuous
         brandIcon.clipsToBounds = true
         brandLabel.text = "UTUVO Type"
-        brandLabel.font = .systemFont(ofSize: 17, weight: .bold)
+        brandLabel.font = .systemFont(ofSize: 15, weight: .semibold)
         brandLabel.textColor = .label
-        liveDot.backgroundColor = Self.brandOrange
-        liveDot.layer.cornerRadius = 4
+        liveDot.backgroundColor = Self.brandBlue
+        liveDot.layer.cornerRadius = 2
         liveDot.isHidden = true
         transcriptLabel.font = .systemFont(ofSize: 15, weight: .medium)
         transcriptLabel.textColor = .label
@@ -481,7 +590,7 @@ final class KeyboardViewController: UIInputViewController {
         // 字幕再長也是它讓位（截頭），不能去擠右上的語言徽章。
         transcriptLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         transcriptLabel.isHidden = true
-        settingsGlyph.tintColor = .secondaryLabel
+        settingsGlyph.tintColor = Self.hintColor
         settingsGlyph.contentMode = .scaleAspectFit
         let band = UIStackView(arrangedSubviews: [brandIcon, brandLabel, settingsGlyph, liveDot, transcriptLabel])
         band.axis = .horizontal
@@ -499,8 +608,8 @@ final class KeyboardViewController: UIInputViewController {
         settingsGlyph.accessibilityLabel = String(localized: "打開 UTUVO Type 設定")
         settingsGlyph.accessibilityIdentifier = "openAppSettings"
         NSLayoutConstraint.activate([
-            brandIcon.widthAnchor.constraint(equalToConstant: 28),
-            brandIcon.heightAnchor.constraint(equalToConstant: 28),
+            brandIcon.widthAnchor.constraint(equalToConstant: 24),
+            brandIcon.heightAnchor.constraint(equalToConstant: 24),
             // 頂列擠的時候齒輪不能被壓扁成一個點（11-14 加 ↩ 鍵後 iPhone 實測）。
             settingsGlyph.widthAnchor.constraint(equalToConstant: 18),
             settingsGlyph.heightAnchor.constraint(equalToConstant: 18),
@@ -510,28 +619,30 @@ final class KeyboardViewController: UIInputViewController {
             band.trailingAnchor.constraint(lessThanOrEqualTo: transcriptPill.trailingAnchor, constant: -8),
             band.centerYAnchor.constraint(equalTo: transcriptPill.centerYAnchor)
         ])
-        transcriptPill.layer.cornerRadius = 15
+        transcriptPill.layer.cornerRadius = 9
         transcriptPill.backgroundColor = .clear
 
-        // 提示（光球下方）
-        hintLabel.font = .systemFont(ofSize: 13)
-        hintLabel.textColor = .secondaryLabel
+        // 提示放在錄音鍵內，獨立保留旁白可讀的狀態文字
+        hintLabel.font = .systemFont(ofSize: 15, weight: .semibold)
+        hintLabel.textColor = Self.hintColor
         hintLabel.textAlignment = .center
-        hintLabel.numberOfLines = 2
+        hintLabel.numberOfLines = 0
+        hintLabel.adjustsFontSizeToFitWidth = true
+        hintLabel.minimumScaleFactor = 0.75
 
-        // 光球
+        // 錄音鍵
         micButton.addTarget(self, action: #selector(micTapped), for: .touchUpInside)
         let longPress = UILongPressGestureRecognizer(target: self, action: #selector(micLongPress(_:)))
         longPress.minimumPressDuration = 0.35
         longPress.cancelsTouchesInView = true
         micButton.addGestureRecognizer(longPress)
-        micButton.orb.levelProvider = { [weak self] in self?.levelChannel?.read() }
+        micButton.levelProvider = { [weak self] in self?.levelChannel?.read() }
 
         // 語言徽章（右上）
         var langConfig = UIButton.Configuration.plain()
-        langConfig.cornerStyle = .capsule
+        langConfig.titleTextAttributesTransformer = Self.keyFont
         langConfig.baseForegroundColor = .label
-        langConfig.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12)
+        langConfig.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 9, bottom: 0, trailing: 9)
         // 09-29 真機：徽章偶爾被擠窄，「繁中」折成直排兩行、按鈕變高（模擬器重現不出觸發點）。
         // 一律單行、不准被壓縮，寬高下限寫死在約束裡（見 activate 區塊）。
         langConfig.titleLineBreakMode = .byClipping
@@ -539,8 +650,9 @@ final class KeyboardViewController: UIInputViewController {
         languageButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         languageButton.setContentHuggingPriority(.required, for: .horizontal)
         languageButton.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
-        languageButton.showsMenuAsPrimaryAction = true
-        applyGlass(to: languageButton, radius: 17)
+        languageButton.accessibilityIdentifier = "utuvoLanguageChip"
+        languageButton.addAction(UIAction { [weak self] _ in self?.toggleLanguagePicker() }, for: .touchUpInside)
+        styleKey(languageButton, toolbar: true)
         updateLanguageButton()
 
         // 模式鍵／復原鍵／範圍鍵：頂列右邊同一個位置（見 NSLayoutConstraint.activate）。
@@ -552,28 +664,24 @@ final class KeyboardViewController: UIInputViewController {
                                             (cancelChip, String(localized: "取消"), "utuvoKeyboardCancel")] {
             var config = UIButton.Configuration.plain()
             config.title = title
-            config.cornerStyle = .capsule
             config.baseForegroundColor = .label
-            config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)
+            config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8)
             // 頂列按鈕都不能被字幕帶擠成兩行（語言徽章曾折成直排，09-29 真機）。
             config.titleLineBreakMode = .byClipping
-            config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attrs in
-                var a = attrs
-                a.font = .systemFont(ofSize: 13, weight: .semibold)
-                return a
-            }
+            config.titleTextAttributesTransformer = Self.keyFont
             button.configuration = config
-            button.setContentCompressionResistancePriority(.required, for: .horizontal)
+            button.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
+            button.titleLabel?.adjustsFontSizeToFitWidth = true
             button.setContentHuggingPriority(.required, for: .horizontal)
             button.accessibilityIdentifier = identifier
-            applyGlass(to: button, radius: 17)
+            styleKey(button, toolbar: true)
         }
         modeChip.accessibilityLabel = String(localized: "語音模式")
         returnChip.accessibilityLabel = String(localized: "開麥克風後回到哪個 App")
         returnChip.addAction(UIAction { [weak self] _ in self?.toggleReturnPicker() }, for: .touchUpInside)
         updateReturnChip()
         undoChip.accessibilityLabel = String(localized: "復原剛剛的改動")
-        // 點了展開模式面板（不是點一下循環）：四個模式一次列出、目前的標出來（10-15 Micky：「根本不知道我現在在哪個模式」）。
+        // 點了展開模式面板（不是點一下循環）：四個模式一次列出、目前的標出來（10-15 使用者：「根本不知道我現在在哪個模式」）。
         // 不用 UIMenu：鍵盤高度只放得下兩項，其餘要捲動才看得到。
         modeChip.addAction(UIAction { [weak self] _ in self?.toggleModePicker() }, for: .touchUpInside)
         updateModeChip()
@@ -590,7 +698,7 @@ final class KeyboardViewController: UIInputViewController {
 
         topBar.axis = .horizontal
         topBar.spacing = 6
-        topBar.alignment = .center
+        topBar.alignment = .fill
         topBar.translatesAutoresizingMaskIntoConstraints = false
         for v in [returnChip, modeChip, undoChip, paragraphChip, allChip, cancelChip] { topBar.addArrangedSubview(v) }
 
@@ -600,16 +708,11 @@ final class KeyboardViewController: UIInputViewController {
         answerCard.onCopy = { [weak self] in self?.copyAnswer() }
         answerCard.onClose = { [weak self] in self?.hideAnswerCard() }
 
-        // 左側直排：切打字版面（跟右側對稱）
+        // 左側按鍵：切打字版面（跟右側對稱）
         for (button, title, label, mode) in [(englishButton, "EN", String(localized: "英文鍵盤"), ModeSwitchView.Mode.english),
                                              (hantButton, "繁", String(localized: "注音鍵盤"), .zhuyin),
                                              (hansButton, "简", String(localized: "拼音鍵盤"), .pinyin)] {
-            configureRound(button, symbol: nil, title: title)
-            button.configuration?.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attrs in
-                var a = attrs
-                a.font = .systemFont(ofSize: 16, weight: .semibold)
-                return a
-            }
+            configureKey(button, title: title)
             button.accessibilityLabel = label
             button.accessibilityIdentifier = "utuvoSide-\(mode)"
             button.addAction(UIAction { [weak self] _ in
@@ -618,47 +721,41 @@ final class KeyboardViewController: UIInputViewController {
             }, for: .touchUpInside)
         }
 
-        // 右側直排：⌫／@／送出
-        configureRound(deleteButton, symbol: "delete.left")
-        configureRound(atButton, symbol: nil, title: "@")
+        configureKey(emojiButton, symbol: "face.smiling")
+        emojiButton.accessibilityIdentifier = "utuvoVoiceEmoji"
+        emojiButton.accessibilityLabel = "Emoji"
+        emojiButton.addAction(UIAction { [weak self] _ in self?.showEmojiPicker() }, for: .touchUpInside)
+
+        // 右側兩排：標點、刪除／空白、換行
+        configureKey(deleteButton, symbol: "delete.left")
+        deleteButton.accessibilityIdentifier = "utuvoVoiceDelete"
+        configureKey(punctuationButton, symbol: nil, title: String(localized: "標點"))
+        punctuationButton.accessibilityIdentifier = "utuvoPunctuation"
+        punctuationButton.accessibilityLabel = String(localized: "標點符號")
+        configureKey(spaceButton, symbol: nil, title: String(localized: "空白"))
+        spaceButton.accessibilityIdentifier = "utuvoVoiceSpace"
         deleteButton.addTarget(self, action: #selector(backspace), for: .touchUpInside)
         let deleteHold = UILongPressGestureRecognizer(target: self, action: #selector(deleteLongPress(_:)))
         deleteHold.minimumPressDuration = 0.4
         deleteButton.addGestureRecognizer(deleteHold)
-        atButton.addTarget(self, action: #selector(insertAt), for: .touchUpInside)
+        spaceButton.addAction(UIAction { [weak self] _ in self?.insertVoiceKey(" ") }, for: .touchUpInside)
+        punctuationButton.addAction(UIAction { [weak self] _ in self?.showPunctuationPicker() }, for: .touchUpInside)
 
-        var returnConfig = UIButton.Configuration.plain()
-        returnConfig.cornerStyle = .capsule
-        returnConfig.baseForegroundColor = Self.brandOrange
-        returnConfig.title = String(localized: "換行")
-        returnConfig.contentInsets = .zero
-        returnConfig.titleLineBreakMode = .byClipping
-        returnButton.configuration = returnConfig
-        setReturnTitle(String(localized: "換行"))
-        applyGlass(to: returnButton, radius: Self.sideKey / 2)
+        configureKey(returnButton, title: String(localized: "換行"))
         returnButton.addTarget(self, action: #selector(insertNewline), for: .touchUpInside)
         let returnHold = UILongPressGestureRecognizer(target: self, action: #selector(returnLongPress(_:)))
         returnHold.minimumPressDuration = 0.45
         returnButton.addGestureRecognizer(returnHold)
         returnButton.accessibilityHint = String(localized: "按住：只換行，不送出")
 
-        if Self.isPad {
-            // iPad：跟左欄 EN／繁／简 同一種圓鈕，排在它們下面。
-            configureRound(globeButton, symbol: "globe")
-        } else {
-            var globeConfig = UIButton.Configuration.plain()
-            globeConfig.image = UIImage(systemName: "globe")
-            globeConfig.baseForegroundColor = .label
-            globeConfig.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 20, weight: .regular)
-            globeButton.configuration = globeConfig
-        }
+        configureKey(globeButton, symbol: "globe")
         globeButton.accessibilityLabel = String(localized: "下一個鍵盤")
         globeButton.accessibilityIdentifier = Self.globeIdentifier
         globeButton.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
         updateGlobeVisibility()
 
-        // 11-18 Micky：iPad 鍵盤佔太大畫面，要一顆按了就收起來的鍵。iPhone 系統鍵盤沒有這顆（往下滑收），不加。
-        configureRound(dismissButton, symbol: "keyboard.chevron.compact.down")
+        // 11-18 使用者：iPad 鍵盤佔太大畫面，要一顆按了就收起來的鍵。iPhone 系統鍵盤沒有這顆（往下滑收），不加。
+        configureKey(dismissButton, symbol: "keyboard.chevron.compact.down")
         dismissButton.accessibilityLabel = String(localized: "收起鍵盤")
         dismissButton.accessibilityIdentifier = Self.dismissIdentifier
         dismissButton.addTarget(self, action: #selector(dismissKeyboardTapped), for: .touchUpInside)
@@ -666,10 +763,13 @@ final class KeyboardViewController: UIInputViewController {
 
         rebuildArc()
 
+        // 鍵盤透過系統跨行程接收觸控。整片使用同一層極淡的底色，讓花瓣間的透明處也能長按。
+        voiceContainer.backgroundColor = UIColor.systemBackground.withAlphaComponent(0.02)
+        voiceContainer.accessibilityIdentifier = "utuvoVoiceSurface"
         voiceContainer.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(voiceContainer)
         for v in [transcriptPill, micButton, hintLabel, languageButton, topBar, answerCard, englishButton, hantButton, hansButton,
-                  deleteButton, atButton, returnButton, globeButton, dismissButton] {
+                  emojiButton, deleteButton, punctuationButton, spaceButton, returnButton, globeButton, dismissButton] {
             v.translatesAutoresizingMaskIntoConstraints = false
             voiceContainer.addSubview(v)
         }
@@ -685,13 +785,10 @@ final class KeyboardViewController: UIInputViewController {
             voiceGuide.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor),
             guideFullWidth,
         ])
-        if Self.isPad {
-            voiceGuide.widthAnchor.constraint(lessThanOrEqualToConstant: Self.voiceMaxWidthOnPad).isActive = true
-        }
+        voiceGuide.widthAnchor.constraint(lessThanOrEqualToConstant: 1080).isActive = true
 
         NSLayoutConstraint.activate([
             transcriptPill.leadingAnchor.constraint(equalTo: voiceGuide.leadingAnchor, constant: Self.sideInset),
-            transcriptPill.trailingAnchor.constraint(lessThanOrEqualTo: topBar.leadingAnchor, constant: -8),
             voiceContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             voiceContainer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             voiceContainer.topAnchor.constraint(equalTo: view.topAnchor),
@@ -699,22 +796,16 @@ final class KeyboardViewController: UIInputViewController {
             transcriptPill.topAnchor.constraint(equalTo: view.topAnchor, constant: 8),
             transcriptPill.heightAnchor.constraint(equalToConstant: 36),
 
-            micButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            micButton.centerYAnchor.constraint(equalTo: view.topAnchor, constant: Self.orbCenterY),
-            micButton.widthAnchor.constraint(equalToConstant: Self.orbSize),
-            micButton.heightAnchor.constraint(equalToConstant: Self.orbSize),
+            hintLabel.centerXAnchor.constraint(equalTo: micButton.centerXAnchor),
+            hintTop, hintBottom, hintWidth,
 
-            hintLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            hintLabel.topAnchor.constraint(equalTo: micButton.bottomAnchor, constant: 8),
-            hintLabel.leadingAnchor.constraint(greaterThanOrEqualTo: voiceGuide.leadingAnchor, constant: 84),
-            hintLabel.trailingAnchor.constraint(lessThanOrEqualTo: voiceGuide.trailingAnchor, constant: -84),
-
-            languageButton.trailingAnchor.constraint(equalTo: voiceGuide.trailingAnchor, constant: -Self.sideInset),
+            dismissButton.trailingAnchor.constraint(equalTo: voiceGuide.trailingAnchor, constant: -Self.sideInset),
+            dismissButton.centerYAnchor.constraint(equalTo: transcriptPill.centerYAnchor),
             languageButton.centerYAnchor.constraint(equalTo: transcriptPill.centerYAnchor),
             languageButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 56),
             languageButton.heightAnchor.constraint(equalToConstant: 34),
 
-            topBar.trailingAnchor.constraint(equalTo: languageButton.leadingAnchor, constant: -8),
+            topBar.trailingAnchor.constraint(equalTo: languageButton.leadingAnchor, constant: -6),
             topBar.centerYAnchor.constraint(equalTo: transcriptPill.centerYAnchor),
             topBar.heightAnchor.constraint(equalToConstant: 34),
 
@@ -723,44 +814,10 @@ final class KeyboardViewController: UIInputViewController {
             answerCard.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -8),
             answerCardHeightAnchor(),
 
-            hantButton.leadingAnchor.constraint(equalTo: voiceGuide.leadingAnchor, constant: Self.sideInset),
-            sideCenterY[.hant]!,
-            sideCenterY[.english]!,
-            sideCenterY[.hans]!,
-
-            deleteButton.trailingAnchor.constraint(equalTo: voiceGuide.trailingAnchor, constant: -Self.sideInset),
-            deleteButton.centerYAnchor.constraint(equalTo: micButton.centerYAnchor, constant: -Self.sideStep),
-            deleteButton.widthAnchor.constraint(equalToConstant: Self.sideKey),
-            deleteButton.heightAnchor.constraint(equalToConstant: Self.sideKey),
-            atButton.centerXAnchor.constraint(equalTo: deleteButton.centerXAnchor),
-            atButton.centerYAnchor.constraint(equalTo: micButton.centerYAnchor),
-            atButton.widthAnchor.constraint(equalToConstant: Self.sideKey),
-            atButton.heightAnchor.constraint(equalToConstant: Self.sideKey),
-            returnButton.centerXAnchor.constraint(equalTo: deleteButton.centerXAnchor),
-            returnButton.centerYAnchor.constraint(equalTo: micButton.centerYAnchor, constant: Self.sideStep),
-            returnButton.widthAnchor.constraint(equalToConstant: Self.sideKey),
-            returnButton.heightAnchor.constraint(equalToConstant: Self.sideKey),
-
+            dismissButton.widthAnchor.constraint(equalToConstant: 38),
+            dismissButton.heightAnchor.constraint(equalToConstant: 34)
         ])
-        if Self.isPad {
-            NSLayoutConstraint.activate([
-                globeButton.centerXAnchor.constraint(equalTo: hantButton.centerXAnchor),
-                globeButton.centerYAnchor.constraint(equalTo: micButton.centerYAnchor, constant: Self.sideStep * 2),
-                globeButton.widthAnchor.constraint(equalToConstant: Self.sideKey),
-                globeButton.heightAnchor.constraint(equalToConstant: Self.sideKey),
-                dismissButton.centerXAnchor.constraint(equalTo: deleteButton.centerXAnchor),
-                dismissButton.centerYAnchor.constraint(equalTo: micButton.centerYAnchor, constant: Self.sideStep * 2),
-                dismissButton.widthAnchor.constraint(equalToConstant: Self.sideKey),
-                dismissButton.heightAnchor.constraint(equalToConstant: Self.sideKey),
-            ])
-        } else {
-            NSLayoutConstraint.activate([
-                globeButton.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
-                globeButton.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -10),
-                globeButton.widthAnchor.constraint(equalToConstant: 40),
-                globeButton.heightAnchor.constraint(equalToConstant: 40),
-            ])
-        }
+        positionVoiceKeys()
         setHint(KeyboardMode.dictate.idleHint, error: false)
         updateTopBar()
         #if DEBUG
@@ -774,11 +831,18 @@ final class KeyboardViewController: UIInputViewController {
                 let delay = parts.count > 1 ? Double(parts[1]) ?? 3.0 : 3.0
                 switch parts[0] {
                 case "recording":
-                    self.micButton.orb.debugSyntheticVoice = true
+                    self.micButton.debugSyntheticVoice = true
                     self.setRecordingAppearance(true)
-                    self.showTranscript(Locale.preferredLanguages.first?.hasPrefix("zh-Hans") == true
-                                        ? "明天下午三点在录音室对 Atmos 母带，记得带" : "明天下午三點在錄音室對 Atmos 母帶，記得帶")
+                    let interface = Locale.preferredLanguages.first ?? ""
+                    self.showTranscript(interface.hasPrefix("en") ? "Atmos master check tomorrow at three, bring the"
+                                        : interface.hasPrefix("zh-Hans") ? "明天下午三点在录音室对 Atmos 母带，记得带"
+                                        : "明天下午三點在錄音室對 Atmos 母帶，記得帶")
                     self.setHint(KeyboardMode.dictate.recordingHint, error: false)
+                    // 擺拍沒有真的在錄（isRecording 是 false），輸入框一連上提示和品牌字就會被改回待機：再擺一次。
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                        self.setHint(KeyboardMode.dictate.recordingHint, error: false)
+                        self.brandLabel.isHidden = true
+                    }
                 case "flow":
                     // 走真正的 handle()：兩段即時字幕（不該進輸入框）→ 3 秒後定稿（只進一次）。
                     self.activeCommandID = UUID()
@@ -786,7 +850,7 @@ final class KeyboardViewController: UIInputViewController {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.handle(.partial("記得帶耳機和硬碟"), recording: true) }
                     DispatchQueue.main.asyncAfter(deadline: .now() + delay) { self.handle(.final("記得帶耳機和硬碟", translated: nil), recording: false) }
                 case "finishing":
-                    // 講完進「整理中…」、主 app 的定稿還沒回來（R1-1：這時再按光球，上一句要先貼上）。
+                    // 講完進「整理中…」、主 app 的定稿還沒回來（R1-1：這時再按錄音鍵，上一句要先貼上）。
                     self.activeCommandID = UUID()
                     self.handle(.partial("上一句要留下"), recording: true)
                     self.stopRecognition()
@@ -798,6 +862,9 @@ final class KeyboardViewController: UIInputViewController {
                     self.setArcVisible(true)
                     self.highlightPick(2)
                     self.setHint(String(localized: "滑到語言，放開就翻譯；放開在別處取消"), error: false)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                        self.setHint(String(localized: "滑到語言，放開就翻譯；放開在別處取消"), error: false)
+                    }
                 default: break
                 }
             }
@@ -808,7 +875,6 @@ final class KeyboardViewController: UIInputViewController {
     /// 長按翻譯弧上的語言點：照使用者在主 app 選的語言（1–5 個）重建。frame 在 layoutArc() 算。
     private var arcCodes: [String] = []
     /// 弧上「＋語言」展開的鍵盤內語言清單。
-    private var languageChooser: UIView?
 
     private func rebuildArc() {
         // 最後一格永遠是「＋語言」（工單 ios-C 第 5 點）：鍵盤無法直接開 App 頁面，
@@ -828,25 +894,35 @@ final class KeyboardViewController: UIInputViewController {
         for (index, code) in codes.enumerated() {
             let isAdd = code == Self.addLanguageArcCode
             let dot = UIView()
-            dot.layer.cornerRadius = 22
-            applyGlass(to: dot, radius: 22, fallback: .secondarySystemFill)
+            dot.layer.cornerRadius = 9
+            dot.backgroundColor = Self.keyBackground
             dot.isHidden = true
             dot.tag = index
             let label = UILabel()
-            label.text = isAdd ? String(localized: "＋語言")
-                               : (TranslationTarget.all.first { $0.code == code }?.displayName ?? code)
-            label.font = .systemFont(ofSize: isAdd ? 13 : 11, weight: .semibold)
-            label.textColor = isAdd ? Self.brandOrange : .label
+            let name = isAdd ? String(localized: "＋語言")
+                             : (TranslationTarget.all.first { $0.code == code }?.displayName ?? code)
+            // 英文名比格子寬（Traditional Chinese）：折兩行、縮到最寬的一行放得下，不要截成「Tradition…」。
+            // 小字的字距比較寬，不能照比例算，要用該字級實際量。
+            let lines = ArcLabel.lines(name)
+            func font(_ size: CGFloat) -> UIFont { .systemFont(ofSize: size, weight: .semibold) }
+            func fits(_ size: CGFloat) -> Bool {
+                lines.allSatisfy { ($0 as NSString).size(withAttributes: [.font: font(size)]).width <= 40 }
+            }
+            let base: CGFloat = isAdd ? 13 : 11
+            let size = stride(from: base, through: 6.5, by: -0.25).first(where: fits) ?? 6.5
+            label.text = lines.joined(separator: "\n")
+            label.accessibilityLabel = name
+            label.numberOfLines = lines.count
+            label.font = font(size)
+            label.textColor = .label
             label.textAlignment = .center
-            label.adjustsFontSizeToFitWidth = true
-            label.minimumScaleFactor = 0.6
             dot.accessibilityIdentifier = isAdd ? "translateArcAddLanguage" : "translateArcTarget\(index)"
             dot.addSubview(label)
             label.translatesAutoresizingMaskIntoConstraints = false
             NSLayoutConstraint.activate([
                 label.centerXAnchor.constraint(equalTo: dot.centerXAnchor),
                 label.centerYAnchor.constraint(equalTo: dot.centerYAnchor),
-                label.widthAnchor.constraint(lessThanOrEqualTo: dot.widthAnchor, constant: -6)
+                label.widthAnchor.constraint(lessThanOrEqualTo: dot.widthAnchor, constant: -3)
             ])
             pickerDots.append(dot)
             pickerLabels.append(label)
@@ -858,106 +934,278 @@ final class KeyboardViewController: UIInputViewController {
     /// 弧上「＋語言」那一格的假代碼（不是真的語言代碼，不會跟 `TranslationTarget.code` 撞）。
     static let addLanguageArcCode = "__add__"
 
-    /// 語言點沿光球上方弧線排列：從 158° 到 22°（左上到右上），半徑 arcRadius。
+    /// 固定水平間距，縮短上弧時六個語言點仍可分開，選取放大也不相碰。
     private func layoutArc() {
-        let center = CGPoint(x: view.bounds.midX, y: Self.orbCenterY)
-        let count = pickerDots.count
-        guard count > 0 else { return }
-        if count == 1 {
-            pickerDots[0].bounds = CGRect(x: 0, y: 0, width: 44, height: 44)
-            pickerDots[0].center = CGPoint(x: center.x, y: center.y - Self.arcRadius)
-            return
-        }
-        // 語言少時弧收窄，點不要散到兩端。
-        let spread = min(136.0, 34.0 * Double(count - 1))
-        let start = 90 + spread / 2, end = 90 - spread / 2
-        for (i, dot) in pickerDots.enumerated() {
-            let deg = start + (end - start) * Double(i) / Double(count - 1)
-            let rad = deg * .pi / 180
-            let p = CGPoint(x: center.x + CGFloat(cos(rad)) * Self.arcRadius, y: center.y - CGFloat(sin(rad)) * Self.arcRadius)
+        let center = splitKeyboard ? (view.bounds.midX - TypingKeyboardLayout.halfGap) / 2 : view.bounds.midX
+        for (index, dot) in pickerDots.enumerated() {
+            let x = (CGFloat(index) - CGFloat(pickerDots.count - 1) / 2) * 50
+            let y = geometry.center - geometry.radius + 42 * pow(x / 125, 2)
             dot.bounds = CGRect(x: 0, y: 0, width: 44, height: 44)
-            dot.center = p
+            dot.center = CGPoint(x: center + x, y: y)
         }
     }
 
-    private func configureRound(_ button: UIButton, symbol: String?, title: String? = nil) {
+    private static let keyFont = UIConfigurationTextAttributesTransformer { attributes in
+        var result = attributes
+        result.font = .systemFont(ofSize: 15, weight: .semibold)
+        return result
+    }
+
+    private func configureKey(_ button: UIButton, symbol: String? = nil, title: String? = nil) {
         var config = UIButton.Configuration.plain()
-        config.cornerStyle = .capsule
         config.baseForegroundColor = .label
-        // 圓鈕很小：內距歸零、標題不換行（「EN」曾被擠成兩行）。
         config.contentInsets = .zero
         config.titleLineBreakMode = .byClipping
-        if let symbol {
-            config.image = UIImage(systemName: symbol)
-            config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 18, weight: .regular)
-        } else {
-            config.title = title
-        }
+        config.titleTextAttributesTransformer = Self.keyFont
+        config.image = symbol.flatMap { UIImage(systemName: $0) }
+        config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 17, weight: .medium)
+        config.title = title
         button.configuration = config
-        button.titleLabel?.font = .systemFont(ofSize: 20, weight: .medium)
-        applyGlass(to: button, radius: Self.sideKey / 2)
+        button.titleLabel?.adjustsFontSizeToFitWidth = true
+        styleKey(button)
     }
 
-    /// iOS 26 Liquid Glass；以下退回系統填色。玻璃層墊在按鈕最底下，不吃觸控。
-    private func applyGlass(to target: UIView, radius: CGFloat, fallback: UIColor = .tertiarySystemFill) {
-        if #available(iOS 26.0, *) {
-            let glass = UIGlassEffect()
-            glass.isInteractive = target is UIControl
-            let effectView = UIVisualEffectView(effect: glass)
-            effectView.isUserInteractionEnabled = false
-            effectView.layer.cornerRadius = radius
-            effectView.clipsToBounds = true
-            effectView.translatesAutoresizingMaskIntoConstraints = false
-            target.insertSubview(effectView, at: 0)
-            NSLayoutConstraint.activate([
-                effectView.leadingAnchor.constraint(equalTo: target.leadingAnchor),
-                effectView.trailingAnchor.constraint(equalTo: target.trailingAnchor),
-                effectView.topAnchor.constraint(equalTo: target.topAnchor),
-                effectView.bottomAnchor.constraint(equalTo: target.bottomAnchor)
-            ])
-        } else {
-            target.backgroundColor = fallback
-            target.layer.cornerRadius = radius
-            target.clipsToBounds = true
+    private static let keyBackground = UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(white: 0.29, alpha: 1) : .white
+    }
+
+    private func styleKey(_ button: UIButton, toolbar: Bool = false) {
+        button.configuration?.cornerStyle = .fixed
+        button.configuration?.background.cornerRadius = 9
+        button.layer.cornerCurve = .continuous
+        button.layer.cornerRadius = 9
+        button.layer.masksToBounds = true
+        button.configurationUpdateHandler = { key in
+            if key.isHighlighted {
+                key.backgroundColor = .systemFill
+            } else {
+                key.backgroundColor = toolbar ? .quaternarySystemFill : Self.keyBackground
+            }
         }
     }
 
     private func updateLanguageButton() {
         let current = language
         languageButton.configuration?.title = current.shortLabel
-        languageButton.menu = UIMenu(children: DictationLanguage.allCases.map { lang in
-            UIAction(title: lang.localizedName(zh: true), state: lang == current ? .on : .off) { [weak self] _ in
+    }
+
+    // 標點和 Emoji 都沿用鍵盤高度，保留回答卡及系統切換列。
+    private func symbolGrid(_ id: String) -> (UIVisualEffectView, UIStackView, [UIStackView]) {
+        let panel = UIVisualEffectView(effect: UIBlurEffect(style: .systemThickMaterial))
+        panel.accessibilityIdentifier = id
+        panel.clipsToBounds = true
+        panel.layer.cornerRadius = 18
+        panel.translatesAutoresizingMaskIntoConstraints = false
+        let grid = UIStackView()
+        grid.axis = .vertical
+        grid.distribution = .fillEqually
+        grid.spacing = 3
+        grid.translatesAutoresizingMaskIntoConstraints = false
+        let rows = (0..<3).map { _ in
+            let row = UIStackView()
+            row.distribution = .fillEqually
+            row.spacing = 3
+            grid.addArrangedSubview(row)
+            return row
+        }
+        return (panel, grid, rows)
+    }
+
+    // 選完保持開啟，可連續輸入。只在打開選單時建立按鍵，換分類沿用同一組。
+    private func showEmojiPicker() {
+        dismissModePicker()
+        Haptics.selection()
+        let (panel, grid, rows) = symbolGrid("utuvoEmojiPicker")
+        let pages = [
+            ("face.smiling", String(localized: "表情"), "😀😂🥹😍🥰😘🤣😊😎🥳😅😭😡🤔"),
+            ("hand.thumbsup", String(localized: "手勢"), "👍👏🙏🫶👌🤝💪✌️👋🙌🤞👊🤟👎"),
+            ("heart", String(localized: "愛心"), "❤️🧡💛💚💙💜🩷🩵🤍🖤💕💖💔❤️‍🔥"),
+            ("pawprint", String(localized: "動物與自然"), "🐶🐱🐰🐻🐼🐣🦊🌸🌹🌻🍀🌈☀️🌙"),
+            ("gift", String(localized: "慶祝與物品"), "🎉🎂🎁🥂🍻☕️🍰🔥✨⭐️💯✅🎵🎤")
+        ]
+        let glyphs = (0..<14).map { i in
+            let key = UIButton(type: .custom)
+            key.accessibilityIdentifier = "utuvoEmoji-\(i)"
+            key.titleLabel?.font = .systemFont(ofSize: 26)
+            key.layer.cornerRadius = 9
+            key.backgroundColor = Self.keyBackground
+            key.clipsToBounds = true
+            key.setTitleColor(.label, for: .normal)
+            key.setTitleColor(.secondaryLabel, for: .highlighted)
+            key.addAction(UIAction { [weak self, weak key] _ in
+                guard let emoji = key?.currentTitle else { return }
+                self?.insertVoiceKey(emoji)
+            }, for: .touchUpInside)
+            rows[i / 7].addArrangedSubview(key)
+            return key
+        }
+        let controls = rows[2]
+        func control(_ id: String, _ symbol: String, _ label: String) -> UIButton {
+            let key = UIButton(type: .system)
+            key.setImage(UIImage(systemName: symbol), for: .normal)
+            key.accessibilityIdentifier = id
+            key.accessibilityLabel = label
+            key.tintColor = .label
+            key.layer.cornerRadius = 9
+            key.backgroundColor = .secondarySystemFill
+            controls.addArrangedSubview(key)
+            return key
+        }
+        func select(_ page: Int, in bar: UIStackView) {
+            for (key, glyph) in zip(glyphs, pages[page].2) {
+                key.setTitle(String(glyph), for: .normal)
+            }
+            for (i, tab) in bar.arrangedSubviews.prefix(pages.count).enumerated() {
+                tab.backgroundColor = i == page ? Self.brandBlue : .secondarySystemFill
+                tab.tintColor = i == page ? .white : .label
+                if i == page { tab.accessibilityTraits.insert(.selected) }
+                else { tab.accessibilityTraits.remove(.selected) }
+            }
+        }
+        for (i, page) in pages.enumerated() {
+            let tab = control("utuvoEmojiPage-\(i)", page.0, page.1)
+            tab.addAction(UIAction { [weak controls] _ in
+                guard let controls else { return }
+                select(i, in: controls)
+            }, for: .touchUpInside)
+        }
+        let delete = control("utuvoEmojiDelete", "delete.left", String(localized: "刪除"))
+        delete.addTarget(self, action: #selector(backspace), for: .touchUpInside)
+        let close = control("utuvoCloseEmoji", "xmark", String(localized: "關閉"))
+        close.addAction(UIAction { [weak self] _ in self?.dismissModePicker() }, for: .touchUpInside)
+        select(0, in: controls)
+        presentPicker(panel, stack: grid, fullHeight: true)
+    }
+
+    private func showPunctuationPicker() {
+        dismissModePicker()
+        Haptics.selection()
+        let (panel, grid, rows) = symbolGrid("utuvoPunctuationPicker")
+        func key(_ id: String, _ title: String, row: Int, control: Bool = true) -> UIButton {
+            let button = UIButton(type: .custom)
+            button.accessibilityIdentifier = id
+            button.setTitle(title, for: .normal)
+            button.setTitleColor(.label, for: .normal)
+            button.setTitleColor(.tertiaryLabel, for: .disabled)
+            button.setTitleColor(.secondaryLabel, for: .highlighted)
+            button.titleLabel?.font = .systemFont(ofSize: control ? 14 : 22, weight: .medium)
+            button.titleLabel?.adjustsFontSizeToFitWidth = true
+            button.backgroundColor = control ? .secondarySystemFill : Self.keyBackground
+            button.layer.cornerRadius = 10
+            rows[row].addArrangedSubview(button)
+            return button
+        }
+
+        let wide = ["，", "。", "、", "？", "！", "：", "；", "「", "」", "（", "）", "…", "—", "～", "@"]
+        let narrow = [",", ".", "?", "!", ":", ";", "'", "\"", "(", ")", "-", "/", "_", "#", "@"]
+        let previous = textDocumentProxy.documentContextBeforeInput?.last
+        let replace = key("utuvoReplaceMark", String(localized: "替換"), row: 2)
+        replace.isEnabled = previous?.isPunctuation == true && textDocumentProxy.selectedText?.isEmpty != false
+        replace.addAction(UIAction { [weak replace] _ in
+            guard let replace else { return }
+            replace.isSelected.toggle()
+            replace.backgroundColor = replace.isSelected ? Self.brandBlue : .secondarySystemFill
+            replace.setTitleColor(.white, for: .selected)
+            Haptics.selection()
+        }, for: .touchUpInside)
+
+        let page = key("utuvoMarkPage", "", row: 2)
+        let close = key("utuvoCloseMarks", "", row: 2)
+        close.setImage(UIImage(systemName: "xmark"), for: .normal)
+        close.tintColor = .label
+        close.accessibilityLabel = String(localized: "關閉")
+        close.addAction(UIAction { [weak self] _ in self?.dismissModePicker() }, for: .touchUpInside)
+        let marks = wide.indices.map { index in
+            let button = key("utuvoMark-\(index)", "", row: index / 6, control: false)
+            button.addAction(UIAction { [weak self, weak button] _ in
+                guard let self, let mark = button?.currentTitle else { return }
+                self.dismissModePicker()
+                if replace.isSelected {
+                    // 游標或選取範圍變動後，不能依照開啟時的狀態刪字。
+                    guard let previous, self.textDocumentProxy.selectedText?.isEmpty != false,
+                          self.textDocumentProxy.documentContextBeforeInput?.last == previous else { return }
+                    self.releaseOwnership()
+                    self.deleteBackward()
+                }
+                self.insertVoiceKey(mark)
+            }, for: .touchUpInside)
+            return button
+        }
+        func display(_ halfWidth: Bool, on page: UIButton) {
+            for (button, mark) in zip(marks, halfWidth ? narrow : wide) {
+                button.setTitle(mark, for: .normal)
+            }
+            page.setTitle(halfWidth ? String(localized: "全形") : String(localized: "半形"), for: .normal)
+        }
+        var halfWidth = language == .englishUS || language == .korean
+        display(halfWidth, on: page)
+        page.addAction(UIAction { [weak page] _ in
+            guard let page else { return }
+            halfWidth.toggle()
+            display(halfWidth, on: page)
+        }, for: .touchUpInside)
+        presentPicker(panel, stack: grid, fullHeight: true)
+    }
+
+    // UIMenu 的五個語言原本會超出 extension 邊界。用兩列，狹窄的鍵盤也不用捲。
+    private func toggleLanguagePicker() {
+        let wasOpen = modePicker?.accessibilityIdentifier == "utuvoLanguagePicker"
+        dismissModePicker()
+        guard !wasOpen else { return }
+        let panel = UIVisualEffectView(effect: UIBlurEffect(style: .systemThickMaterial))
+        panel.accessibilityIdentifier = "utuvoLanguagePicker"
+        panel.clipsToBounds = true
+        panel.layer.cornerRadius = 18
+        panel.translatesAutoresizingMaskIntoConstraints = false
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.distribution = .fillEqually
+        stack.spacing = 4
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        var row = UIStackView()
+        for (i, lang) in DictationLanguage.allCases.enumerated() {
+            if i % 3 == 0 {
+                row = UIStackView()
+                row.distribution = .fillEqually
+                row.spacing = 4
+                stack.addArrangedSubview(row)
+            }
+            let selected = lang == language
+            var config = UIButton.Configuration.plain()
+            config.title = lang.localizedName(zh: true)
+            config.baseForegroundColor = .label
+            config.background.backgroundColor = selected ? Self.brandBlue.withAlphaComponent(0.14) : UIColor.label.withAlphaComponent(0.05)
+            config.background.cornerRadius = 12
+            config.contentInsets = .init(top: 0, leading: 3, bottom: 0, trailing: 3)
+            if selected { config.image = UIImage(systemName: "checkmark") }
+            let button = UIButton(configuration: config)
+            button.titleLabel?.adjustsFontSizeToFitWidth = true
+            button.titleLabel?.minimumScaleFactor = 0.7
+            button.titleLabel?.numberOfLines = 1
+            button.accessibilityIdentifier = "utuvoLanguage-\(lang.rawValue)"
+            if selected { button.accessibilityTraits.insert(.selected) }
+            button.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
-                if lang != current { UIFeedback.tap() }
+                if lang != self.language { UIFeedback.tap() }
                 self.language = lang
                 self.updateLanguageButton()
-            }
-        })
+                self.dismissModePicker()
+            }, for: .touchUpInside)
+            row.addArrangedSubview(button)
+        }
+        presentPicker(panel, stack: stack)
     }
 
     // MARK: - 打字模式
 
     private func setupTypingSurface() {
-        for b in [englishButton, hantButton, hansButton] where b !== hantButton {
-            NSLayoutConstraint.activate([
-                b.centerXAnchor.constraint(equalTo: hantButton.centerXAnchor),
-                b.widthAnchor.constraint(equalToConstant: Self.sideKey),
-                b.heightAnchor.constraint(equalToConstant: Self.sideKey),
-            ])
-        }
-        NSLayoutConstraint.activate([
-            hantButton.widthAnchor.constraint(equalToConstant: Self.sideKey),
-            hantButton.heightAnchor.constraint(equalToConstant: Self.sideKey),
-        ])
-
-        // 打字區頂列：小光球（回語音）＋候選列＋版面循環鍵
-        // 回語音：橘色麥克風＋「語音」字樣的玻璃膠囊（原本只有小光球圖示，真機回報看不出是回語音的鈕）。
+        // 打字區保留相同的錄音鍵與版面鍵樣式。
         var voiceConfig = UIButton.Configuration.plain()
         voiceConfig.image = UIImage(systemName: "mic.fill")
         voiceConfig.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
         voiceConfig.imagePadding = 4
         voiceConfig.title = String(localized: "語音")
-        voiceConfig.baseForegroundColor = Self.brandOrange
+        voiceConfig.baseForegroundColor = .label
         voiceConfig.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 12)
         voiceConfig.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attrs in
             var a = attrs
@@ -965,13 +1213,13 @@ final class KeyboardViewController: UIInputViewController {
             return a
         }
         voiceKey.configuration = voiceConfig
-        applyGlass(to: voiceKey, radius: 17)
+        styleKey(voiceKey)
         voiceKey.accessibilityLabel = String(localized: "語音")
         voiceKey.addAction(UIAction { [weak self] _ in
             Haptics.selection()
             self?.setSurface(.voice, animated: true)
         }, for: .touchUpInside)
-        configureRound(layoutKey, symbol: nil, title: "EN")
+        configureKey(layoutKey, symbol: nil, title: "EN")
         layoutKey.configuration?.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attrs in
             var a = attrs
             a.font = .systemFont(ofSize: 15, weight: .semibold)
@@ -1012,7 +1260,6 @@ final class KeyboardViewController: UIInputViewController {
             layoutKey.widthAnchor.constraint(equalToConstant: 44),
             layoutKey.heightAnchor.constraint(equalToConstant: 34),
             candidateBar.leadingAnchor.constraint(equalTo: voiceKey.trailingAnchor, constant: 6),
-            candidateBar.trailingAnchor.constraint(equalTo: layoutKey.leadingAnchor, constant: -6),
             candidateBar.centerYAnchor.constraint(equalTo: voiceKey.centerYAnchor),
             candidateBar.heightAnchor.constraint(equalToConstant: 40),
             typingView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -1020,14 +1267,13 @@ final class KeyboardViewController: UIInputViewController {
             typingView.topAnchor.constraint(equalTo: voiceKey.bottomAnchor, constant: 6),
             typingView.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -2),
             candidatePanel.leadingAnchor.constraint(equalTo: typingView.leadingAnchor),
-            candidatePanel.trailingAnchor.constraint(equalTo: typingView.trailingAnchor),
             candidatePanel.topAnchor.constraint(equalTo: typingView.topAnchor),
             candidatePanel.bottomAnchor.constraint(equalTo: typingView.bottomAnchor),
         ])
         candidateBar.onPick = { [weak self] index in self?.candidateTapped(index) }
         candidateBar.onExpand = { [weak self] in self?.toggleCandidatePanel() }
         candidatePanel.onPick = { [weak self] index in self?.pickCandidate(index) }
-        // 左右滑切換（語音 → EN → 繁 → 語音）；光球上不接，免得跟長按翻譯的拖曳打架。
+        // 左右滑切換（語音 → EN → 繁 → 語音）；錄音鍵上不接，免得跟長按翻譯的拖曳打架。
         // 用 pan 自己判斷：UISwipe 從按鍵上起手時不穩（按鍵自己也在追蹤觸控）。
         // 掛在語音區、打字區自己身上（掛在鍵盤根 view 上實測收不到）。
         for surfaceView in [voiceContainer, typingView] as [UIView] {
@@ -1067,7 +1313,9 @@ final class KeyboardViewController: UIInputViewController {
             contextBefore = textDocumentProxy.documentContextBeforeInput
             typingView.updateAutoCapitalization(contextBefore: contextBefore)
         }
-        heightConstraint?.constant = voice ? Self.voiceHeight : (mode == .zhuyin && !hantPinyin ? Self.zhuyinHeight : (mode == .english ? Self.englishHeight : Self.pinyinHeight))
+        typingView.setRowsActive(!voice)
+        if mode != .english { englishSuggester.releaseResources() }
+        updateHeight()
         refreshCandidates()
         if mode == .english {
             englishWord = EnglishSuggestions.currentWord(before: contextBefore)
@@ -1109,15 +1357,10 @@ final class KeyboardViewController: UIInputViewController {
     /// 讀設定頁的「打字鍵盤」：語音面左側只畫啟用的、照順序重新置中；目前那個被關掉就回語音。
     private func applyTypingSurfaces() {
         enabledTyping = TypingSurfaces.enabled()
-        let offsets = TypingSurfaces.sideOffsets(count: enabledTyping.count, step: Self.sideStep)
-        for (kind, button) in [(TypingSurfaces.Kind.english, englishButton), (.hant, hantButton), (.hans, hansButton)] {
-            if let index = enabledTyping.firstIndex(of: kind) {
-                button.isHidden = false
-                sideCenterY[kind]?.constant = offsets[index]
-            } else {
-                button.isHidden = true
-            }
-        }
+        englishButton.isHidden = !enabledTyping.contains(.english)
+        hantButton.isHidden = !enabledTyping.contains(.hant)
+        hansButton.isHidden = !enabledTyping.contains(.hans)
+        positionVoiceKeys()
         if let kind = Self.typingKind(surface), !enabledTyping.contains(kind), !isRecording {
             setSurface(.voice, animated: false)
         }
@@ -1173,6 +1416,8 @@ final class KeyboardViewController: UIInputViewController {
         return released
     }
 
+    private var memoryLog = KeyboardMemoryGuard.EventLimiter()
+
     private func enforceMemoryGuard(reason: String, forcePurge: Bool = false) {
         let evaluation = KeyboardMemoryGuard.evaluate()
         var activeKind: ImeSession.Kind? = switch surface {
@@ -1180,19 +1425,23 @@ final class KeyboardViewController: UIInputViewController {
         case .pinyin: .pinyin
         case .voice, .english: nil
         }
-        if forcePurge, surface == .voice, activeLoadedIME?.isEmpty != false {
+        // Never discard an active composition or live candidates.
+        if forcePurge, activeLoadedIME?.isEmpty != false, candidatePanel.isHidden {
             activeKind = nil
         }
 
-        let releasedIME = (forcePurge || evaluation.shouldReleaseInactiveIME)
+        let releasedIME = (surface == .voice || forcePurge || evaluation.shouldReleaseInactiveIME)
             ? releaseInactiveIMEs(keeping: activeKind)
             : false
 
         var purgedCaches = false
         if forcePurge || evaluation.shouldPurgeCaches {
-            englishSuggester.reloadUserTerms()
+            englishSuggester.releaseResources()
+            candidatePanel.discardHiddenButtons()
+            if forcePurge || reason == "viewDidDisappear" {
+                TraditionalFixer.shared.releaseCachedTables()
+            }
             VocabularyPacks.clearLoadedTermsCache()
-            URLCache.shared.removeAllCachedResponses()
             if !candidatePanel.isHidden, activeLoadedIME?.isEmpty != false {
                 hideCandidatePanel()
                 clearSuggestions()
@@ -1200,7 +1449,8 @@ final class KeyboardViewController: UIInputViewController {
             purgedCaches = true
         }
 
-        if forcePurge || evaluation.snapshot.level != .normal {
+        if (forcePurge || evaluation.snapshot.level != .normal),
+           memoryLog.shouldRecord(reason: reason, now: ProcessInfo.processInfo.systemUptime) {
             KeyboardMemoryGuard.recordPressureEvent(
                 reason: reason,
                 snapshot: evaluation.snapshot,
@@ -1415,15 +1665,16 @@ final class KeyboardViewController: UIInputViewController {
                                                  nowBefore: proxy.documentContextBeforeInput,
                                                  nowAfter: proxy.documentContextAfterInput,
                                                  sameDocument: self.safeDocumentIdentifier == document) else { return }
-            self.newlineNoticeUntil = Date().addingTimeInterval(6)
+            self.hintNoticeUntil = Date().addingTimeInterval(6)
             self.setHint(String(localized: "這個 App 把「換行」當成送出。要換行請按住「換行」"), error: false)
             self.typingView.showNotice(String(localized: "要換行請按住「換行」"))
         }
     }
 
-    @objc private func insertAt() {
+    private func insertVoiceKey(_ text: String) {
+        KeyFeedback.down(.special, hasFullAccess: hasFullAccess)
         releaseOwnership()
-        insertText("@")
+        insertText(text)
     }
 
     @objc private func backspace() {
@@ -1465,13 +1716,8 @@ final class KeyboardViewController: UIInputViewController {
         guard let pair = learner.didType(text) else { return }
         // 使用者刪掉過的自動詞不要馬上又被學回來（已忽略清單）。
         guard LearnedVocabulary.shouldLearn(wrong: pair.wrong, right: pair.right) else { return }
-        let inDictionary = DictionaryStore.shared.dictionary[pair.wrong] != nil
-        // 使用者**手動**加過的詞維持手動：不要因為這次自動學到就被搬到「自動」分頁。
-        let markAuto = LearnedVocabulary.shouldMarkAutoLearned(source: pair.wrong,
-                                                               inDictionary: inDictionary,
-                                                               autoLearned: LearnedVocabulary.autoLearned)
-        DictionaryStore.shared.addTerm(source: pair.wrong, output: pair.right)
-        if markAuto { LearnedVocabulary.markAutoLearned(pair.wrong) }
+        guard DictionaryStore.shared.learnTerm(source: pair.wrong, output: pair.right) else { return }
+        LearnedVocabulary.markAutoLearned(pair.wrong)
         setHint(String(localized: "已記住：\(pair.wrong) → \(pair.right)"), error: false)
     }
 
@@ -1497,7 +1743,7 @@ final class KeyboardViewController: UIInputViewController {
         } else {
             Haptics.start()
             pendingTranslateTarget = nil
-            // R1-1／R2-2：整理中再按光球，先把上一段已拿到的辨識結果定稿貼上，
+            // R1-1／R2-2：整理中再按錄音鍵，先把上一段已拿到的辨識結果定稿貼上，
             // 否則主 app 重辨識回來時 commandID 已被換成新的，上一句整句不見。
             // R3-4（luna-review 2026-09-25）：合併 shouldFlushPendingBeforeStart 與
             // pendingTranscript 為單一純函式 flushText，順帶把「最後的 local partial」優先用
@@ -1530,12 +1776,15 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    private var translationOrigin = CGPoint.zero
+
     /// 長按＝翻譯：按住出現弧形語言點，滑到語言放開就開始錄；放開在弧以外取消。
     @objc private func micLongPress(_ gesture: UILongPressGestureRecognizer) {
         guard !isRecording else { return }
         let point = gesture.location(in: view)
         switch gesture.state {
         case .began:
+            translationOrigin = point
             updateTopBar()
             let sourceRaw = language.rawValue
             Task { @MainActor in
@@ -1560,7 +1809,7 @@ final class KeyboardViewController: UIInputViewController {
                     pendingTranslateTarget = code.flatMap { c in TranslationTarget.all.first { $0.code == c } }
                     Task { await startRecognition() }
                 }
-            } else if Self.isOverOrb(point, center: CGPoint(x: view.bounds.midX, y: Self.orbCenterY), orbSize: Self.orbSize) {
+            } else if micButton.frame.contains(point) {
                 // 按住沒滑就放開：多半是想聽寫卻按太久（Typeless 的「Don't hold. Tap 🎤」）。
                 setHint(String(localized: "聽寫點一下就好；翻譯才要按住滑到語言"), error: false)
             } else {
@@ -1577,8 +1826,13 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func setArcVisible(_ visible: Bool) {
+        micButton.showTranslation = visible
+        view.setNeedsLayout()
         // 弧最上面那顆會壓到頂緣字幕帶，弧出現時字幕帶先退場。
-        transcriptPill.alpha = visible ? 0 : 1
+        for key in [transcriptPill, topBar, languageButton, englishButton, hantButton, hansButton,
+                    emojiButton, deleteButton, punctuationButton, spaceButton, returnButton, globeButton, dismissButton] as [UIView] {
+            key.alpha = visible ? 0 : 1
+        }
         for dot in pickerDots {
             dot.isHidden = !visible
             dot.alpha = visible ? 0 : 1
@@ -1587,30 +1841,23 @@ final class KeyboardViewController: UIInputViewController {
         UIView.animate(withDuration: 0.18) { self.pickerDots.forEach { $0.alpha = 1 } }
     }
 
-    /// 手指還在光球範圍內（含一點邊緣）＝還沒滑出去選語言。
-    static func isOverOrb(_ point: CGPoint, center: CGPoint, orbSize: CGFloat) -> Bool {
-        hypot(point.x - center.x, point.y - center.y) <= orbSize / 2 + 6
-    }
-
-    /// 手指離弧上哪個點最近（弧以下太遠＝沒選）。
+    /// 長按起點可以在矩形鍵的任一角，必須離開起點並滑到語言上才選取。
     private func nearest(to point: CGPoint) -> Int? {
-        let orbCenter = CGPoint(x: view.bounds.midX, y: Self.orbCenterY)
-        guard point.y < orbCenter.y + Self.orbSize / 2 else { return nil }
-        // 手指還在光球上＝還沒選（以前一按住就算選了中間那個語言）。
-        guard !Self.isOverOrb(point, center: orbCenter, orbSize: Self.orbSize) else { return nil }
+        guard hypot(point.x - translationOrigin.x, point.y - translationOrigin.y) >= 18 else { return nil }
         var best: (Int, CGFloat)?
         for dot in pickerDots {
             let d = hypot(dot.center.x - point.x, dot.center.y - point.y)
             if best == nil || d < best!.1 { best = (dot.tag, d) }
         }
-        return best?.0
+        guard let best, best.1 <= 34 else { return nil }
+        return best.0
     }
 
     /// 放開在「＋語言」時的鍵盤內語言清單。
     /// 鍵盤 extension 不能直接開主 app 頁面，所以清單長在鍵盤自己的 view 上（工單 ios-C 第 5 點）。
     /// 選完：加入快選（上限 5，滿了擠掉最舊的一個）→ 直接用它翻譯。
     private func presentLanguageChooser() {
-        languageChooser?.removeFromSuperview()
+        dismissModePicker()
         let panel = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
         panel.layer.cornerRadius = 18
         panel.clipsToBounds = true
@@ -1621,6 +1868,7 @@ final class KeyboardViewController: UIInputViewController {
         stack.axis = .vertical
         stack.spacing = 2
         stack.translatesAutoresizingMaskIntoConstraints = false
+        var row = UIStackView()
         // 已選的語言就不再列一次（這裡是「新增」用的清單）。
         //
         // 「繁體中文」這個候選只排除**當下的輸入語言**（譯成自己的語言沒意義），
@@ -1628,43 +1876,53 @@ final class KeyboardViewController: UIInputViewController {
         // 使用者在主 app 把繁中移出快選後，就再也無法從鍵盤加回來。
         let identityCode = QuickPickStore.identityTargetCode(for: language)
         let picked = Set(QuickPickStore.codes())
-        for target in TranslationTarget.all where !picked.contains(target.code) && target.code != identityCode {
+        let remaining = TranslationTarget.all.filter { !picked.contains($0.code) && $0.code != identityCode }
+        for (index, target) in remaining.enumerated() {
+            if index % 3 == 0 {
+                row = UIStackView()
+                row.distribution = .fillEqually
+                row.heightAnchor.constraint(equalToConstant: 44).isActive = true
+                stack.addArrangedSubview(row)
+            }
             let button = UIButton(type: .system)
             var config = UIButton.Configuration.plain()
             config.title = target.displayName
-            config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16)
+            config.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 2, bottom: 4, trailing: 2)
             button.configuration = config
-            button.contentHorizontalAlignment = .leading
+            button.titleLabel?.adjustsFontSizeToFitWidth = true
+            button.titleLabel?.minimumScaleFactor = 0.65
+            button.titleLabel?.numberOfLines = 1
             button.accessibilityIdentifier = "languageChooser\(target.code)"
             button.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
                 QuickPickStore.setCodes(QuickPickStore.adding(target.code, to: QuickPickStore.codes()))
                 self.rebuildArc()
-                self.dismissLanguageChooser()
+                self.dismissModePicker()
                 self.pendingTranslateTarget = target
                 Task { await self.startRecognition() }
             }, for: .touchUpInside)
-            stack.addArrangedSubview(button)
+            row.addArrangedSubview(button)
         }
-        panel.contentView.addSubview(stack)
-        view.addSubview(panel)
+        let scroll = UIScrollView()
+        scroll.accessibilityIdentifier = "languageChooserList"
+        scroll.addSubview(stack)
+        let close = UIButton(type: .system)
+        close.setImage(UIImage(systemName: "xmark.circle.fill"), for: .normal)
+        close.accessibilityIdentifier = "languageChooserClose"
+        close.accessibilityLabel = String(localized: "關閉")
+        close.addAction(UIAction { [weak self] _ in self?.dismissModePicker() }, for: .touchUpInside)
+        let content = UIStackView(arrangedSubviews: [scroll, close])
+        content.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: panel.contentView.topAnchor, constant: 8),
-            stack.bottomAnchor.constraint(equalTo: panel.contentView.bottomAnchor, constant: -8),
-            stack.leadingAnchor.constraint(equalTo: panel.contentView.leadingAnchor, constant: 4),
-            stack.trailingAnchor.constraint(equalTo: panel.contentView.trailingAnchor, constant: -4),
-            panel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            panel.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -12),
-            panel.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -24),
+            close.widthAnchor.constraint(equalToConstant: 44),
+            stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor)
         ])
-        languageChooser = panel
-        setHint(String(localized: "選一個語言，說完放開就翻譯"), error: false)
-    }
-
-    private func dismissLanguageChooser() {
-        languageChooser?.removeFromSuperview()
-        languageChooser = nil
-        setHint(KeyboardMode.dictate.idleHint, error: false)
+        presentPicker(panel, stack: content)
+        scroll.flashScrollIndicators()
     }
 
     private func highlightPick(_ index: Int?) {
@@ -1678,15 +1936,8 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    /// 弧上語言點：玻璃圓點，選到的染品牌橘。
     private func setDot(_ dot: UIView, highlighted on: Bool) {
-        if #available(iOS 26.0, *), let glassView = dot.subviews.first(where: { $0 is UIVisualEffectView }) as? UIVisualEffectView {
-            let glass = UIGlassEffect()
-            glass.tintColor = on ? Self.brandOrange : nil
-            glassView.effect = glass
-        } else {
-            dot.backgroundColor = on ? Self.brandOrange : .secondarySystemFill
-        }
+        dot.backgroundColor = on ? Self.brandBlue : Self.keyBackground
     }
 
     /// 錄音秒數計時。**在錄音結束那一刻凍結**（`setRecordingAppearance(false)` 或失敗分支），
@@ -1714,8 +1965,8 @@ final class KeyboardViewController: UIInputViewController {
             limitTimer = nil
         }
         micButton.setRecording(recording)
-        // 字幕帶：錄音中品牌退場、橘點＋逐字稿進場
-        brandLabel.isHidden = recording
+        // 字幕帶：錄音中品牌退場、藍點＋逐字稿進場
+        brandLabel.isHidden = recording || narrowToolbar
         settingsGlyph.isHidden = recording
         liveDot.isHidden = !recording
         transcriptLabel.isHidden = !recording
@@ -1729,7 +1980,7 @@ final class KeyboardViewController: UIInputViewController {
             liveDot.layer.removeAnimation(forKey: "pulse")
         }
         UIView.animate(withDuration: 0.25) {
-            self.transcriptPill.backgroundColor = recording ? Self.brandOrange.withAlphaComponent(0.10) : .clear
+            self.transcriptPill.backgroundColor = recording ? Self.brandBlue.withAlphaComponent(0.10) : .clear
             self.view.layoutIfNeeded()
         }
     }
@@ -1760,6 +2011,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func startRecognition() async {
+        hintNoticeUntil = nil
         guard !isRecording else { return }
         guard hasAccess else {
             setHint(String(localized: "請到 設定 → 一般 → 鍵盤 → UTUVO Type 開啟「允許完整取用」"), error: true)
@@ -1775,10 +2027,11 @@ final class KeyboardViewController: UIInputViewController {
         // 密碼／一次性密碼欄位（textContentType 或 isSecureTextEntry）整份不送，只留 contextBlocked 給稽核。
         // 欄位提示拿不到 placeholder 就留 nil（`textDocumentProxy` 沒有這項 API），不要湊。
         let field = currentField()
+        let allowContext = SmartCleanup.includeAppContext && FieldContext.allowsContext(field)
         let assembled = FieldContext.assemble(
-            enabled: SmartCleanup.includeAppContext, field: field,
-            before: textDocumentProxy.documentContextBeforeInput,
-            after: textDocumentProxy.documentContextAfterInput,
+            enabled: allowContext, field: field,
+            before: allowContext ? textDocumentProxy.documentContextBeforeInput : nil,
+            after: allowContext ? textDocumentProxy.documentContextAfterInput : nil,
             hintText: FieldContext.fieldHint(field))
         command.contextText = assembled.surroundingText.isEmpty ? nil : assembled.surroundingText
         command.contextAfter = assembled.textAfterCursor.isEmpty ? nil : assembled.textAfterCursor
@@ -1821,12 +2074,12 @@ final class KeyboardViewController: UIInputViewController {
             try? await Task.sleep(for: .milliseconds(90))
             if openContainingApp(url) {
                 setHint(String(localized: "正在開啟 UTUVO Type 啟動麥克風…回來就在錄了"), error: false)
-                // 系統可能默默不理這個開啟要求（10-05 Micky 17PMX、iOS 27.0.1：點光球沒跳 app、沒橘點、也沒任何提示）。
+                // 系統可能默默不理這個開啟要求（10-05 使用者 17PMX、iOS 27.0.1：點錄音鍵沒跳 app、沒橘點、也沒任何提示）。
                 // 2.5 秒後鍵盤還在畫面上、主 app 也沒心跳＝沒開成，明講要他自己開一次，不要停在「正在開啟」。
                 let sentID = id
                 Task { @MainActor [weak self] in
                     try? await Task.sleep(for: .milliseconds(2500))
-                    // iPad 桌面模式（11-13 Micky）：鍵盤不會因為切 app 離開畫面，App 冷啟動又常超過 2.5 秒——
+                    // iPad 桌面模式（11-13 使用者）：鍵盤不會因為切 app 離開畫面，App 冷啟動又常超過 2.5 秒——
                     // 主 app 回執說「收到了」就繼續等它開好；沒回執最多再等到 8 秒才判定沒開成。
                     // iPhone 也一樣（11-14 實測冷啟動 3.9 秒才開好）：2.5 秒就放棄會清掉這一段，
                     // 回來時鍵盤閒著、主 app 卻還在錄。
@@ -1845,11 +2098,11 @@ final class KeyboardViewController: UIInputViewController {
                     // 這條離開路徑也要清：pendingMode 留在 Defaults 裡，下一個 process 會撈到
                     // 上一次（根本沒錄成）的模式，普通聽寫被當成問問題。
                     self.clearPending()
-                    self.setHint(String(localized: "沒能自動開啟 UTUVO Type：請從主畫面打開它一次，回來再點光球"), error: true)
+                    self.setHint(String(localized: "沒能自動開啟 UTUVO Type：請從主畫面打開它一次，回來再點錄音鍵"), error: true)
                 }
             } else {
                 clearPending()
-                setHint(String(localized: "請先打開 UTUVO Type app 一次，再回來點光球"), error: true)
+                setHint(String(localized: "請先打開 UTUVO Type app 一次，再回來點錄音鍵"), error: true)
             }
         }
     }
@@ -1867,7 +2120,7 @@ final class KeyboardViewController: UIInputViewController {
         KeyboardPresence.defaults.removeObject(forKey: Self.pendingTranslateKey)
         _ = takeRecordingSeconds()
         if isRecording { isRecording = false; setRecordingAppearance(false) }
-        micButton.orb.phase = .idle
+        micButton.phase = .idle
         lastRawTranscript = ""
         insertedText = ""
         mode = .dictate
@@ -1881,7 +2134,7 @@ final class KeyboardViewController: UIInputViewController {
         isRecording = false
         setRecordingAppearance(false)
         updateTopBar()
-        micButton.orb.phase = .processing
+        micButton.phase = .processing
         setHint(String(localized: "整理中…"), error: false)
     }
 
@@ -1950,7 +2203,7 @@ final class KeyboardViewController: UIInputViewController {
             commandFieldSnapshot = nil
             clearPending()
             if isRecording { isRecording = false; setRecordingAppearance(false) }
-            micButton.orb.phase = .idle
+            micButton.phase = .idle
             updateTopBar()
             let state = VoiceBridge.readState()
             let original = state?.commandID == finishedID ? state?.rawTranscript : nil
@@ -1960,13 +2213,23 @@ final class KeyboardViewController: UIInputViewController {
             finish(raw: text, appTranslation: translated, commandID: finishedID, fieldSnapshot: snapshot,
                    originalTranscript: original, outputLanguage: outputLanguage, outputVariant: outputVariant)
             // 交付完才顯示（finish 會把提示換回閒置提示）。
-            if let notice, !notice.isEmpty { setHint(notice, error: false) }
+            if let notice, !notice.isEmpty, micButton.phase == .idle {
+                let expiry = Date().addingTimeInterval(4)
+                hintNoticeUntil = expiry
+                setHint(notice, error: false)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+                    guard let self, self.hintNoticeUntil == expiry, self.hintLabel.text == notice,
+                          !self.isRecording, self.micButton.phase == .idle else { return }
+                    self.hintNoticeUntil = nil
+                    self.setHint(KeyboardMode.dictate.idleHint, error: false)
+                }
+            }
         case .failed(let message, let code):
             clearPending()
             // 出錯救援也是一段結束：先凍結（沒東西要交付，但計時不能漏）再收掉外觀。
             freezeRecordingSeconds()
             if isRecording { isRecording = false; setRecordingAppearance(false) }
-            micButton.orb.phase = .error
+            micButton.phase = .error
             mode = .dictate
             resetVoiceModeState()
             updateTopBar()
@@ -1995,15 +2258,8 @@ final class KeyboardViewController: UIInputViewController {
         updateTopBar()
     }
 
-    /// 語音面右側圓鍵的送出字：放不下就縮字（英文「Continue」「Search」在 44 pt 圓鍵裡會被切成「New lin」）。
     private func setReturnTitle(_ title: String) {
-        let size = ReturnKeyLabel.fittingFontSize(for: title, width: Self.sideKey - 4)
         returnButton.configuration?.title = title
-        returnButton.configuration?.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attrs in
-            var a = attrs
-            a.font = .systemFont(ofSize: size, weight: .semibold)
-            return a
-        }
     }
 
     /// 點左上品牌區：打開主 app 的「設定」分頁。錄音中不動作（那時品牌區是即時字幕）。
@@ -2048,7 +2304,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     /// 這一段語音結束、但**沒有**交付任何文字時的收尾（推論報錯、guard 擋下、使用者動過手）。
-    /// 所有失敗路徑都走這一個出口，別再各自記得收——漏一次就是字幕帶卡在逐字稿、光球卡在處理中。
+    /// 所有失敗路徑都走這一個出口，別再各自記得收——漏一次就是字幕帶卡在逐字稿、錄音鍵卡在處理中。
     private func endSegmentWithoutDelivery(message: String, error: Bool) {
         resetVoiceModeState()
         resetBand()
@@ -2062,7 +2318,7 @@ final class KeyboardViewController: UIInputViewController {
         let raw = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
         // 使用者在等雲端的期間換了欄位（同一個 App 內換欄位不會重開鍵盤，只會有 textDidChange）：
         // 不能把這句貼進新欄位。判斷只看系統的 documentIdentifier，跟中間幾次 delegate 回呼無關——
-        // 回呼預算會在整理中連按光球、同欄位移動游標時誤判（Q3-repair2 ⑤，同 Android 的 inputGeneration 比對）。
+        // 回呼預算會在整理中連按錄音鍵、同欄位移動游標時誤判（Q3-repair2 ⑤，同 Android 的 inputGeneration 比對）。
         if let fieldSnapshot, !fieldSnapshot.isSameField(currentIdentifier: safeDocumentIdentifier) {
             clearPending()
             // 沒交付也要走同一個收尾：模式回聽寫、範圍與翻譯目標清掉、計時清掉，
@@ -2124,7 +2380,7 @@ final class KeyboardViewController: UIInputViewController {
             var cleaned = ToneHint.apply(piped, tone: tone)
             let droppedMark = ToneHint.droppedMark(from: piped, to: cleaned)
             if !ToneHint.allowsLineBreaks(returnKeyType: returnKey, keyboardType: textDocumentProxy.keyboardType, text: SmartCleanup.autoListEnabled ? cleaned : nil) { cleaned = OutputShape.singleLine(cleaned) }
-            // 緊接在上一段後面講（2026-11-02 Micky：停掉再講前面不要加句號）：同 Mac／Android 的 joinPrefix，
+            // 緊接在上一段後面講（2026-11-02 使用者：停掉再講前面不要加句號）：同 Mac／Android 的 joinPrefix，
             // 永遠不補「。」，只補英數字之間的空白、上一段拿掉的「，」「、」。
             let undoStart = (textDocumentProxy.documentContextBeforeInput ?? "").utf16.count
             var joined = ""
@@ -2293,7 +2549,7 @@ final class KeyboardViewController: UIInputViewController {
 
         case .translate(let target):
             guard !raw.isEmpty else { refreshContext(); return }
-            let (cleaned, _) = TextPipeline(language: language.rawValue, variant: LanguageVariantStore.currentVariant(language: language.rawValue)).clean(raw)
+            let (cleaned, _) = TextPipeline.beforeSending(language: language.rawValue).clean(raw)
             // 翻譯是**使用者講的話**（講中文、翻成英文），要計入每日字數與秒數；
             // 字數用**翻譯前**的原文（`cleaned`），不是譯文的長度。
             let seconds = recordingSeconds
@@ -2393,10 +2649,9 @@ final class KeyboardViewController: UIInputViewController {
         let pickingScope = pendingScope == nil && isPickingScope
         // 選範圍時模式鍵仍然留著：使用者想放棄就再點一下換模式，不必卡在選單裡。
         modeChip.isHidden = recording
-        // 工作階段開著時點光球不會跳 app，回去目標用不到，就不佔位置。
+        // 工作階段開著時點錄音鍵不會跳 app，回去目標用不到，就不佔位置。
         returnChip.isHidden = recording || pickingScope || !hasFullAccess || VoiceBridge.isAlive(VoiceBridge.readState())
-        // iPhone 寬度放不下「UTUVO Type」字標＋↩ 鍵＋模式鍵＋語言徽章：↩ 出現時字標讓位（App 圖示與齒輪還在）。
-        brandLabel.isHidden = recording || (!Self.isPad && !returnChip.isHidden)
+        brandLabel.isHidden = recording || narrowToolbar || pickingScope || (!Self.isPad && !returnChip.isHidden)
         undoChip.isHidden = recording || pickingScope || undoStack.isEmpty || activeCommandID != nil
         // 錄音中、整理中（已按停、等主 app 定稿）才有東西可以取消。
         cancelChip.isHidden = activeCommandID == nil || pickingScope
@@ -2408,12 +2663,12 @@ final class KeyboardViewController: UIInputViewController {
 
     private func updateReturnChip() {
         let app = ReturnApps.selected
-        returnChip.configuration?.title = app?.name ?? String(localized: "手動")
+        returnChip.configuration?.title = narrowToolbar ? nil : app?.name ?? String(localized: "手動")
         returnChip.configuration?.image = UIImage(systemName: "arrow.uturn.backward",
                                                   withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold))
         returnChip.configuration?.imagePadding = 4
         returnChip.configuration?.imagePlacement = .leading
-        returnChip.configuration?.baseForegroundColor = app == nil ? .secondaryLabel : .label
+        returnChip.configuration?.baseForegroundColor = .label
         returnChip.accessibilityValue = app?.name ?? String(localized: "不自動回去")
     }
 
@@ -2424,14 +2679,14 @@ final class KeyboardViewController: UIInputViewController {
             && pendingScope == nil
     }
 
-    /// 模式鍵：顯示目前模式（圖示＋名稱＋⌄），聽寫以外的模式用品牌橘，一眼看得出不是普通聽寫。
+    /// 模式鍵：顯示目前模式（圖示＋名稱＋⌄），聽寫以外的模式用寶藍色，一眼看得出不是普通聽寫。
     private func updateModeChip() {
         let current = preferredMode ?? .dictate
-        modeChip.configuration?.title = current.shortName
+        modeChip.configuration?.title = narrowToolbar ? nil : current.shortName
         modeChip.configuration?.image = UIImage(systemName: current.symbol,
                                                 withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold))
         modeChip.configuration?.imagePadding = 4
-        modeChip.configuration?.baseForegroundColor = current == .dictate ? .label : Self.brandOrange
+        modeChip.configuration?.background.backgroundColor = current == .dictate ? .clear : Self.brandBlue.withAlphaComponent(0.22)
         modeChip.accessibilityValue = current.shortName
         if var config = modeChip.configuration {
             config.indicator = .none
@@ -2444,9 +2699,9 @@ final class KeyboardViewController: UIInputViewController {
 
     private func toggleModePicker() {
         if modePicker != nil {
-            let wasReturnPicker = returnPickerShown
+            let wasMode = modePicker?.accessibilityIdentifier == "utuvoKeyboardModePicker"
             dismissModePicker()
-            if !wasReturnPicker { return }
+            if wasMode { return }
         }
         Haptics.selection()
         let current = preferredMode ?? .dictate
@@ -2467,7 +2722,6 @@ final class KeyboardViewController: UIInputViewController {
             let selected = mode == current
             var config = UIButton.Configuration.plain()
             config.title = mode.shortName
-            config.subtitle = mode.detail
             config.image = UIImage(systemName: selected ? "checkmark.circle.fill" : mode.symbol)
             config.imagePlacement = .leading
             config.imagePadding = 8
@@ -2476,17 +2730,14 @@ final class KeyboardViewController: UIInputViewController {
             config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attrs in
                 var a = attrs; a.font = .systemFont(ofSize: 15, weight: .semibold); return a
             }
-            config.subtitleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attrs in
-                var a = attrs; a.font = .systemFont(ofSize: 11); a.foregroundColor = .secondaryLabel; return a
-            }
-            config.subtitleLineBreakMode = .byWordWrapping
-            config.baseForegroundColor = selected ? Self.brandOrange : .label
-            config.background.backgroundColor = selected ? Self.brandOrange.withAlphaComponent(0.14) : UIColor.label.withAlphaComponent(0.05)
+            config.baseForegroundColor = .label
+            config.background.backgroundColor = selected ? Self.brandBlue.withAlphaComponent(0.14) : UIColor.label.withAlphaComponent(0.05)
             config.background.cornerRadius = 12
             config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 8)
             let button = UIButton(configuration: config)
             button.contentHorizontalAlignment = .leading
             button.contentVerticalAlignment = .center
+            button.accessibilityHint = mode.detail
             button.accessibilityIdentifier = "utuvoKeyboardMode-\(mode.rawValue)"
             if selected { button.accessibilityTraits.insert(.selected) }
             button.addAction(UIAction { [weak self] _ in
@@ -2503,22 +2754,35 @@ final class KeyboardViewController: UIInputViewController {
             }
             row?.addArrangedSubview(button)
         }
+        presentPicker(panel, stack: stack)
+    }
+
+    private func presentPicker(_ panel: UIVisualEffectView, stack: UIStackView, fullHeight: Bool = false) {
         panel.contentView.addSubview(stack)
         view.addSubview(panel)
+        let fill = panel.widthAnchor.constraint(equalTo: voiceGuide.widthAnchor, constant: -2 * Self.sideInset)
+        fill.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: panel.contentView.topAnchor, constant: 8),
-            stack.bottomAnchor.constraint(equalTo: panel.contentView.bottomAnchor, constant: -8),
+            stack.topAnchor.constraint(equalTo: panel.contentView.topAnchor, constant: 5),
+            stack.bottomAnchor.constraint(equalTo: panel.contentView.bottomAnchor, constant: -5),
             stack.leadingAnchor.constraint(equalTo: panel.contentView.leadingAnchor, constant: 6),
             stack.trailingAnchor.constraint(equalTo: panel.contentView.trailingAnchor, constant: -6),
-            panel.topAnchor.constraint(equalTo: transcriptPill.bottomAnchor, constant: 6),
-            panel.leadingAnchor.constraint(equalTo: voiceGuide.leadingAnchor, constant: Self.sideInset),
-            panel.trailingAnchor.constraint(equalTo: voiceGuide.trailingAnchor, constant: -Self.sideInset),
-            panel.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -8)
+            fullHeight ? panel.topAnchor.constraint(equalTo: view.topAnchor, constant: 4)
+                       : panel.topAnchor.constraint(equalTo: transcriptPill.bottomAnchor, constant: 2),
+            panel.centerXAnchor.constraint(equalTo: voiceGuide.centerXAnchor),
+            panel.widthAnchor.constraint(lessThanOrEqualTo: voiceGuide.widthAnchor, constant: -2 * Self.sideInset),
+            panel.widthAnchor.constraint(lessThanOrEqualToConstant: 600),
+            fill,
+            fullHeight ? panel.heightAnchor.constraint(equalToConstant: geometry.voice - 8)
+                       : panel.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -4)
         ])
         modePicker = panel
     }
 
     private func dismissModePicker() {
+        if modePicker?.accessibilityIdentifier == "languageChooser" {
+            setHint(KeyboardMode.dictate.idleHint, error: false)
+        }
         modePicker?.removeFromSuperview()
         modePicker = nil
         returnPickerShown = false
@@ -2542,12 +2806,10 @@ final class KeyboardViewController: UIInputViewController {
         panel.accessibilityIdentifier = "utuvoKeyboardReturnPicker"
         panel.translatesAutoresizingMaskIntoConstraints = false
 
-        let header = UILabel()
-        header.text = String(localized: "開麥克風後自動回到")
-        header.font = .systemFont(ofSize: 12, weight: .semibold)
-        header.textColor = .secondaryLabel
+        panel.accessibilityLabel = String(localized: "開麥克風後自動回到")
 
-        // 3 欄：不自動＋快捷 App＋更多（到 App 設定挑完整清單）。一次看得到，不靠捲動。
+        // 寬螢幕分兩排，窄螢幕維持三欄，保留完整清單入口。
+        let columns = voiceGuide.layoutFrame.width >= 500 ? 5 : 3
         var items: [(title: String, id: String?, isMore: Bool)] = [(String(localized: "不自動"), nil, false)]
         items += ReturnApps.quick.prefix(7).map { ($0.name, $0.id, false) }
         items.append((String(localized: "更多…"), nil, true))
@@ -2565,8 +2827,8 @@ final class KeyboardViewController: UIInputViewController {
             config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attrs in
                 var a = attrs; a.font = .systemFont(ofSize: 14, weight: .semibold); return a
             }
-            config.baseForegroundColor = selected ? Self.brandOrange : (item.isMore ? .secondaryLabel : .label)
-            config.background.backgroundColor = selected ? Self.brandOrange.withAlphaComponent(0.14) : UIColor.label.withAlphaComponent(0.05)
+            config.baseForegroundColor = .label
+            config.background.backgroundColor = selected ? Self.brandBlue.withAlphaComponent(0.14) : UIColor.label.withAlphaComponent(0.05)
             config.background.cornerRadius = 12
             config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6)
             let button = UIButton(configuration: config)
@@ -2580,7 +2842,7 @@ final class KeyboardViewController: UIInputViewController {
                 ReturnApps.selectedID = item.id
                 self.updateReturnChip()
             }, for: .touchUpInside)
-            if index % 3 == 0 {
+            if index % columns == 0 {
                 let r = UIStackView()
                 r.axis = .horizontal
                 r.spacing = 6
@@ -2591,24 +2853,8 @@ final class KeyboardViewController: UIInputViewController {
             row?.addArrangedSubview(button)
         }
 
-        let stack = UIStackView(arrangedSubviews: [header, grid])
-        stack.axis = .vertical
-        stack.spacing = 6
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        panel.contentView.addSubview(stack)
-        view.addSubview(panel)
-        NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: panel.contentView.topAnchor, constant: 8),
-            stack.bottomAnchor.constraint(equalTo: panel.contentView.bottomAnchor, constant: -8),
-            stack.leadingAnchor.constraint(equalTo: panel.contentView.leadingAnchor, constant: 8),
-            stack.trailingAnchor.constraint(equalTo: panel.contentView.trailingAnchor, constant: -8),
-            grid.heightAnchor.constraint(greaterThanOrEqualToConstant: 3 * 34 + 12),
-            panel.topAnchor.constraint(equalTo: transcriptPill.bottomAnchor, constant: 6),
-            panel.leadingAnchor.constraint(equalTo: voiceGuide.leadingAnchor, constant: Self.sideInset),
-            panel.trailingAnchor.constraint(equalTo: voiceGuide.trailingAnchor, constant: -Self.sideInset),
-            panel.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -8)
-        ])
-        modePicker = panel
+        grid.translatesAutoresizingMaskIntoConstraints = false
+        presentPicker(panel, stack: grid)
         returnPickerShown = true
     }
 
@@ -2670,7 +2916,7 @@ final class KeyboardViewController: UIInputViewController {
     /// 用改寫結果取代錄音開始時的選取。回傳取代處的起點（UTF-16）；nil＝選取不見或那段被改過，一個字都沒動。
     ///
     /// 以前只要 `selectedText` 還有字就 `deleteBackward()`＋插入：選取其實已經收成游標時，
-    /// 只刪掉游標前一個字，改寫結果接在原文後面（2026-11-01 Micky 回報）。判斷見 `VoiceModes.selectionReplacement`。
+    /// 只刪掉游標前一個字，改寫結果接在原文後面（2026-11-01 使用者 回報）。判斷見 `VoiceModes.selectionReplacement`。
     private func replaceSelection(_ selection: String, with newText: String) -> Int? {
         let before = textDocumentProxy.documentContextBeforeInput ?? ""
         let after = textDocumentProxy.documentContextAfterInput ?? ""
@@ -2775,7 +3021,7 @@ final class KeyboardViewController: UIInputViewController {
         let extra = min(answerCard.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height, 168)
         answerCardHeight?.constant = extra
         UIView.animate(withDuration: 0.2) {
-            self.heightConstraint?.constant = Self.voiceHeight + extra
+            self.updateHeight()
             self.view.layoutIfNeeded()
         }
         setHint(String(localized: "答案在上面：插入、複製，或關掉"), error: false)
@@ -2784,7 +3030,7 @@ final class KeyboardViewController: UIInputViewController {
     private func hideAnswerCard() {
         answerCard.isHidden = true
         UIView.animate(withDuration: 0.2) {
-            self.heightConstraint?.constant = Self.voiceHeight
+            self.updateHeight()
             self.view.layoutIfNeeded()
         }
         refreshContext()
@@ -2834,23 +3080,61 @@ final class KeyboardViewController: UIInputViewController {
 
     private func setHint(_ text: String, error: Bool) {
         hintLabel.text = text
-        hintLabel.textColor = error ? .systemRed : .secondaryLabel
+        if error { micButton.phase = .error } else if micButton.phase == .error { micButton.phase = .idle }
+        view.setNeedsLayout()
+    }
+
+    private func layoutHint() {
+        let frame = micButton.frame
+        hintLabel.textColor = micButton.phase == .error && !micButton.showTranslation ? .systemRed : .label
+        // 開合時 Auto Layout 可能在下一輪才更新按鈕 frame，提示要持續跟著同一條中線。
+        let activeWidth = micButton.showTranslation ? (splitKeyboard ? splitTranslationWidth : translationWidth) : hintWidth
+        if !activeWidth.isActive {
+            NSLayoutConstraint.deactivate([hintWidth, translationWidth, splitTranslationWidth])
+            activeWidth.isActive = true
+        }
+        if micButton.showTranslation {
+            hintTop.constant = geometry.recordHeight / 2 - 4
+            hintBottom.constant = 50 - geometry.recordHeight / 2
+            return
+        }
+        let width = max(1, frame.width - 4)
+        let textHeight = hintLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        // 提示在花瓣下方，兩行時縮小花朵，較長的訊息沿用整個觸控區。
+        let inset: CGFloat = textHeight > 38 ? 0 : textHeight > 22 ? 51 : 62
+        micButton.flowerHeight = inset
+        hintTop.constant = inset
+        hintBottom.constant = 0
     }
 }
 
-// MARK: - 光球與波形環（純 UIKit／CoreAnimation，鍵盤 extension 記憶體友善）
+// MARK: - 錄音鍵
 
-/// 光球按鈕：裡面是 OrbView（Metal），取代麥克風圖示。按鈕本身只負責觸控；
-/// 光暈畫在按鈕外圍（OrbView 比按鈕大一圈、不吃觸控）。
-final class OrbButton: UIControl {
-    let orb = OrbView()
-    /// 光暈往外留多少點。
-    private static let halo: CGFloat = 34
+/// 只有聆聽時取樣音量。閒置時花朵靜止，整理中以文字顯示進度。
+final class VoiceRecordButton: UIControl {
+    enum Phase { case idle, listening, processing, error }
+    var phase: Phase = .idle {
+        didSet {
+            guard oldValue != phase else { return }
+            updateMeter()
+            setNeedsLayout()
+        }
+    }
+    var levelProvider: (() -> Float?)?
+    #if DEBUG
+    var debugSyntheticVoice = false
+    private var demoStart: CFTimeInterval = 0
+    #endif
+    private let flower = VoiceBloomView()
+    private var timer: Timer?
+    private var normalizer = VoiceLevel.Normalizer()
+    private var energy: Float = 0
+    var flowerHeight: CGFloat = 62 { didSet { if oldValue != flowerHeight { setNeedsLayout() } } }
+    var showTranslation = false { didSet { setNeedsLayout() } }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        clipsToBounds = false
-        addSubview(orb)
+        addSubview(flower)
         isAccessibilityElement = true
         accessibilityLabel = String(localized: "聽寫")
         accessibilityIdentifier = "utuvoKeyboardOrb"
@@ -2859,43 +3143,66 @@ final class OrbButton: UIControl {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        let frame = bounds.insetBy(dx: -Self.halo, dy: -Self.halo)
-        orb.frame = frame
-        orb.sphereFraction = bounds.width / max(frame.width, 1)
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        updateMeter()
     }
 
-    /// 只有圓內算按到。
-    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        let r = bounds.width / 2 + 6
-        return hypot(point.x - bounds.midX, point.y - bounds.midY) <= r
-    }
-
-    override var isHighlighted: Bool {
-        didSet {
-            guard isHighlighted != oldValue else { return }
-            if isHighlighted { orb.wake() }
-            UIView.animate(withDuration: 0.35, delay: 0, usingSpringWithDamping: 0.6, initialSpringVelocity: 0,
-                           options: [.allowUserInteraction, .beginFromCurrentState]) {
-                self.orb.transform = self.isHighlighted ? CGAffineTransform(scaleX: 0.93, y: 0.93) : .identity
+    private func updateMeter() {
+        timer?.invalidate()
+        timer = nil
+        energy = 0
+        normalizer = VoiceLevel.Normalizer()
+        flower.display(energy: 0, reduceMotion: UIAccessibility.isReduceMotionEnabled)
+        guard window != nil, phase == .listening else { return }
+        #if DEBUG
+        demoStart = CACurrentMediaTime()
+        #endif
+        let interval = 1.0 / 30
+        timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            MainActor.assumeIsolated {
+                let dt = Float(interval)
+                var target = self.levelProvider?().map { self.normalizer.energy(dbfs: $0, dt: dt) } ?? 0
+                #if DEBUG
+                if self.debugSyntheticVoice {
+                    target = OrbView.syntheticEnergy(CACurrentMediaTime() - self.demoStart)
+                }
+                #endif
+                self.energy = VoiceLevel.bloomEnergy(self.energy, toward: target, dt: dt)
+                if self.energy < 0.002 { self.energy = 0 }
+                self.flower.display(energy: self.energy, reduceMotion: UIAccessibility.isReduceMotionEnabled)
             }
         }
     }
 
-    /// 說出要怎麼改：光球轉薰衣草，一眼看出現在講的是指示。
-    func setTint(edit: Bool) { orb.editPalette = edit }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        // 不畫鍵帽，仍保留兩列高的錄音鍵和長按手勢。
+        flower.isHidden = flowerHeight == 0 || showTranslation
+        let side = flowerHeight * 1.16
+        flower.bounds = CGRect(x: 0, y: 0, width: side, height: side)
+        flower.center = CGPoint(x: bounds.midX, y: flowerHeight / 2)
+    }
+
+    override var isHighlighted: Bool {
+        didSet { flower.alpha = isHighlighted ? 0.7 : 1 }
+    }
+
+    func setTint(edit: Bool) {
+        flower.isEditingSelection = edit
+    }
 
     func setRecording(_ on: Bool) {
         accessibilityLabel = on ? String(localized: "停止") : String(localized: "聽寫")
-        if on { orb.phase = .listening } else if orb.phase == .listening { orb.phase = .idle }
+        if on { phase = .listening } else if phase == .listening { phase = .idle }
     }
 }
 
 extension KeyboardViewController: TypingKeyboardDelegate, UIGestureRecognizerDelegate {
     /// 打字的熱路徑：按下去就會走到這裡，愈短愈好。
     /// `documentContextBeforeInput` 是跨行程問宿主 app 要文字，每按一鍵問一次會頓；
-    /// 插字之後的大小寫狀態可以直接從「剛剛插進去的字」算出來（2026-09-20 Micky：打字頓頓的）。
+    /// 插字之後的大小寫狀態可以直接從「剛剛插進去的字」算出來（2026-09-20 使用者：打字頓頓的）。
     func typing(insert text: String, learn: Bool = true) {
         if let ime, !ime.isEmpty { commitComposition() }
         clearSuggestions()
@@ -3067,7 +3374,8 @@ extension KeyboardViewController: TypingKeyboardDelegate, UIGestureRecognizerDel
             // 地球鍵按住會跳出輸入法清單、要滑過去選，左右滑切換的手勢不能搶走。
             var node: UIView? = v
             while let n = node { if n.accessibilityIdentifier == Self.globeIdentifier { return false }; node = n.superview }
-            return !(v is OrbButton || v.isDescendant(of: micButton) || v.isDescendant(of: candidateBar))
+            if let panel = modePicker, v.isDescendant(of: panel) { return false }
+            return !(v is VoiceRecordButton || v.isDescendant(of: micButton) || v.isDescendant(of: candidateBar))
         }
     }
 }

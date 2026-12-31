@@ -37,9 +37,9 @@ final class BuiltInVocabularyTests: XCTestCase {
     private let lawSeeds = (0..<31).map { "法律種子\($0)" }
 
     func testHintOrderIsPersonalProductAudioAiOtherThenCatalog() throws {
-        let hints = BuiltInVocabulary.asrHints(personal: ["DAMI music", "楊敏奇"], enabled: ["ai", "tw", "audio", "medicine"],
+        let hints = BuiltInVocabulary.asrHints(personal: ["DOMI music", "陳小晴"], enabled: ["ai", "tw", "audio", "medicine"],
                                                catalogSeeds: medicineSeeds, traditional: false, limit: 1_000)
-        XCTAssertEqual(Array(hints.prefix(4)), ["DAMI music", "楊敏奇", "UTUVO Type", "UTUVO"])
+        XCTAssertEqual(Array(hints.prefix(4)), ["DOMI music", "陳小晴", "UTUVO Type", "UTUVO"])
         let audioStart = try XCTUnwrap(hints.firstIndex(of: "Dolby Atmos"))
         XCTAssertEqual(audioStart, 4, "音訊包緊接在產品名後面")
         let aiStart = try XCTUnwrap(hints.firstIndex(of: "Gemini"))
@@ -82,9 +82,9 @@ final class BuiltInVocabularyTests: XCTestCase {
     }
 
     func testTraditionalConvertsSimplifiedEntriesAndDeduplicates() {
-        let zhTW = BuiltInVocabulary.asrHints(personal: ["邀请码", "邀請碼", "楊敏奇"], enabled: [], catalogSeeds: [],
+        let zhTW = BuiltInVocabulary.asrHints(personal: ["邀请码", "邀請碼", "陳小晴"], enabled: [], catalogSeeds: [],
                                               traditional: true, limit: 10)
-        XCTAssertEqual(zhTW, ["邀請碼", "楊敏奇", "UTUVO Type", "UTUVO"], "簡體轉繁體後跟原本的繁體詞合併")
+        XCTAssertEqual(zhTW, ["邀請碼", "陳小晴", "UTUVO Type", "UTUVO"], "簡體轉繁體後跟原本的繁體詞合併")
         let asIs = BuiltInVocabulary.asrHints(personal: ["邀请码"], enabled: [], catalogSeeds: [], traditional: false, limit: 10)
         XCTAssertEqual(asIs.first, "邀请码", "簡體輸出時不轉")
         XCTAssertTrue(BuiltInVocabulary.usesTraditionalHints(language: "zh-TW"))
@@ -133,9 +133,9 @@ final class BuiltInVocabularyTests: XCTestCase {
 
     /// verifier：zh-TW＋簡體輸出時，Apple 100 個提示詞的尾巴是 芝山站／士林站／劍潭站…，音訊包帶 母帶、分軌、錄音室。
     func testSimplifiedHintsCarryNoTraditionalOnlyCharacters() {
-        let hints = BuiltInVocabulary.asrHints(personal: ["邀请码", "楊敏奇", "周杰伦"], enabled: BuiltInVocabulary.ids,
+        let hints = BuiltInVocabulary.asrHints(personal: ["邀请码", "陳小晴", "周杰伦"], enabled: BuiltInVocabulary.ids,
                                                catalogSeeds: ["臨床試驗"], script: .simplified, limit: 1_000)
-        XCTAssertEqual(Array(hints.prefix(5)), ["邀请码", "杨敏奇", "周杰伦", "UTUVO Type", "UTUVO"], "簡體詞照打的送")
+        XCTAssertEqual(Array(hints.prefix(5)), ["邀请码", "陈小晴", "周杰伦", "UTUVO Type", "UTUVO"], "簡體詞照打的送")
         for term in ["双连站", "剑潭站", "母带", "分轨", "录音室", "混音", "奇岩站", "临床试验"] {
             XCTAssertTrue(hints.contains(term), term)
         }
@@ -146,11 +146,11 @@ final class BuiltInVocabularyTests: XCTestCase {
     func testSimplifiedScriptOnlyConvertsTermsWithTraditionalOnlyCharacters() {
         var converted: [String] = []
         let hints = BuiltInVocabulary.asrHints(
-            personal: ["邀请码", "楊敏奇", "周杰伦"], packTerms: ["雙連站", "奇岩站", "混音", "母帶", "Pro Tools"],
+            personal: ["邀请码", "陳小晴", "周杰伦"], packTerms: ["雙連站", "奇岩站", "混音", "母帶", "Pro Tools"],
             script: .simplified, limit: 100, toTraditional: { XCTFail("不該轉繁體：\($0)"); return $0 },
             toSimplified: { converted.append($0); return "〔\($0)〕" })
-        XCTAssertEqual(converted, ["楊敏奇", "雙連站", "母帶"])
-        XCTAssertEqual(hints, ["邀请码", "〔楊敏奇〕", "周杰伦", "UTUVO Type", "UTUVO", "〔雙連站〕", "奇岩站", "混音", "〔母帶〕",
+        XCTAssertEqual(converted, ["陳小晴", "雙連站", "母帶"])
+        XCTAssertEqual(hints, ["邀请码", "〔陳小晴〕", "周杰伦", "UTUVO Type", "UTUVO", "〔雙連站〕", "奇岩站", "混音", "〔母帶〕",
                                "Pro Tools"])
     }
 
@@ -357,7 +357,7 @@ final class BuiltInVocabularyTests: XCTestCase {
             let chunk = body[start.lowerBound..<end]
             var strings = quoted(chunk)
             let id = strings.removeFirst()
-            strings.removeFirst()   // summary
+            // Android uses resource IDs for title and summary. Only the ID and terms are quoted.
             var terms = strings
             if id == "tw" {
                 XCTAssertTrue(chunk.contains("taipeiMRT.distinct().map { it + \"站\" }"), "tw 包的站名寫法變了，比對要跟著改")

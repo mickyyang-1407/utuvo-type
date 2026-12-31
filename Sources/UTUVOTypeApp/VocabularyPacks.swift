@@ -88,7 +88,7 @@ enum VocabularyPacks {
     static func personalTerm(source: String, output: String) -> String { output.isEmpty ? source : output }
 
     /// 照 key 的 Unicode code point 排（Android `VocabularyPacks.personalTermsInKeyOrder` 同一個順序）：
-    /// Dictionary 的順序每個 process 都不一樣，兩個詞折成同一個寫法（Dami Music／DAMI music）時，
+    /// Dictionary 的順序每個 process 都不一樣，兩個詞折成同一個寫法（Domi Music／DOMI music）時，
     /// LatinNameFixer 先到先得，Mac 每次啟動結果可能不同、也跟 Android 對不上（W2-1 verifier，2026-10-22）。
     static func personalTerms(_ dictionary: [String: String]) -> [String] {
         dictionary.sorted { $0.key.unicodeScalars.lexicographicallyPrecedes($1.key.unicodeScalars) }

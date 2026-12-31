@@ -14,7 +14,7 @@ package com.utuvo.type.core
  * W2-1 verifier 補的四條（2026-10-22，同 Swift）：有數字的詞（3Coins、1Password、7-Eleven）不當比對目標（33Coins 疊字）；
  * 個人字典有明確規則的字（[fix] 的 `keep`）原樣留給字典那一關；詞的複數（UTUVO Types）不改回單數；
  * 智慧整理寫的文字（[TextSource.CLEANUP]）：正常寫法的單字（codec、Mickey）不換成另一個單字詞，全是常用字的片語
- * （Tone Master）不換成字數不同的詞，大小寫也只修寫法本身特別的字（UTUVO、DAMI），一般名詞小寫（vibe coding）不動。
+ * （Tone Master）不換成字數不同的詞，大小寫也只修寫法本身特別的字（UTUVO、DOMI），一般名詞小寫（vibe coding）不動。
  */
 object LatinNameFixer {
     const val MAX_RUN_LENGTH = 40
@@ -198,7 +198,7 @@ object LatinNameFixer {
                 if (isCommonEnglishWord(heard)) return false
                 return source == TextSource.SPEECH || !isPlainWordShape(heard) || wordCount(term) >= 2
             }
-            // 每個字都是常用字、字數又一樣（兩種來源都一樣）：要一個字對一個字對得上（同 Swift；game music→DAMI music 不行）。
+            // 每個字都是常用字、字數又一樣（兩種來源都一樣）：要一個字對一個字對得上（同 Swift；game music→DOMI music 不行）。
             val allCommon = words.all { isCommonEnglishWord(it) }
             if (allCommon && wordCount(term) == words.size) return wordsAlign(words, term)
             // 全是常用字、字數不一樣：只限辨識稿，而且開頭要同一個字母（access code→Xcode 不換；同 Swift）。
@@ -231,7 +231,7 @@ object LatinNameFixer {
                 // （OpenAI、ChatGPT、NVIDIA、MiniMax），免得把英文句子裡的 apple、line 亂改。
                 val sameLetters = plain(candidate) == plain(exact)
                 if (!sameLetters) return if (mayRespell(heard, exact) && !isPlural(candidate, exact)) exact else null
-                // 智慧整理寫的：只看每個字自己的寫法（UTUVO、DAMI 才算；Vibe Coding 不算）。
+                // 智慧整理寫的：只看每個字自己的寫法（UTUVO、DOMI 才算；Vibe Coding 不算）。
                 val distinctive = if (source == TextSource.CLEANUP) hasDistinctiveWordCasing(exact) else hasDistinctiveCasing(exact)
                 return if (distinctive) exact else null
             }
@@ -383,7 +383,7 @@ object LatinNameFixer {
         return letters.drop(1).any { it.isUpperCase() }
     }
 
-    /** 一個字一個字看（同 Swift hasDistinctiveWordCasing）：UTUVO、DAMI、ChatGPT 算；Vibe Coding、True Peak 不算。 */
+    /** 一個字一個字看（同 Swift hasDistinctiveWordCasing）：UTUVO、DOMI、ChatGPT 算；Vibe Coding、True Peak 不算。 */
     fun hasDistinctiveWordCasing(term: String): Boolean = term.split(' ').any { hasDistinctiveCasing(it) }
 
     fun lengthsComparable(a: String, b: String): Boolean {

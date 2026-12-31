@@ -6,12 +6,12 @@ import kotlin.test.assertEquals
 class CorrectionParityTest {
     // Keep these input/output pairs byte-for-byte aligned with Swift's CorrectionParityTests.
     private val corrections = listOf(
-        "我們約3點開會,不對,4點,地點在3樓" to "我們約4點開會,地點在3樓",
+        "我們約3點開會,不對,4點,地點在北館3樓" to "我們約4點開會,地點在北館3樓",
         "取樣率用48K,不對,是96K。" to "取樣率用96K。",
-        "檔名叫做Final V3,啊不對,是Final V4。" to "檔名叫做Final V4。",
-        "金額是12000,不對,是12000塊。" to "金額是12000塊。",
-        "幫我轉寄給小雅跟小博,不是,是小雅跟小潘。" to "幫我轉寄給小雅跟小潘。",
-        "這次上課的教室改成四樓" to "這次上課的教室改成四樓",
+        "標題寫著Draft V3,啊不對,是Draft V4。" to "標題寫著Draft V4。",
+        "票價是12000,不對,是12000塊。" to "票價是12000塊。",
+        "邀請小葵跟小博,不是,是小葵跟小白。" to "邀請小葵跟小白。",
+        "這次上課的教室換到四樓" to "這次上課的教室換到四樓",
         "請參考第3章,不對,是第4章。" to "請參考第4章。",
         "版本為final_v3,不對,是final_v4。" to "版本為final_v4。",
         "會議排在星期三,不對,星期四。" to "會議排在星期四。",
@@ -39,7 +39,7 @@ class CorrectionParityTest {
         "不對稱" to "不對稱",
         "不是嗎？" to "不是嗎？",
         "不是星期四而是星期三" to "不是星期四而是星期三",
-        "教室改成四樓" to "教室改成四樓",
+        "教室換到四樓" to "教室換到四樓",
         "我想問是不是要改成四點" to "我想問是不是要改成四點",
         "我覺得這件事不對勁" to "我覺得這件事不對勁",
         "這不是我說的" to "這不是我說的",
@@ -64,8 +64,8 @@ class CorrectionParityTest {
 
     @Test
     fun normalizerPreservesNotIsCorrectionThroughRepeatStage() {
-        val input = "幫我轉寄給小雅跟小博,不是,是小雅跟小潘。"
-        assertEquals("幫我轉寄給小雅跟小潘。", Normalizer().normalize(input).cleaned)
+        val input = "邀請小葵跟小博,不是,是小葵跟小白。"
+        assertEquals("邀請小葵跟小白。", Normalizer().normalize(input).cleaned)
     }
 
     @Test

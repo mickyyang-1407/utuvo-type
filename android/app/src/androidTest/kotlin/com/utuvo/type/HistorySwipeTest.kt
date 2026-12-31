@@ -53,6 +53,35 @@ class HistorySwipeTest {
         assertTrue("另一筆不該被刪", HistoryStore.load(app).any { it.raw == "短滑不動" })
     }
 
+    private fun showAndSwipe(records: List<HistoryStore.Record>, target: String, replace: () -> Unit = {}) {
+        HistoryStore.restore(app, records)
+        device.findObject(By.desc("tab:0")).click()
+        device.waitForIdle(1000)
+        device.findObject(By.desc("tab:1")).click()
+        val b = requireNotNull(device.wait(Until.findObject(By.desc("history:$target")), 5000)).visibleBounds
+        replace()
+        device.swipe(b.left + b.width() * 3 / 4, b.centerY(), b.left + b.width() / 20, b.centerY(), 30)
+        assertTrue(device.wait(Until.gone(By.desc("history:$target")), 3000))
+    }
+
+    @Test fun reviewHistorySwipeOnlyRemovesTheChosenRowAtTheSameTime() {
+        val now = System.currentTimeMillis()
+        val keep = HistoryStore.Record(now, "first raw", "keep draft", 3)
+        val remove = HistoryStore.Record(now, "second raw", "remove draft", 5)
+        showAndSwipe(listOf(keep, remove), remove.cleaned)
+        assertEquals("同一毫秒的另一筆不該一起刪", listOf(keep), HistoryStore.load(app))
+        assertNotNull(device.findObject(By.desc("history:keep draft")))
+    }
+
+    @Test fun reviewHistorySwipeCannotDeleteANewerEntryAtTheSameTime() {
+        val now = System.currentTimeMillis()
+        val old = HistoryStore.Record(now, "first raw", "old draft")
+        val keep = HistoryStore.Record(now, "new raw", "current draft")
+        showAndSwipe(listOf(old), old.cleaned) { HistoryStore.restore(app, listOf(keep)) }
+        assertEquals("舊列不能刪除後來的口述", listOf(keep), HistoryStore.load(app))
+        assertNotNull(device.findObject(By.desc("history:current draft")))
+    }
+
     @Test fun shortSwipeSpringsBackAndKeeps() {
         val row = device.wait(Until.findObject(By.desc("history:短滑不動")), 5_000)
         assertNotNull("歷史列沒出現", row)

@@ -284,7 +284,7 @@ struct SettingsView: View {
             VStack(alignment: .trailing, spacing: 4) {
                 Text(preferences.backend == .local ? "LOCAL" : "CLOUD")
                     .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundStyle(preferences.backend == .local ? Color.green : Color.orange)
+                    .foregroundStyle(preferences.backend == .local ? Color.green : AppBrand.accent)
                 Text(preferences.mode.shortName)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -671,10 +671,9 @@ struct SettingsView: View {
                     settingsRow(preferences.tr("模式", "Mode")) {
                         statusCapsule(preferences.mode.shortName, color: AppBrand.accent)
                     }
-                    Text(model.statusMessage)
+                    statusMessageWithBackupLink(model.statusMessage)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
                 }
             }
             .padding(24)
@@ -851,9 +850,15 @@ struct SettingsView: View {
 
             // 這筆沒照正常路徑完成的原因（沒送到輸入欄位、翻譯未完成、辨識失敗…，delivery-learning-2）。
             if let note = record.note, !record.isAskAnything {
-                Label(note, systemImage: "exclamationmark.circle")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                HStack(alignment: .top, spacing: 6) {
+                    Image(systemName: "exclamationmark.circle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 2)
+                    statusMessageWithBackupLink(note)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             if record.rawTranscript != record.output, !record.output.isEmpty {
@@ -1009,13 +1014,13 @@ struct SettingsView: View {
                         name: "qwen-audio-3.0-asr-flash-streaming",
                         detail: "WebSocket streaming · partial transcript · context / hotwords",
                         status: preferences.backend == .bailian ? "SELECTED" : "OPTIONAL",
-                        color: .orange
+                        color: AppBrand.accent
                     )
                     modelStatusRow(
                         name: "qwen3.7-flash-2026-07-15",
                         detail: "Formatter primary · thinking disabled · streamed content only",
                         status: "PRIMARY",
-                        color: .orange
+                        color: AppBrand.accent
                     )
                     Text((preferences.isolation == nil ? SecretStore.bailianAPIKey() : nil) == nil
                          ? preferences.tr(
@@ -1502,7 +1507,7 @@ struct SettingsView: View {
                     permissionStatusRow(preferences.tr("輔助使用", "Accessibility"), ready: model.accessibilityPermissionReady)
                     HStack {
                         Button(preferences.tr("打開系統設定", "Open System Settings")) { model.openMissingPermissionSettings() }
-                        Text(model.statusMessage)
+                        statusMessageWithBackupLink(model.statusMessage)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -1620,7 +1625,7 @@ struct SettingsView: View {
 
                     HStack(spacing: 10) {
                         Image(systemName: preferences.backend == .local ? "checkmark.shield.fill" : "cloud.fill")
-                            .foregroundStyle(preferences.backend == .local ? Color.green : Color.orange)
+                            .foregroundStyle(preferences.backend == .local ? Color.green : AppBrand.accent)
                         Text(preferences.backend == .local
                              ? preferences.tr(
                                 "目前為本機快速路徑：\(RuntimeBootstrap.activeASRModelLabel()) → deterministic normalizer。",
@@ -1638,8 +1643,8 @@ struct SettingsView: View {
                         settingsRow(
                             preferences.tr("雲端辨識", "Cloud recognition"),
                             caption: preferences.tr(
-                                "把錄音自動壓縮後送到 Groq Whisper、OpenAI（gpt-4o-transcribe）或 Gemini 辨識（用你自己的 key），英文專名較準、出字較快；講完停頓時就先送，按停止時多半已經辨識並整理好。失敗自動備援或改用本機 Qwen3-ASR。",
-                                "Compresses audio and sends it to Groq Whisper, OpenAI (gpt-4o-transcribe) or Gemini with your own key for faster, cleaner results. Falls back to backup provider or local Qwen3-ASR on failure.")
+                                "把錄音自動壓縮後送到Groq Whisper、OpenAI（gpt-4o-transcribe）、Gemini 或 Gemini Transcribe 辨識（用你自己的key），英文專名較準、出字較快；講完停頓時就先送，按停止時多半已經辨識並整理好。備援預設關閉，失敗會改用本機Qwen3-ASR；有在「雲端」分頁開啟備援服務時，才會將錄音改送到指定或已存key的另一家。",
+                                "Compresses audio and sends it to Groq Whisper, OpenAI (gpt-4o-transcribe), Gemini or Gemini Transcribe with your own key for faster, cleaner results. Backup provider is off by default and falls back to local Qwen3-ASR; failed requests forward audio to another provider only when Backup provider is enabled in the Cloud tab.")
                         ) {
                             Toggle("", isOn: $preferences.cloudASREnabled)
                                 .labelsHidden()
@@ -1652,6 +1657,20 @@ struct SettingsView: View {
                                 }
                             }
                             .pickerStyle(.menu)
+                            if preferences.cloudASRProvider == .geminiTranscribe {
+                                Text(preferences.tr(
+                                    "Google專門做聽寫的新模型，跟Gemini共用同一把key。用免費額度時，Google可能會拿錄音去改進產品。",
+                                    "Google’s dedicated dictation model. Uses the same key as Gemini. On the free tier, Google may use recordings to improve its products."
+                                ))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            }
+                            Text(preferences.cloudASRBackupSummary(hasASRKey: { provider in
+                                preferences.isolation == nil && !MacCloudASR.key(for: provider).isEmpty
+                            }))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                             if preferences.cloudASRProvider == .gemini {
                                 Toggle(isOn: $preferences.cloudOnePassCleanup) {
                                     VStack(alignment: .leading, spacing: 2) {
@@ -1946,9 +1965,8 @@ struct SettingsView: View {
                     ),
                     icon: "checkmark.circle"
                 ) {
-                    Text(model.statusMessage)
+                    statusMessageWithBackupLink(model.statusMessage)
                         .font(.callout)
-                        .textSelection(.enabled)
                     Text(preferences.tr(
                         "字典解析失敗時，App 會以空字典繼續，不會讓聽寫流程消失。",
                         "If the dictionary fails to parse, the app continues with an empty one; dictation keeps working."
@@ -2033,9 +2051,8 @@ struct SettingsView: View {
                         Button(preferences.tr("複製最後結果", "Copy Last Result")) { model.copyLastOutput() }
                             .disabled(model.lastOutput.isEmpty)
                     }
-                    Text(model.statusMessage)
+                    statusMessageWithBackupLink(model.statusMessage)
                         .font(.callout)
-                        .textSelection(.enabled)
                     if !model.lastOutput.isEmpty {
                         Text(model.lastOutput)
                             .font(.callout)
@@ -2200,15 +2217,28 @@ struct SettingsView: View {
                 .pickerStyle(.menu)
                 .disabled(!preferences.cleanupEnabled)
 
-                Picker(preferences.tr("備援服務", "Backup provider"), selection: $preferences.cleanupFallbackProvider) {
-                    Text(preferences.tr("自動（主服務忙碌或斷線時切另一把已存 Key）", "Auto (switch to another saved key on failure)")).tag("auto")
-                    Text(preferences.tr("關閉", "Off")).tag("off")
-                    ForEach(SmartCleanupProvider.allCases.filter { $0 != .custom }) { provider in
-                        Text(provider.displayName).tag(provider.rawValue)
+                VStack(alignment: .leading, spacing: 4) {
+                    Picker(preferences.tr("備援服務", "Backup provider"), selection: $preferences.cleanupFallbackProvider) {
+                        Text(preferences.tr("關閉", "Off")).tag("off")
+                        Text(preferences.tr("自動（失敗時改用另一把已存key）", "Auto (switch to another saved key on failure)")).tag("auto")
+                        ForEach(SmartCleanupProvider.allCases.filter { $0 != .custom }) { provider in
+                            Text(preferences.backupPickerLabel(for: provider)).tag(provider.rawValue)
+                        }
                     }
+                    .pickerStyle(.menu)
+                    .disabled(!preferences.cleanupEnabled && !preferences.cloudASREnabled)
+                    Text(preferences.backupDestinationSummary(
+                        hasASRKey: { provider in
+                            preferences.isolation == nil && !MacCloudASR.key(for: provider).isEmpty
+                        },
+                        hasCleanupKey: { provider in
+                            preferences.isolation == nil && !SmartCleanup.key(for: provider).isEmpty
+                        }
+                    ))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                .pickerStyle(.menu)
-                .disabled(!preferences.cleanupEnabled)
 
                 VStack(alignment: .leading, spacing: 6) {
                     Picker(preferences.tr("整理模式", "Cleanup mode"), selection: $preferences.activeCleanupPresetID) {
@@ -2396,6 +2426,33 @@ struct SettingsView: View {
         }
     }
 
+    @ViewBuilder
+    private func statusMessageWithBackupLink(_ text: String) -> some View {
+        let matchedHint = [AppPreferences.backupSettingsHint(zh: true), AppPreferences.backupSettingsHint(zh: false)]
+            .first { text.contains($0) }
+        if let hint = matchedHint {
+            let prefix = text.replacingOccurrences(of: hint, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+            VStack(alignment: .leading, spacing: 2) {
+                if !prefix.isEmpty {
+                    Text(prefix)
+                        .textSelection(.enabled)
+                }
+                Button {
+                    selectedSection = .cloud
+                } label: {
+                    Text(hint)
+                        .foregroundStyle(AppBrand.accent)
+                        .underline()
+                        .multilineTextAlignment(.leading)
+                }
+                .buttonStyle(.plain)
+            }
+        } else {
+            Text(text)
+                .textSelection(.enabled)
+        }
+    }
+
     private var customCleanupFields: some View {
         VStack(alignment: .leading, spacing: 8) {
             labeledField(
@@ -2421,21 +2478,26 @@ struct SettingsView: View {
         }
     }
 
+    static func cleanupProbeInput(for preferences: AppPreferences) -> (text: String, config: CleanupConfig) {
+        let config = CleanupConfig(enabled: true, provider: preferences.cleanupProvider,
+            customEndpoint: preferences.customCleanupEndpoint, customModel: preferences.customCleanupModel,
+            language: "zh-TW", personal: [:], enabledPacks: preferences.enabledVocabularyPackIDs,
+            bailianEndpoint: preferences.bailianFormatterEndpoint, autoList: preferences.cleanupAutoList)
+        return ("我今天約禮拜三不是禮拜五去開會", config)
+    }
+
     /// 智慧整理連線測試——只送一句清理請求，不改任何設定。
     private func probeCleanup() {
         guard preferences.isolation == nil else {
             cleanupProbeResult = "隔離預覽：不連線、不讀取金鑰。"; return
         }
         isProbingCleanup = true
-        let config = CleanupConfig(enabled: true, provider: preferences.cleanupProvider,
-            customEndpoint: preferences.customCleanupEndpoint, customModel: preferences.customCleanupModel,
-            language: "zh-TW", personal: [:], enabledPacks: preferences.enabledVocabularyPackIDs,
-            bailianEndpoint: preferences.bailianFormatterEndpoint, autoList: preferences.cleanupAutoList)
+        let probe = Self.cleanupProbeInput(for: preferences)
         let outcomes = ProbeOutcomeSink()
         Task { @MainActor in
             defer { isProbingCleanup = false }
             let start = Date()
-            let cleaned = await SmartCleanup.clean("我今天約禮拜三不是禮拜五去開會", config: config, log: outcomes)
+            let cleaned = await SmartCleanup.clean(probe.text, config: probe.config, log: outcomes)
             let ms = Int(Date().timeIntervalSince(start) * 1000)
             if let cleaned {
                 cleanupProbeIsError = false
@@ -2469,37 +2531,38 @@ struct SettingsView: View {
                     : "No key found in the Keychain or the environment."
                 return
             }
-            let client: BailianFormatterClient
-            do {
-                client = try BailianFormatterClient(endpointString: endpoint)
-            } catch {
-                cloudProbeIsError = true
-                cloudProbeResult = zh ? "端點網址無效（必須是 https）。" : "Invalid endpoint (https required)."
-                return
-            }
-            let probePrompt = zh
-                ? "把下面這句整理成乾淨的繁體中文，只輸出結果：嗯那個等一下三點開會不對是四點"
-                : "Clean up this sentence and output only the result: uh the meeting is at three no wait four"
-            var attempts: [String] = []
-            for model in BailianModel.standardFallbackChain {
-                let started = Date()
-                do {
-                    let text = try await client.format(prompt: probePrompt, model: model.rawValue)
-                    let ms = Int(Date().timeIntervalSince(started) * 1000)
-                    attempts.append("✅ \(model.rawValue) \(ms)ms")
-                    cloudProbeIsError = false
-                    cloudProbeResult = attempts.joined(separator: "\n")
-                        + (zh ? "\n輸出：" : "\nOutput: ")
-                        + text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    return
-                } catch {
-                    attempts.append("❌ \(model.rawValue) — \(error.localizedDescription)")
-                }
-            }
-            cloudProbeIsError = true
-            cloudProbeResult = attempts.joined(separator: "\n")
-                + (zh ? "\n整條 fallback 鏈都失敗。" : "\nEvery model in the fallback chain failed.")
+            let result = await Self.bailianProbe(endpoint: endpoint, zh: zh, transport: model.bailianTransport)
+            cloudProbeIsError = result.isError
+            cloudProbeResult = result.message
         }
+    }
+
+    static func bailianProbe(endpoint: String, zh: Bool, transport: BailianTransport) async -> (isError: Bool, message: String) {
+        let client: BailianFormatterClient
+        do {
+            client = try BailianFormatterClient(endpointString: endpoint, transport: transport)
+        } catch {
+            return (true, zh ? "端點網址無效（必須是 https）。" : "Invalid endpoint (https required).")
+        }
+        let probePrompt = zh
+            ? "把下面這句整理成乾淨的繁體中文，只輸出結果：嗯那個等一下三點開會不對是四點"
+            : "Clean up this sentence and output only the result: uh the meeting is at three no wait four"
+        var attempts: [String] = []
+        for model in BailianModel.standardFallbackChain {
+            let started = Date()
+            do {
+                let text = try await client.format(prompt: probePrompt, model: model.rawValue)
+                let ms = Int(Date().timeIntervalSince(started) * 1000)
+                attempts.append("✅ \(model.rawValue) \(ms)ms")
+                return (false, attempts.joined(separator: "\n")
+                    + (zh ? "\n輸出：" : "\nOutput: ")
+                    + text.trimmingCharacters(in: .whitespacesAndNewlines))
+            } catch {
+                attempts.append("❌ \(model.rawValue) — \(error.localizedDescription)")
+            }
+        }
+        return (true, attempts.joined(separator: "\n")
+            + (zh ? "\n整條 fallback 鏈都失敗。" : "\nEvery model in the fallback chain failed."))
     }
 
     private var cloudTab: some View {

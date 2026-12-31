@@ -11,7 +11,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
- * 打字手感（2026-09-20 Micky：「鍵盤輸入的手感不是很好」）。同 iOS KeyFeedback 的原則：
+ * 打字手感（2026-09-20 使用者回報）。同 iOS KeyFeedback 的原則：
  * **按下去的當下**就震（原本是放開才震，慢一拍），而且在做事（插字、重算候選）之前。
  * 強度交給 [Strength]（關／輕／中／強，預設中，同 iOS KeyFeedbackScreen）；實際送哪個觸覺常數
  * 由 [constantFor] 決定。舊版的 boolean 總開關仍讀得到、寫得回去。
@@ -110,7 +110,7 @@ object KeyFeedback {
     }
 
     /**
-     * 打字鍵：**按下的當下就回饋＋做事**（同 iOS，2026-09-20 Micky：打字頓頓的）。
+     * 打字鍵：**按下的當下就回饋＋做事**（同 iOS，2026-09-20 使用者：打字頓頓的）。
      * 仍然掛 OnClickListener，因為 TalkBack／UI 測試的 performClick 不會送觸控事件；
      * 有走過 ACTION_DOWN 的那一次點擊就跳過，不會做兩次。
      */

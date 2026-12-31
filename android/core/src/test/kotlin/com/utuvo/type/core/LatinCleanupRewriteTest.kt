@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 /**
  * W2-1 verifier（2026-10-22，同 Swift LatinCleanupRewriteTests）：智慧整理通過把關後補套「英文專名＋個人字典」
  * （[Normalizer.applyVocabulary]）不能把整理寫對的文字改壞，也要冪等：開頭是數字的詞疊字（3Coins→33Coins）、
- * 個人單字詞拉走正確英文（cloud→iCloud、codec→Codex、Mickey→Micky、Tone Master→Tonmeister）、
+ * 個人單字詞拉走正確英文（cloud→iCloud、codec→Codex、Mickey→Micki、Tone Master→Tonmeister）、
  * protocols→Pro Tools、一般名詞小寫與複數被改（vibe coding→Vibe Coding、UTUVO Types→UTUVO Type）。
  * 字典與詞表（內建包在 app 模組）從 Swift 匯出的 golden/vocabulary-apply.json 拿同一組。
  */
@@ -33,14 +33,14 @@ class LatinCleanupRewriteTest {
 
     @Test fun misspelledUserTermsAreStillFixed() {
         for ((input, expected) in listOf(
-            "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 Darmy Music 的教室去示範。" to
-                "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 DAMI music 的教室去示範。",
-            "我最近在研究 ToneMaster 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。" to
-                "我最近在研究 Tonmeister 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。",
-            "Type 那個 app 在 Mac 上叫做 Utuvo Type，在手機上面也叫做 Utuvo Type，被搞混了。" to
-                "Type 那個 app 在 Mac 上叫做 UTUVO Type，在手機上面也叫做 UTUVO Type，被搞混了。",
-            "DAMI Music 的 logo 要改。" to "DAMI music 的 logo 要改。",
-            "我在 Darmy Music 用 Utuvo Type 寫歌詞。" to "我在 DAMI music 用 UTUVO Type 寫歌詞。",
+            "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 Dormy Music 的展場去播放。" to
+                "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 DOMI music 的展場去播放。",
+            "圖書館收藏了 ToneMaster 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。" to
+                "圖書館收藏了 Tonmeister 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。",
+            "展示用的 app 在筆電上標為 Utuvo Type，在平板上面也叫做 Utuvo Type，容易弄混。" to
+                "展示用的 app 在筆電上標為 UTUVO Type，在平板上面也叫做 UTUVO Type，容易弄混。",
+            "DOMI Music 的 logo 要改。" to "DOMI music 的 logo 要改。",
+            "我在 Dormy Music 用 Utuvo Type 寫歌詞。" to "我在 DOMI music 用 UTUVO Type 寫歌詞。",
             "更新 Protus 之後再匯出 stems。" to "更新 Pro Tools 之後再匯出 stems。",
         )) {
             assertEquals(expected, apply(input))
@@ -64,12 +64,12 @@ class LatinCleanupRewriteTest {
         for (text in listOf("請把檔案上傳到 cloud，我等一下用 phone 看。", "I'm glad the cloud sync works.", "這個 codec 不支援 Atmos。",
             "AAC 跟 ALAC 這兩種 codecs 都可以。", "我女兒的同學叫 Daisy。", "我覺得這個問題很 perplexing。",
             "Fender 的 Tone Master 是一台吉他音箱。", "I'm glad it works.", "Our product is called UTUVO Type.",
-            "Mickey Mouse 的配樂是誰做的？", "Martin 跟 Morten 是兩個人。")) {
+            "Mickey Mouse 的配樂是誰做的？", "Martin 跟 Mertin 是兩個人。")) {
             assertEquals(text, apply(text))
         }
         val rules = sets["rules-ai-tw"] ?: error("golden 裡沒有 rules-ai-tw")
         for (text in listOf("I'm glad it works.", "Our product is called UTUVO Type.", "Mickey Mouse 的配樂是誰做的？",
-            "Martin 跟 Morten 是兩個人。", "Fender 的 Tone Master 是一台吉他音箱。")) {
+            "Martin 跟 Mertin 是兩個人。", "Fender 的 Tone Master 是一台吉他音箱。")) {
             assertEquals(text, apply(text, rules))
         }
     }
@@ -87,11 +87,11 @@ class LatinCleanupRewriteTest {
         assertEquals("我在用 Gemini 2.5 跟 Claude", Normalizer.applyVocabulary("我在用 Jemini 跟 cloud", dict, ai))
         val speech = Normalizer(NormalizerOptions(dictionary = dict, latinTerms = ai)).normalize("我在用 Jemini 跟 cloud").cleaned
         assertTrue(speech.contains("Gemini 2.5 跟 Claude"), speech)
-        assertEquals("我在 DAMI music", Normalizer.applyVocabulary("我在 Darmy Music", mapOf("Darmy Music" to ""), listOf("DAMI music")))
+        assertEquals("我在 DOMI music", Normalizer.applyVocabulary("我在 Dormy Music", mapOf("Dormy Music" to ""), listOf("DOMI music")))
         assertEquals(setOf("Jemini"), Normalizer.dictionaryRuleKeys(mapOf("Jemini" to "Gemini 2.5", "Atmos" to "", "iCloud" to "iCloud")))
     }
 
-    /** 同 Swift testCommonTwoWordPhrasesAreNotPulledToTerms：game music→DAMI music、live coding→Vibe Coding 不換。 */
+    /** 同 Swift testCommonTwoWordPhrasesAreNotPulledToTerms：game music→DOMI music、live coding→Vibe Coding 不換。 */
     @Test fun commonTwoWordPhrasesAreNotPulledToTerms() {
         for (text in listOf("我喜歡 game music。", "這是 team music。", "same music 也可以。", "today music 排行。", "dumb music",
             "live coding 很好玩。", "selective Type 的設定", "claims Bites", "請輸入 access code", "這個 is code 嗎",
@@ -103,7 +103,7 @@ class LatinCleanupRewriteTest {
         assertEquals("我是 Tonmeister", LatinNameFixer.fix("我是 Tone Master", real.speechTerms), "字數不同、同首字母的照修")
         assertEquals("這首要做 Spatial Audio 版本", LatinNameFixer.fix("這首要做 Special Audio 版本", real.speechTerms))
         assertEquals("這首要做 Spatial Audio 版本", apply("這首要做 Special Audio 版本"))
-        assertEquals("我在 DAMI music 上課", apply("我在 Darmy Music 上課"))
+        assertEquals("我在 DOMI music 上課", apply("我在 Dormy Music 上課"))
     }
 
     @Test fun protocolsIsNotPulledToProTools() {
@@ -113,13 +113,13 @@ class LatinCleanupRewriteTest {
 
     @Test fun lowercaseCommonNounsAndPluralsAreKept() {
         for (text in listOf("他是 vibe coding 的愛好者。", "這版的 true peak 要控制在 -1 dBTP", "這個 spatial audio 混音有點太寬。",
-            "UTUVO Types 這個名字不好。", "mix bites 是一個系列。")) {
+            "UTUVO Types 這個名字不好。", "mix notes 是一個系列。")) {
             assertEquals(text, apply(text))
         }
         assertEquals("UTUVO Types 這個名字不好", LatinNameFixer.fix("UTUVO Types 這個名字不好", real.speechTerms))
         assertEquals("這些 GPTs 都很好用", LatinNameFixer.fix("這些 GPTs 都很好用", listOf("GPT")))
         assertEquals("用 UTUVO Type 打字", apply("用 utuvo type 打字"))
-        assertEquals("在 DAMI music 上課", apply("在 Dami Music 上課"))
+        assertEquals("在 DOMI music 上課", apply("在 Domi Music 上課"))
     }
 
     /** 一樣長的兩個 key 重疊（a-b-c）：長的先、一樣長照字串排（Swift 同一個順序，修之前 Swift 跟著 Dictionary 順序走）。 */

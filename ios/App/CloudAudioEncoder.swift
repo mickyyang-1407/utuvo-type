@@ -16,19 +16,14 @@ enum CloudAudioEncoder {
     static let minimumDurationForCompression: Double = 2.0
 
     static func encode(_ samples: [Float], sampleRate: Int = 16_000, bitRate: Int = 32_000) -> EncodedAudio {
-        let wavData = WhisperAudio.wav(samples, sampleRate: sampleRate)
-        guard sampleRate > 0, !samples.isEmpty else {
-            return EncodedAudio(data: wavData, filename: "audio.wav", mimeType: "audio/wav", compressed: false)
-        }
-        let duration = Double(samples.count) / Double(sampleRate)
-        guard duration >= minimumDurationForCompression else {
-            return EncodedAudio(data: wavData, filename: "audio.wav", mimeType: "audio/wav", compressed: false)
-        }
-        if let m4aData = encodeAAC(samples, sampleRate: sampleRate, bitRate: bitRate),
-           !m4aData.isEmpty, m4aData.count < wavData.count {
+        // Compare against the exact PCM16 WAV size without building a second audio buffer.
+        if sampleRate > 0, Double(samples.count) / Double(sampleRate) >= minimumDurationForCompression,
+           let m4aData = encodeAAC(samples, sampleRate: sampleRate, bitRate: bitRate),
+           !m4aData.isEmpty, m4aData.count < 44 + samples.count * 2 {
             return EncodedAudio(data: m4aData, filename: "audio.m4a", mimeType: "audio/mp4", compressed: true)
         }
-        return EncodedAudio(data: wavData, filename: "audio.wav", mimeType: "audio/wav", compressed: false)
+        return EncodedAudio(data: WhisperAudio.wav(samples, sampleRate: sampleRate),
+                            filename: "audio.wav", mimeType: "audio/wav", compressed: false)
     }
 
     private static func encodeAAC(_ samples: [Float], sampleRate: Int, bitRate: Int) -> Data? {

@@ -8,7 +8,7 @@ enum RuntimeBootstrap {
     /// ASR 模型由好到差；與 scripts/bootstrap-runtime.sh、runtime/utuvo-type-asr.py 同一份名單（RuntimeModelChoiceTests 會對）。
     static let asrModelCandidates = ["Qwen3-ASR-1.7B-8bit", "Qwen3-ASR-0.6B-6bit"]
     static let legacyASRModel = "Qwen3-ASR-0.6B-6bit"
-    /// 16 GB 以上的 Mac 建議 1.7B（2026-09-24 Micky 核准；60 段實測字錯率 15.5% → 11.1%）。
+    /// 16 GB 以上的 Mac 建議 1.7B（2026-09-24 核准；60 段實測字錯率 15.5% → 11.1%）。
     static func recommendedASRModel(memoryGB: Double = HardwareProfile.physicalMemoryGB) -> String {
         memoryGB >= 16 ? asrModelCandidates[0] : legacyASRModel
     }

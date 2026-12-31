@@ -95,9 +95,9 @@ struct DictionaryBrowserView: View {
             } else {
                 Text("詞彙")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(Aurora.orange)
+                    .foregroundStyle(Aurora.royalBlue)
                     .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(Capsule().fill(Aurora.orange.opacity(0.12)))
+                    .background(Capsule().fill(Aurora.royalBlue.opacity(0.12)))
             }
             if autoLearned.contains(entry.source) {
                 Text("自動")

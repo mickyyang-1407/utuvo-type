@@ -41,6 +41,12 @@ final class CloudReliabilityCoreTests: XCTestCase {
         XCTAssertTrue(CloudFailoverPolicy.shouldFailoverASR(reason: "http:503"))
         XCTAssertFalse(CloudFailoverPolicy.shouldFailoverASR(reason: "empty"))
 
+        XCTAssertEqual(CloudFailoverPolicy.defaultOrder.first, "gemini")
+        XCTAssertEqual(
+            CloudFailoverPolicy.orderedASRCandidates(primary: "gemini-transcribe", fallbackSetting: "auto", hasKey: { _ in true }),
+            ["gemini-transcribe", "groq"]
+        )
+        XCTAssertEqual(CloudFailoverPolicy.defaultASROrder.first, "gemini")
         let keys = Set(["openai", "gemini", "groq"])
         XCTAssertEqual(
             CloudFailoverPolicy.orderedCandidates(primary: "openai", fallbackSetting: "off", hasKey: { keys.contains($0) }),

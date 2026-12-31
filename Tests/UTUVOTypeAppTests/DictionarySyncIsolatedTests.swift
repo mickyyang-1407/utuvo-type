@@ -56,7 +56,7 @@ final class DictionarySyncIsolatedTests: XCTestCase {
         let phone = try IsolatedContext.make(); defer { phone.tearDown() }
         let pm = AppPreferences(isolation: mac), pp = AppPreferences(isolation: phone)
         let cloud = MemoryCloud()
-        for w in ["Atmos", "Pro Tools", "DAMI music", "UTUVO", "Tonmeister"] { pp.addDictionaryTerm(source: w, output: "") }
+        for w in ["Atmos", "Pro Tools", "DOMI music", "UTUVO", "Tonmeister"] { pp.addDictionaryTerm(source: w, output: "") }
         DictionaryCloud.sync(pp, store: cloud); DictionaryCloud.sync(pm, store: cloud)
         XCTAssertEqual(pm.dictionary.count, 5)
 
@@ -101,17 +101,17 @@ final class DictionarySyncIsolatedTests: XCTestCase {
         let ctx = try IsolatedContext.make(); defer { ctx.tearDown() }
         let prefs = AppPreferences(isolation: ctx)
         prefs.addDictionaryTerm(source: "Atmos", output: "Dolby Atmos")
-        let data = Data("\u{FEFF}Atmos\r\nPro Tools\n\n\"DAMI music\",note\nAtmos\n".utf8)
+        let data = Data("\u{FEFF}Atmos\r\nPro Tools\n\n\"DOMI music\",note\nAtmos\n".utf8)
         guard case .confirmWords(let prompt) = try prefs.prepareDictionaryImport(data, fileName: "words.csv") else {
             return XCTFail("一行一詞的檔案要先確認")
         }
-        XCTAssertEqual(prompt.words, ["Atmos", "Pro Tools", "DAMI music"])
+        XCTAssertEqual(prompt.words, ["Atmos", "Pro Tools", "DOMI music"])
         XCTAssertEqual(prompt.newCount, 2)
         XCTAssertTrue(prompt.title.contains("3") && prompt.title.contains("words.csv"))
         XCTAssertEqual(prefs.dictionary, ["Atmos": "Dolby Atmos"], "按「加入」之前字典不動")
 
         XCTAssertEqual(prefs.addDictionaryWords(prompt.words), 2)
-        XCTAssertEqual(prefs.dictionary, ["Atmos": "Dolby Atmos", "Pro Tools": "Pro Tools", "DAMI music": "DAMI music"],
+        XCTAssertEqual(prefs.dictionary, ["Atmos": "Dolby Atmos", "Pro Tools": "Pro Tools", "DOMI music": "DOMI music"],
                        "已經有的詞不被蓋掉；新詞寫法＝詞本身")
         XCTAssertNotNil(prefs.dictionarySync.entries["Pro Tools"]?.at)
     }

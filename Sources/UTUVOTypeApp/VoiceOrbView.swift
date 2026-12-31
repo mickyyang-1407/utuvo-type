@@ -43,9 +43,9 @@ final class VoiceOrbView: NSView, MTKViewDelegate {
         metal.delegate = self
         addSubview(metal)
         fallback.type = .radial
-        fallback.colors = [NSColor(red: 1, green: 0.84, blue: 0.55, alpha: 1).cgColor,
-                           NSColor(red: 0.98, green: 0.45, blue: 0.09, alpha: 1).cgColor,
-                           NSColor(red: 0.62, green: 0.16, blue: 0.04, alpha: 1).cgColor]
+        fallback.colors = [NSColor(red: 0.54, green: 0.84, blue: 1.0, alpha: 1).cgColor,
+                           NSColor(red: 0.12, green: 0.29, blue: 0.97, alpha: 1).cgColor,
+                           NSColor(red: 0.025, green: 0.055, blue: 0.48, alpha: 1).cgColor]
         fallback.locations = [0, 0.55, 1]
         fallback.startPoint = CGPoint(x: 0.38, y: 0.32)
         fallback.endPoint = CGPoint(x: 1.1, y: 1.1)
@@ -90,9 +90,9 @@ final class VoiceOrbView: NSView, MTKViewDelegate {
             ? [NSColor(white: 0.86, alpha: 1).cgColor, NSColor(white: 0.58, alpha: 1).cgColor,
                NSColor(white: 0.32, alpha: 1).cgColor]
             : phase == .listening
-            ? [NSColor(red: 1, green: 0.84, blue: 0.55, alpha: 1).cgColor,
-               NSColor(red: 0.98, green: 0.45, blue: 0.09, alpha: 1).cgColor,
-               NSColor(red: 0.62, green: 0.16, blue: 0.04, alpha: 1).cgColor]
+            ? [NSColor(red: 0.54, green: 0.84, blue: 1.0, alpha: 1).cgColor,
+               NSColor(red: 0.12, green: 0.29, blue: 0.97, alpha: 1).cgColor,
+               NSColor(red: 0.025, green: 0.055, blue: 0.48, alpha: 1).cgColor]
             : [NSColor(red: 0.94, green: 0.91, blue: 1, alpha: 1).cgColor,
                NSColor(red: 0.62, green: 0.48, blue: 0.97, alpha: 1).cgColor,
                NSColor(red: 0.28, green: 0.15, blue: 0.58, alpha: 1).cgColor]
@@ -333,14 +333,14 @@ enum OrbShader {
         float edge = u.aa / R;
         float inside = 1.0 - smoothstep(1.0 - edge, 1.0 + edge, rr);
 
-        // 兩組色：聽寫（琥珀／品牌橘／餘燼）、改寫（薰衣草／靛）
+        // 兩組色：聽寫（冰藍／寶藍／深藍）、改寫（薰衣草／靛）
         float e = u.editMix;
-        float3 deep = mix(float3(0.40, 0.06, 0.03), float3(0.16, 0.09, 0.42), e);
-        float3 mid  = mix(float3(0.97, 0.40, 0.08), float3(0.50, 0.36, 0.95), e);
-        float3 hi   = mix(float3(1.00, 0.70, 0.27), float3(0.74, 0.64, 1.00), e);
-        float3 pale = mix(float3(1.00, 0.92, 0.76), float3(0.94, 0.91, 1.00), e);
-        float3 acc  = mix(float3(1.00, 0.38, 0.46), float3(0.96, 0.52, 0.86), e);
-        float3 alt  = mix(float3(0.68, 0.60, 0.95), float3(1.00, 0.62, 0.35), e);
+        float3 deep = mix(float3(0.015, 0.035, 0.46), float3(0.16, 0.09, 0.42), e);
+        float3 mid  = mix(float3(0.055, 0.21, 0.97), float3(0.50, 0.36, 0.95), e);
+        float3 hi   = mix(float3(0.20, 0.54, 1.00), float3(0.74, 0.64, 1.00), e);
+        float3 pale = mix(float3(0.72, 0.94, 1.00), float3(0.94, 0.91, 1.00), e);
+        float3 acc  = mix(float3(0.14, 0.80, 1.00), float3(0.96, 0.52, 0.86), e);
+        float3 alt  = mix(float3(0.68, 0.60, 0.95), float3(0.38, 0.72, 1.00), e);
 
         float3 col = float3(0.0);
         float alpha = 0.0;
@@ -361,10 +361,10 @@ enum OrbShader {
             float a2 = smoothstep(-0.25, 0.85, snoise(q * 1.1 + float3(7.3, 2.9, -fl * 0.17)));
             float a3 = smoothstep(-0.10, 0.90, snoise(q * 0.8 + float3(-5.2, 3.3, fl * 0.12)));
 
-            float3 c = mix(mid, hi, 0.35);                 // 底：暖橘
+            float3 c = mix(mid, hi, 0.35);                 // 底：寶藍
             c = mix(c, acc, a1 * 0.55);                    // 珊瑚
-            c = mix(c, hi, a2 * 0.65);                     // 琥珀
-            c = mix(c, alt, a3 * 0.12);                    // 一點薰衣草（多了會跟橘混成褐）
+            c = mix(c, hi, a2 * 0.65);                     // 天藍
+            c = mix(c, alt, a3 * 0.12);                    // 一點薰衣草
             c = mix(c, pale, a2 * a1 * 0.45);              // 色場交疊處最亮
 
             // 體積：左上亮、右下略深（很輕，保持發光感）。
@@ -386,7 +386,7 @@ enum OrbShader {
             float2 pn = p / max(sqrt(d2), 1e-4);
             float k1 = pow(max(dot(pn, key), 0.0), 3.0);
             float k2 = pow(max(dot(pn, -key), 0.0), 4.0);
-            c += float3(1.0, 0.97, 0.92) * rim * (0.42 * k1 + 0.14 * k2);
+            c += float3(0.85, 0.95, 1.0) * rim * (0.42 * k1 + 0.14 * k2);
 
             float luma = dot(c, float3(0.299, 0.587, 0.114));
             c = mix(c, float3(luma), u.dim * 0.75) * (1.0 - 0.2 * u.dim);

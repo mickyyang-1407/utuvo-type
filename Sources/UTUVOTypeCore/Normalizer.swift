@@ -49,7 +49,7 @@ public struct NormalizerOptions: Sendable {
         "嗯", "嗯嗯", "啊", "啊啊", "呃", "呃呃",
         "那個", "那個那個", "這個", "這個這個",
         "就是說", "就是說說", "然後那個", "對", "欸",
-        // 「恩」是語音辨識把「嗯」寫錯的字（2026-10-17 Groq 真人錄音「恩恩，然後就是說…」）；
+
         // 也是實詞（感恩、恩人），所以兩側都要是邊界才算（bothSidesFillers）。
         "恩", "恩恩",
         // 簡體（規則與繁體相同；「对」「这个」「那个」同樣受邊界限制）
@@ -73,7 +73,6 @@ public struct Normalizer: Sendable {
         var working = text
         var steps: [String] = []
 
-        // 小型標點（Groq Whisper 會輸出「﹐」「﹑」）先換成一般全形，後面的改口／清單規則才認得（2026-10-22 ls03／sc04／sc05）。
         working = stage(&steps, "trim", from: working) { Normalizer.foldSmallFormPunctuation($0).trimmingCharacters(in: .whitespacesAndNewlines) }
 
         // Edit Selection 的語音指令與選取內容要交給 editor adapter；
@@ -84,7 +83,7 @@ public struct Normalizer: Sendable {
             return NormalizedText(original: text, cleaned: working, appliedSteps: steps)
         }
 
-        // 逐字母念的縮寫合回一個字（「K C F S」→「KCFS」，2026-09-19 Micky 實機）；放字典前面，字典才對得到。
+        // 逐字母念的縮寫合回一個字（「K C F S」→「KCFS」，2026-09-19 實機）；放字典前面，字典才對得到。
         working = stage(&steps, "spelled-letters", from: working) { input in
             Normalizer.joinSpelledLetters(input)
         }
@@ -142,12 +141,12 @@ public struct Normalizer: Sendable {
             Normalizer.normalizePunctuation(input)
         }
 
-        // 句尾語助詞被標點切開（「走過去學校，了」，2026-09-19 Micky 實機）→ 黏回前一句。
+        // 句尾語助詞被標點切開（「走過去學校，了」，2026-09-19 實機）→ 黏回前一句。
         working = stage(&steps, "particles", from: working) { input in
             Normalizer.reattachParticles(input)
         }
 
-        // 句尾語氣（2026-10-02 Micky：不要每句都句號）：問句改「？」、明確的感嘆改「！」。
+        // 句尾語氣（2026-10-02 使用者：不要每句都句號）：問句改「？」、明確的感嘆改「！」。
         // 最後一句的句號由各平台送出前的 SentenceMood.finish 拿掉（智慧整理回來的文字也要走同一步）。
         working = stage(&steps, "mood", from: working) { input in
             SentenceMood.apply(input)
@@ -158,7 +157,7 @@ public struct Normalizer: Sendable {
             Normalizer.collapseWhitespace(input)
         }
 
-        // 長文分段（2026-09-19，Micky：長文分段整理落後 Typeless）：放最後，只在整段沒有換行時動。
+        // 長文分段（2026-09-19，使用者：長文分段整理落後 Typeless）：放最後，只在整段沒有換行時動。
         if stop == "paragraph" { return NormalizedText(original: text, cleaned: working, appliedSteps: steps) }
         // 有換行（清單／分段）的結果不會再經過 SentenceMood.finish 拿掉句尾吊著的「，」「、」，這裡收掉（2026-10-22 修正）。
         working = stage(&steps, "paragraph", from: working) { input in
@@ -275,7 +274,7 @@ public struct Normalizer: Sendable {
     /// 不重跑贅詞、改口、數字、條列、分段，整理好的格式一個字都不動。跟 `normalize` 的 latin-names／dictionary 兩關同一套規則，
     /// 只多一條冪等防護：命中的地方已經是完整的字典值就跳過（「UTUVO Type」不會變「UTUVO Type Type」）。
     /// 英文專名用 `.cleanup` 規則（W2-1 verifier，2026-10-22）：模型寫對的英文（codec、Daisy、Tone Master、vibe coding）
-    /// 不准被拉成個人詞或改大小寫，只修使用者自己的寫法（Darmy Music→DAMI music、Utuvo Type→UTUVO Type、ToneMaster→Tonmeister）。
+    /// 不准被拉成個人詞或改大小寫，只修使用者自己的寫法（Dormy Music→DOMI music、Utuvo Type→UTUVO Type、ToneMaster→Tonmeister）。
     public static func applyVocabulary(_ text: String, dictionary: [String: String], latinTerms: [String]) -> String {
         var out = text
         if !latinTerms.isEmpty {
@@ -487,7 +486,7 @@ public struct Normalizer: Sendable {
     /// 「那個」放句首幾乎都是口頭禪（「那個我今天很累」），保留句首可刪。
     static let hardSideFillers: Set<String> = ["那個", "這個這個", "那個那個", "然後那個", "那个", "这个这个", "那个那个", "然后那个"]
 
-    /// 兼作句尾語氣詞、只有左邊是邊界（句首、標點、空白）才算贅詞（2026-09-25 Micky 實機：「當然啊」被刪成「當然」）。
+    /// 兼作句尾語氣詞、只有左邊是邊界（句首、標點、空白）才算贅詞（2026-09-25 句尾的「啊」曾被誤刪）。
     /// 「啊，我忘了」「欸，你看」刪；「當然啊」「好啊」「不錯啊」「好欸」黏在字後面是語氣，留。
     static let leadingOnlyFillers: Set<String> = ["啊", "啊啊", "欸"]
 
@@ -678,7 +677,6 @@ public struct Normalizer: Sendable {
         return applyExplicitNotCorrection(out)
     }
 
-    /// 改口詞後面沒停頓（「48k，不對是96k」「小柏、不是，是小潘」，2026-10-22 sc04／sc05）：
     /// 借把關用的同一份補逗號規則，只有補完真的對齊、改得掉才採用；否則原樣，不留多出來的逗號（「這樣不對是因為…」）。
     /// 不能當改口的改口詞（C1 描述詞、沒訊號又不是值換值，見 `maskingUnresolvableMarkers`）先遮起來，補逗號的規則認不得它們。
     static func unpunctuatedCorrections(_ flagged: String) -> String {
@@ -1359,8 +1357,8 @@ public struct Normalizer: Sendable {
         // 5. 金額：「一百二十三元」「一百二十萬元」
         // 為了可預期，這裡把所有常見形狀（含 萬/億）都轉成阿拉伯數字 + 千分位。
         // 前面已經是數字／千分位逗號／小數點＝在數字中間，不能從那裡開始讀：「12,000塊」原本只抓到「000塊」→ 變「12,0塊」
-        //（2026-10-19 Typeless 對打真人錄音抓到；貼出去的文字也會錯）。
-        // 數字和 塊／元 中間可以有一個空白（Claude 會寫「1250 塊」，2026-10-22 Typeless 對打 nd02）；只認空白／不換行空白，
+
+
         // 不認換行（清單一行結尾的數字不能跟下一行開頭的「元」黏在一起）。原本的空白照留。
         // 概數、單獨的萬／億、星期幾、共用位值的範圍＝整段照講的留著（leavesSpoken，FX-2 v2）。
         out = applyRegex(out, pattern: "(?<![\\d,，.])([\\d零〇一二三四五六七八九十百千萬億兩]{1,15})(?:([ \\u00A0]?)(元|塊|圓)|( dollars?))") { groups, before, after in
@@ -1418,7 +1416,6 @@ public struct Normalizer: Sendable {
             return "\(whole).\(fraction)\(groups[3])"
         }
 
-        // 9b. 中文數字＋技術單位、負數（2026-10-22 Typeless 對打 ls04／ls05／sc05）：「九十六 kHz」→「96 kHz」、
         //     「負十四 LUFS」→「-14 LUFS」、「九十六K」→「96K」。數字跟單位中間的空白照留，但只認一個空白（不跨行）。
         //     不能從數字中間開始讀；單獨一個「一」緊接在中文字後面是詞的一部分（唯一、統一、之一），不轉（「負一」照轉）。
         out = applyRegex(out, pattern: "(?<![\(numeral)0-9])(負)?([\(technicalNumeral)]{2,}|[零〇二三四五六七八九十百千兩]|(?<=負)一|(?<![\\u4E00-\\u9FFF])一|一(?=點))(?:點([\(digit)]+))?( ?)(\(technicalUnits))(?![A-Za-z])") { groups, before, after in
@@ -1433,7 +1430,6 @@ public struct Normalizer: Sendable {
             return (groups[1].isEmpty ? "" : "-") + "\(whole)" + (fraction.isEmpty ? "" : ".\(fraction)") + groups[4] + groups[5]
         }
 
-        // 9c. 阿拉伯數字＋萬／億（2026-10-22 Typeless 對打 nd05：「30萬」「10萬5」原樣留著，LLM 再寫成 100,000 也沒人發現）→ 完整數值。
         //     跟「三十萬」→「300,000」同一種寫法，兩個閘門兩邊正規化後才會一致。放在小數規則之後：「一點五萬」→「1.5萬」→「15,000」一次到位。
         //     一位數尾巴＝口語省略單位（10萬5＝105,000、2億5＝250,000,000）；多位數尾巴照字面（10萬5000＝105,000）。
         //     後面還接數字或中文數字（3萬五千、3萬一直）、算不出整數、3億5000（不知道是 5000 還是 5000 萬）＝不確定，不動。
@@ -1474,7 +1470,6 @@ public struct Normalizer: Sendable {
             return digits + (groups[2].isEmpty ? "" : "10")
         }
 
-        // 13. 台灣電話（2026-10-22 Typeless 對打 nd03）：手機「0912-345-678」、台北市話「02-2333-3333」；其他區碼不動。
         //     兩個閘門兩邊都跑這裡，LLM 自己排好的電話才不會被嚴格閘門整段擋掉。前後接數字／字母／小數點＝序號或小數，不動。
         out = applyRegex(out, pattern: "(?<![0-9A-Za-z.\\-])(09[0-9]{2})[- ]?([0-9]{3})[- ]?([0-9]{3})(?![0-9A-Za-z\\-])") { groups in
             "\(groups[1])-\(groups[2])-\(groups[3])"
@@ -2107,7 +2102,6 @@ public struct Normalizer: Sendable {
         return body + "："
     }
 
-    /// 明講數量的頓號列舉 → 編號清單（2026-10-22 W2-6 ls03：「幫我準備四樣東西，播放器、耳機、線材、還有轉接頭」；同日修正誤判與吃字）。
     /// 只在：數量（兩／二…十、2…10）＋ 樣／件／個／點／項（可再接 東西／事情／事／重點）緊接逗號或冒號，後面是頓號隔開、
     /// 項數剛好等於那個數量的列舉、每項 ≤ 12 字，而且列舉講完這句就結束（後面只剩「，」「、」「。」）。另外：
     /// ・數量前面是「第」（第二個＝序數）或「這／那／每／哪」（這兩個＝指稱）→ 不是在數。
@@ -2252,11 +2246,10 @@ public struct Normalizer: Sendable {
     static let paragraphClosers = ["謝謝", "感謝", "麻煩", "不好意思", "辛苦了", "Thanks", "Thank you"]
     static let paragraphWeakOpeners = ["不過", "但是", "可是", "然而", "However", "But"]
 
-    /// 句中的段落轉折詞（2026-10-22 W2-6，Typeless 對打 lp01／lp02／lp04）：前面是逗號（子句開頭）、後面不是「的」，
     /// 在逗號後面切成一個單位；真的在這裡分段時，那個逗號改成句號。「我另外買了一個」「要另外談」前面不是逗號，不切。
     /// 當限定詞／形容用的不算（2026-10-22 修正）：另外一個／另外兩個／另外半…（另一個）、最後一天／最後半小時／最後面／最後還是（最後的…）、
     /// 對了一半（答對一半）；後面接指示詞／幾也一樣（第二輪）：另外那個版本、最後這段副歌、最後那段、最後幾個音。
-    /// 「接著」（第三輪，lp03 Typeless 在「接著選曲」前分段）：「緊接著」「我接著說」前面不是逗號，不切。
+
     static let clauseOpenerPattern = "(?<=[，,])(?:首先|接著|另外(?![一兩二三四五六七八九十個个半這这那哪幾几些])|對了(?![嗎吗吧呢]|一半)|總之|最後(?![一兩二三四五六七八九十半面個个\\d這这那哪幾几些]|還是|还是)|第[一二三四五六七八九十]{1,3}個?部分)(?!的)"
     /// 轉述別人的話（「老師一直強調，首先要把耳朵練好」「他在信裡面寫，首先…」「老闆告訴我們，另外…」）：
     /// 逗號後面到這句結束都是引文，裡面的轉折詞一個都不切（2026-10-22 第二輪：動詞補齊、引文後面的也不切）。
@@ -2345,7 +2338,7 @@ public struct Normalizer: Sendable {
     /// ・結尾致謝（謝謝／不好意思…）自成一段
     /// ・一段超過 120 字，下一句就開新段
     /// ・開頭的招呼（「老師你好，」）單獨一行
-    /// ・轉折詞有兩個以上（講話本身有結構）時，80 字以上就分（2026-10-22 W2-6 lp04 96 字，Typeless 分成 4 段）
+
     /// ・英文為主（英文字數比中文字多）：用字數算，英文字＋中文字 ≥ 60 才分（2026-10-22 修正：三句的英文短信不切）
     /// 句首的「然後」「那」後面接轉折詞時照樣算，而且新段開頭的這個「然後／那」拿掉（「然後關於預算」→「關於預算」）。
     public static func paragraphize(_ text: String) -> String {
@@ -2386,7 +2379,7 @@ public struct Normalizer: Sendable {
 
         var paragraphs: [String] = []
         var current = ""
-        // 目前這段本身是從轉折詞開始的（另外…、對了…）：講話一路用轉折詞分節，下一個轉折詞 ≥ 10 字就分（lp02「另外…吸音棉。」18 字）。
+
         var currentOpened = false
         for unit in units {
             let sentence = unit.text

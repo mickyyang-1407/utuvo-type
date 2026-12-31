@@ -51,12 +51,12 @@ class AsrHintsTest {
     @Test
     fun simplifiedScriptOnlyConvertsTermsWithTraditionalOnlyCharacters() {
         val converted = mutableListOf<String>()
-        val hints = AsrHints.hints(listOf("邀请码", "楊敏奇", "周杰伦"), productNames,
+        val hints = AsrHints.hints(listOf("邀请码", "張小晴", "周杰伦"), productNames,
                                    listOf("雙連站", "奇岩站", "混音", "母帶", "Pro Tools"), HintScript.SIMPLIFIED, 100,
                                    toTraditional = { error("不該轉繁體：$it") },
                                    toSimplified = { converted += it; "〔$it〕" })
-        assertEquals(listOf("楊敏奇", "雙連站", "母帶"), converted)
-        assertEquals(listOf("邀请码", "〔楊敏奇〕", "周杰伦", "UTUVO Type", "UTUVO", "〔雙連站〕", "奇岩站", "混音", "〔母帶〕",
+        assertEquals(listOf("張小晴", "雙連站", "母帶"), converted)
+        assertEquals(listOf("邀请码", "〔張小晴〕", "周杰伦", "UTUVO Type", "UTUVO", "〔雙連站〕", "奇岩站", "混音", "〔母帶〕",
                             "Pro Tools"), hints)
     }
 
@@ -91,5 +91,18 @@ class AsrHintsTest {
             check(dir != null && dir.isDirectory) { "utuvo.opencc 沒設或不是資料夾（core/build.gradle.kts 應該有設）" }
             TraditionalFixer.configure(TraditionalFixer.directorySource(dir))
         }
+    }
+}
+
+class DictationPriorityTest {
+    @Test fun promotesOnlyAllowedTerms() {
+        val state = DictionarySync.fromPlain((0..130).associate { "A$it" to "" })
+            .set("練係", "聯繫", 10.0, DictionarySync.Source.AUTO)
+            .set("removed", "deleted", 11.0, DictionarySync.Source.AUTO).remove("removed", 12.0)
+        val terms = DictationPriority.terms(state, listOf("UTUVO"), listOf("AI", "Pro Tools", "Gemini", "Typeless"),
+            "私人 mail Typeless 用gemini", " Pro Tools", listOf("UTUVO"), 20.0)
+        assertEquals(listOf("聯繫", "Gemini", "Pro Tools", "UTUVO"), terms)
+        assertEquals(listOf("聯繫"), DictationPriority.terms(state, emptyList(), emptyList(), now = 21.0))
+        assertTrue(DictationPriority.terms(state, emptyList(), emptyList(), now = 700000.0).isEmpty())
     }
 }

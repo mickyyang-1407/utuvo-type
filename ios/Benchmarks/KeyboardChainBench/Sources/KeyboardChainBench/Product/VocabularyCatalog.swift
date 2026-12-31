@@ -1,1 +1,0 @@
-../../../../../Shared/VocabularyCatalog.swift

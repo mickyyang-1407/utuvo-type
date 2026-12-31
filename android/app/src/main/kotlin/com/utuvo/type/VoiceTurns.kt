@@ -4,10 +4,30 @@ import com.utuvo.type.core.EditScope
 import com.utuvo.type.core.VoiceMode
 import com.utuvo.type.core.VoiceModes
 
+internal data class EditTarget(val back: Int, val forward: Int, val original: String)
+
+/** 位置是輸入框內的絕對偏移。保留原有空白和選取方向，不用修剪過的提示詞判定位置。 */
+internal data class VoiceTarget(
+    val generation: Int,
+    val packageName: String?,
+    val fieldId: Int,
+    val inputType: Int,
+    val start: Int,
+    val end: Int,
+    val selection: String,
+    val before: String?,
+    val after: String?,
+    val hint: String?,
+    val edit: EditTarget?,
+    val localOnly: Boolean = false
+) {
+    fun at(start: Int, end: Int) = this.start == start && this.end == end
+}
+
 /**
  * 一次語音**按下光球那一刻**定下來的走向（mobile-keyboard-1）：結果晚到（雲端還在跑）時照**這一次**的走。
  *
- * 服務上的 mode／voiceMode／translateTarget／pendingScope／整理上下文是「現在」的狀態：
+ * 服務上的 mode／voiceMode／translateTarget／整理上下文是「現在」的狀態：
  * 下一次語音開始、下一次被 ✕ 取消（回到聽寫）、中途切換模式都會改它們。上一次還在等雲端的結果
  * 如果交付時才去讀，「幫我寫一封請假信」這種指示就會被當成聽寫原樣貼出去（verify r2 PROBE1/2）。
  */
@@ -18,12 +38,32 @@ internal data class TurnSnapshot(
     val scope: EditScope? = null,
     /** 智慧整理用的 app／欄位上下文（開始錄音時讀的）。 */
     val context: SmartCleanup.CleanupContext = SmartCleanup.CleanupContext(),
+    /** 不保留憑證。去向只要改過，這一份授權就永久失效。 */
+    val consent: CloudConsent = CloudConsent.capture(),
+    val editor: VoiceTarget? = null,
+    val history: HistoryStore.Permit? = null,
+    /** 在哪一欄講的：沒做成時卡片只回到這一欄。 */
+    val field: FieldTracker.Field = FieldTracker.Field(null, false),
+    /** 使用者這一次明選用手機聽寫。不開智慧整理，不提供欄位內容。 */
+    val phoneOnly: Boolean = false,
+    /** 前一段晚到時只能挪插入點。「幫我寫」的前文一律取自按下錄音的那一刻。 */
+    val writingBefore: String? = null,
+    /** 只記當時有沒有設定服務。這個旗標不能授權傳送，只用來辨認錄音中撤掉最後一把金鑰。 */
+    val hadService: Boolean = false,
 ) {
+    /** 服務提示顯示前，分段、整段及重送一律不可寫出錄音。 */
+    @Volatile var audioAnnounced = false
+
     /** 長按弧選了語言＝翻譯（[KeyboardMode.decide] 裡翻譯優先，跟服務上的 translateTarget 同一件事）。 */
     val translateTarget: Translation.Target? get() = (mode as? KeyboardMode.Translate)?.target
 
     /** 一般聽寫（不是改寫、也不是幫我寫／改寫／問問題）：雲端退回裝置端文字時才講一聲。 */
-    val dictating: Boolean get() = mode !is KeyboardMode.Edit && voiceMode == VoiceMode.DICTATE
+    val dictating: Boolean get() = mode == KeyboardMode.Dictate && voiceMode == VoiceMode.DICTATE
+
+    /** 只有同一個空選取的插字能等前一段；改寫、選取和問答卡片都不能跟著移動。 */
+    val orderedInsertion: Boolean get() =
+        (dictating || translateTarget != null || (mode == KeyboardMode.Dictate && voiceMode == VoiceMode.HELP_WRITE)) &&
+            editor != null && editor.start == editor.end && editor.selection.isEmpty() && editor.edit == null
 }
 
 /**
@@ -37,7 +77,7 @@ internal data class TurnSnapshot(
  * 每一次自己的東西（開始時的走向 [snapshot]、按停時算好的秒數 [seconds]）也記在這裡：
  * 一次的取消或收尾只動那一次自己的，不拆掉另一次還活著的流程。
  */
-internal class VoiceTurns {
+internal class VoiceTurns(private val bind: (TurnSnapshot) -> TurnSnapshot = { it }) {
     enum class Phase { IDLE, RECORDING, PROCESSING }
 
     private var nextId = 0
@@ -46,18 +86,20 @@ internal class VoiceTurns {
         private set
     var phase = Phase.IDLE
         private set
-    /** 被取消的 id（只留最近幾個；更早的結果早就回來了）。 */
-    private val cancelled = ArrayDeque<Int>()
+    /** 換欄位後，之前所有尚未送出或尚未插入的語音都作廢。背景傳送也會檢查。 */
+    @Volatile private var invalidThrough = 0
+    private val cancelled = java.util.concurrent.ConcurrentLinkedDeque<Int>()
     /** 每一次開始時的走向與按停時的秒數（只留最近 [MAX_KEPT] 次）。 */
-    private val snapshots = HashMap<Int, TurnSnapshot>()
+    private val snapshots = java.util.concurrent.ConcurrentHashMap<Int, TurnSnapshot>()
     private val frozenSeconds = HashMap<Int, Int>()
 
     /** 開始錄音：新的一次。[snapshot]＝這一次的走向（交付時照它走，不讀服務上「現在」的模式）。 */
     fun start(snapshot: TurnSnapshot? = null): Int {
         current = ++nextId
         phase = Phase.RECORDING
-        if (snapshot != null) snapshots[current] = snapshot
+        if (snapshot != null) snapshots[current] = bind(snapshot)
         val oldest = current - MAX_KEPT
+        invalidThrough = maxOf(invalidThrough, oldest)
         snapshots.keys.removeAll { it <= oldest }
         frozenSeconds.keys.removeAll { it <= oldest }
         return current
@@ -83,6 +125,11 @@ internal class VoiceTurns {
     /** 這一次開始時的走向（太舊或沒記就 null）。 */
     fun snapshot(id: Int): TurnSnapshot? = snapshots[id]
 
+    /** 只准推進已核對過的同一個空選取。原服務、脈絡和保留許可不會重新取得。 */
+    fun advance(id: Int, route: TurnSnapshot, editor: VoiceTarget) {
+        snapshots.replace(id, route, route.copy(editor = editor).also { it.audioAnnounced = route.audioAnnounced })
+    }
+
     /** 按停時算好的秒數（只記 > 0 的；之後別次的開始或取消不會改到它）。 */
     fun freezeSeconds(id: Int, seconds: Int) {
         if (seconds > 0 && id > current - MAX_KEPT) frozenSeconds[id] = seconds
@@ -98,14 +145,37 @@ internal class VoiceTurns {
     /** 使用者按 ✕：作廢現在這一次；沒有在錄音或整理就回 null。 */
     fun cancel(): Int? {
         if (phase == Phase.IDLE) return null
-        cancelled.addLast(current)
-        while (cancelled.size > MAX_CANCELLED) cancelled.removeFirst()
-        phase = Phase.IDLE
+        invalidate(current)
         return current
     }
 
-    /** 這一次的結果還能不能用（沒被取消）。 */
-    fun isLive(id: Int): Boolean = id !in cancelled
+    fun invalidate(id: Int) {
+        if (id !in cancelled) cancelled.addLast(id)
+        while (cancelled.size > MAX_CANCELLED) cancelled.removeFirst()
+        finish(id)
+    }
+
+    /** 已交付或作廢，釋放這次的選取和上下文。 */
+    fun release(id: Int) {
+        snapshots.remove(id)
+    }
+
+    fun leaveEditor() {
+        invalidThrough = current
+        phase = Phase.IDLE
+        snapshots.clear()
+        frozenSeconds.clear()
+        cancelled.clear()
+    }
+
+    /** 同一欄位內只取消指定的那次。離開欄位則連先前還在排隊的工作一起取消。 */
+    fun isLive(id: Int): Boolean = id !in cancelled && id > invalidThrough &&
+        snapshots[id]?.consent?.valid != false
+
+    /** 只供接回原本那次的手機辨識結果，不得用來決定傳送或跨欄貼字。 */
+    fun ownsOriginal(id: Int): Boolean = id > invalidThrough && id !in cancelled && snapshots.containsKey(id)
+
+    fun pending() = if (snapshots.isEmpty()) emptyList() else snapshots.entries.map { it.key to it.value }
 
     /** ✕ 該不該出現。 */
     val cancellable: Boolean get() = phase != Phase.IDLE

@@ -8,6 +8,7 @@ struct UsageStatsView: View {
     /// iPad：跟旁邊的引導卡同一種實心卡（並排時一張玻璃一張實心很亂）。iPhone 維持原本的薄玻璃。
     var solidCard = false
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// 熱圖格子區的實際寬度（iPad 依寬度決定畫幾週、格子多大）。
     @State private var gridWidth: CGFloat = 0
 
@@ -31,20 +32,31 @@ struct UsageStatsView: View {
                 .foregroundStyle(.secondary)
                 .textCase(nil)
 
-            HStack(spacing: 0) {
-                stat(value: "\(summary.totalWords)", label: String(localized: "講了幾個字"))
-                Divider().frame(height: 34)
-                stat(value: wpmText, label: String(localized: "平均說話速度"))
-                Divider().frame(height: 34)
-                stat(value: durationText(summary.totalDictationMinutes), label: String(localized: "總聽寫時間"))
-            }
+            if dynamicTypeSize.isAccessibilitySize {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 12) {
+                    stat(value: "\(summary.totalWords)", label: String(localized: "講了幾個字"))
+                    stat(value: wpmText, label: String(localized: "平均說話速度"))
+                    stat(value: durationText(summary.totalDictationMinutes), label: String(localized: "總聽寫時間"))
+                    stat(value: durationText(summary.minutesSaved), label: String(localized: "省下的時間"))
+                    stat(value: "\(summary.activeDays)", label: String(localized: "活躍天數"))
+                    stat(value: streakText, label: String(localized: "目前連續"))
+                }
+            } else {
+                HStack(spacing: 0) {
+                    stat(value: "\(summary.totalWords)", label: String(localized: "講了幾個字"))
+                    Divider().frame(height: 34)
+                    stat(value: wpmText, label: String(localized: "平均說話速度"))
+                    Divider().frame(height: 34)
+                    stat(value: durationText(summary.totalDictationMinutes), label: String(localized: "總聽寫時間"))
+                }
 
-            HStack(spacing: 0) {
-                stat(value: durationText(summary.minutesSaved), label: String(localized: "省下的時間"))
-                Divider().frame(height: 34)
-                stat(value: "\(summary.activeDays)", label: String(localized: "活躍天數"))
-                Divider().frame(height: 34)
-                stat(value: streakText, label: String(localized: "目前連續"))
+                HStack(spacing: 0) {
+                    stat(value: durationText(summary.minutesSaved), label: String(localized: "省下的時間"))
+                    Divider().frame(height: 34)
+                    stat(value: "\(summary.activeDays)", label: String(localized: "活躍天數"))
+                    Divider().frame(height: 34)
+                    stat(value: streakText, label: String(localized: "目前連續"))
+                }
             }
 
             if !summary.failureCounts.isEmpty {
@@ -120,7 +132,8 @@ struct UsageStatsView: View {
             Text(label)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .multilineTextAlignment(.center)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                 .minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity)
@@ -184,6 +197,9 @@ struct UsageStatsView: View {
                         }
                     }
                 }
+                // 放不下26週時停在最新那端，今天這一欄才不會被切掉。視窗變寬變窄（收折、iPad拉視窗）就重新停一次。
+                .defaultScrollAnchor(.trailing, for: .initialOffset)
+                .id(Int(gridWidth))
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
             }
             HStack(spacing: 4) {
@@ -209,11 +225,11 @@ struct UsageStatsView: View {
     /// 5 階顏色：0＝空，1…4 從淡到濃（跟 GitHub 熱圖同樣的讀感）。
     private func color(for level: Int) -> Color {
         switch level {
-        case 0: return Aurora.orange.opacity(0.08)
-        case 1: return Aurora.orange.opacity(0.28)
-        case 2: return Aurora.orange.opacity(0.50)
-        case 3: return Aurora.orange.opacity(0.75)
-        default: return Aurora.orange
+        case 0: return Aurora.royalBlue.opacity(0.08)
+        case 1: return Aurora.royalBlue.opacity(0.28)
+        case 2: return Aurora.royalBlue.opacity(0.50)
+        case 3: return Aurora.royalBlue.opacity(0.75)
+        default: return Aurora.royalBlue
         }
     }
 }

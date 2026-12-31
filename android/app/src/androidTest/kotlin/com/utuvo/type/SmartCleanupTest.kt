@@ -31,7 +31,7 @@ class SmartCleanupTest {
 
     @Before fun save() { snapshots = listOf("dictionary", "vocabularyPacks", "smart").map { PrefsSnapshot(app, it) } }
 
-    /** 不動 Micky 手機上已有的字典、詞庫開關、智慧整理設定。 */
+    /** 不動使用者手機上已有的字典、詞庫開關、智慧整理設定。 */
     @After fun restore() = snapshots.forEach { it.restore() }
 
     @Test
@@ -40,8 +40,8 @@ class SmartCleanupTest {
         assertTrue(SmartCleanup.accepts(src, "我們約禮拜四下午三點在公司見。"))
         assertFalse("換句型和補詞要回退", SmartCleanup.accepts("明天先確認大家收到資料再開會", "明天開會前，先確認大家是否都已收到資料。"))
         assertTrue("標點可整理，實詞順序不變", SmartCleanup.accepts("明天先確認大家收到資料再開會", "明天先確認大家收到資料，再開會。"))
-        assertFalse(SmartCleanup.accepts("然後送到清風教室去示範", "之後送往清風教室進行示範"))
-        assertFalse(SmartCleanup.accepts("教室改成四樓，另外教材我會帶過去", "教室四樓，教材我會帶過去"))
+        assertFalse(SmartCleanup.accepts("然後送到清風展場去播放", "之後送往清風教室進行示範"))
+        assertFalse(SmartCleanup.accepts("教室換到四樓，另外畫冊我會帶過去", "教室四樓，畫冊我會帶過去"))
         assertTrue(SmartCleanup.accepts("嗯那個就是說我覺得這個這個方案還可以", "我覺得這個方案還可以。"))
         assertTrue(SmartCleanup.accepts("我想明天，不對，後天寄", "我想後天寄。"))
         assertFalse("回答問題／加內容不收", SmartCleanup.accepts("明天天氣怎樣", "明天台北晴時多雲，氣溫 25 到 31 度，降雨機率兩成，適合出門。"))
@@ -163,7 +163,7 @@ class SmartCleanupTest {
         val search = android.view.inputmethod.EditorInfo().apply { imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH }
         assertEquals(FieldToneHint.Kind.CHAT, FieldToneHint.infer(chat))
         assertEquals(FieldToneHint.Kind.SEARCH, FieldToneHint.infer(search))
-        // 2026-10-02 Micky：最後一句不加句號——所有欄位；中間句號留著；分段長文照原樣。
+        // 2026-10-02 使用者：最後一句不加句號——所有欄位；中間句號留著；分段長文照原樣。
         assertEquals("我已經到了", FieldToneHint.apply("我已經到了。", FieldToneHint.Kind.CHAT))
         assertEquals("第一句。第二句", FieldToneHint.apply("第一句。第二句。", FieldToneHint.Kind.CHAT))
         assertEquals("我已經到了", FieldToneHint.apply("我已經到了。", FieldToneHint.Kind.SEARCH))

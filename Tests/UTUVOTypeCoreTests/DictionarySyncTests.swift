@@ -77,12 +77,12 @@ final class DictionarySyncTests: XCTestCase {
 
     // MARK: - 純詞表匯入（app-shell-6；Kotlin DictionarySyncTest 跑同樣的案例與同一份樣本）
 
-    static let wordListFixtureWords = ["Atmos", "Pro Tools", "DAMI music", "Logic Pro", "Say \"Hi\", ok", "Dolby", "UTUVO", "unterminated quote"]
+    static let wordListFixtureWords = ["Atmos", "Pro Tools", "DOMI music", "Logic Pro", "Say \"Hi\", ok", "Dolby", "UTUVO", "unterminated quote"]
 
     func testWordListOneWordPerLineAndFirstCSVColumn() throws {
-        let text = "\u{FEFF}Atmos\r\nPro Tools\n\n\"DAMI music\",note\nAtmos\n"
+        let text = "\u{FEFF}Atmos\r\nPro Tools\n\n\"DOMI music\",note\nAtmos\n"
         XCTAssertFalse(DictionarySync.looksLikeJSON(Data(text.utf8)))
-        XCTAssertEqual(try DictionarySync.parseWordList(Data(text.utf8)), ["Atmos", "Pro Tools", "DAMI music"])
+        XCTAssertEqual(try DictionarySync.parseWordList(Data(text.utf8)), ["Atmos", "Pro Tools", "DOMI music"])
     }
 
     func testWordListErrors() {

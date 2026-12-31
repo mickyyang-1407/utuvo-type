@@ -62,11 +62,11 @@ final class LatinCommonWordTests: XCTestCase {
     // MARK: - 多字詞與不是英文字的照舊
 
     func testPhrasesAndNonWordsKeepWorking() {
-        let personal = ["DAMI music"] + BuiltInVocabulary.productNames
+        let personal = ["DOMI music"] + BuiltInVocabulary.productNames
         let on = personal + allPacks
         XCTAssertEqual(LatinNameFixer.fix("更新 Protus", terms: on), "更新 Pro Tools")
         XCTAssertEqual(LatinNameFixer.fix("我用 Dolbe Edmos 混", terms: on), "我用 Dolby Atmos 混")
-        XCTAssertEqual(LatinNameFixer.fix("我在 Darmy Music 上班", terms: on), "我在 DAMI music 上班")
+        XCTAssertEqual(LatinNameFixer.fix("我在 Dormy Music 上班", terms: on), "我在 DOMI music 上班")
         XCTAssertEqual(LatinNameFixer.fix("用 Utuvo Type 打字", terms: on), "用 UTUVO Type 打字")
         XCTAssertEqual(LatinNameFixer.fix("這首要做 Special Audio 版本", terms: on), "這首要做 Spatial Audio 版本")
         XCTAssertEqual(LatinNameFixer.fix("我在測試 Gemeni 的東西", terms: on), "我在測試 Gemini 的東西")
@@ -81,7 +81,7 @@ final class LatinCommonWordTests: XCTestCase {
     /// 整串比的上限不夠，修之前一直沒修到。用兩字詞的後字當錨照修；前面那段是常用字的（lark Pro、large Pro）、
     /// 智慧整理寫的、音訊包關著的都不動。
     func testLogicProMishearingsAreFixedOnTheSpeechPath() {
-        let on = ["DAMI music"] + BuiltInVocabulary.productNames + allPacks
+        let on = ["DOMI music"] + BuiltInVocabulary.productNames + allPacks
         XCTAssertEqual(LatinNameFixer.fix("我用 Largec Pro 混", terms: on), "我用 Logic Pro 混")
         XCTAssertEqual(LatinNameFixer.fix("我用 Large C Pro 混", terms: on), "我用 Logic Pro 混")
         XCTAssertEqual(LatinNameFixer.fix("Largec Pro會出的音檔", terms: on), "Logic Pro會出的音檔")
@@ -89,13 +89,13 @@ final class LatinCommonWordTests: XCTestCase {
             XCTAssertEqual(LatinNameFixer.fix(kept, terms: on), kept)
         }
         // 錨點規則放寬到距離 2 時，一般片語裡骨架不同的字不能被拉走（第一版實測會換：logins Pro→Logic Pro、
-        // David music→DAMI music、alpine music→Apple Music、Paris Tools→Pro Tools、Tahoe Peak→True Peak）。
+        // David music→DOMI music、alpine music→Apple Music、Paris Tools→Pro Tools、Tahoe Peak→True Peak）。
         for kept in ["logins Pro", "Louis Pro", "Lagos Pro", "David music", "alpine music", "Paris Tools", "Utah Type",
                      "Tahoe Peak", "mini Bites"] {
             XCTAssertEqual(LatinNameFixer.fix("我說 \(kept) 這個", terms: on), "我說 \(kept) 這個")
         }
         XCTAssertEqual(LatinNameFixer.fix("我用 Largec Pro 混", terms: on, source: .cleanup), "我用 Largec Pro 混", "只限辨識稿")
-        let off = ["DAMI music"] + BuiltInVocabulary.productNames + LatinTermSets.latin(BuiltInVocabulary.enabledTerms(["ai", "tw"]))
+        let off = ["DOMI music"] + BuiltInVocabulary.productNames + LatinTermSets.latin(BuiltInVocabulary.enabledTerms(["ai", "tw"]))
         XCTAssertEqual(LatinNameFixer.fix("我用 Largec Pro 混", terms: off), "我用 Largec Pro 混", "音訊包關著")
     }
 
@@ -140,7 +140,7 @@ final class LatinCommonWordTests: XCTestCase {
         for word in ["glad", "cloud", "phone", "shop", "stock", "types", "commits", "nineteen", "metering"] {
             XCTAssertTrue(CommonEnglishWords.contains(word), word)
         }
-        for nonWord in ["protus", "gemeni", "grook", "sesion", "utuvo", "darmy"] {
+        for nonWord in ["protus", "gemeni", "grook", "sesion", "utuvo", "dormy"] {
             XCTAssertFalse(CommonEnglishWords.contains(nonWord), nonWord)
         }
 

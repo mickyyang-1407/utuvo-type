@@ -4,13 +4,15 @@ import java.text.Normalizer
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 /**
  * 歷史頁的純邏輯（移植 iOS `ios/Shared/HistoryGrouping.swift`）：搜尋過濾、依日分組、日期標題。
  * 沒有 Android 依賴，所以 JVM 單元測試（`HistoryGroupingTest`）直接跑同一份。
  *
- * 介面文字一律繁體中文（app 的語系），日期標題格式與 iOS 一致：
+ * 日期標題的文字和格式由介面語言決定（[DayText]），格式與 iOS 一致：
  * 今天／昨天／`9月14日 週一`／跨年才補年份的 `2025年12月31日 週三`。
  */
 object HistoryGrouping {
@@ -21,8 +23,10 @@ object HistoryGrouping {
     /** 歷史頁的一個「日」區段。 */
     data class Section(val day: LocalDate, val title: String, val records: List<Item>)
 
-    /** 星標（iOS 有、Android 目前資料層還沒有星標欄位，先留著介面開關不接）。 */
-    private val WEEKDAYS = arrayOf("週一", "週二", "週三", "週四", "週五", "週六", "週日")
+    // 星標：iOS 有、Android 目前資料層還沒有星標欄位，先留著介面開關不接。
+
+    /** 日期標題用的字：今天、昨天、同年與跨年的格式，星期用 [locale] 的寫法。 */
+    data class DayText(val today: String, val yesterday: String, val date: String, val dateWithYear: String, val locale: Locale)
 
     /**
      * 搜尋：不分大小寫、不分全半形／重音；空白切成多個詞，每個詞都要命中（raw 或 cleaned）。
@@ -46,20 +50,20 @@ object HistoryGrouping {
         records: List<Item>,
         now: Long = System.currentTimeMillis(),
         zone: ZoneId = ZoneId.systemDefault(),
+        text: DayText,
     ): List<Section> {
         val today = dayOf(now, zone)
         return records.groupBy { dayOf(it.time, zone) }
-            .map { (day, items) -> Section(day, dayTitle(day, today), items.sortedByDescending { it.time }) }
+            .map { (day, items) -> Section(day, dayTitle(day, today, text), items.sortedByDescending { it.time }) }
             .sortedByDescending { it.day }
     }
 
     /** 今天／昨天／同年「9月14日 週一」／跨年「2025年12月31日 週三」。 */
-    fun dayTitle(day: LocalDate, today: LocalDate): String {
-        if (day == today) return "今天"
-        if (day == today.minus(1, ChronoUnit.DAYS)) return "昨天"
-        val weekday = WEEKDAYS[(day.dayOfWeek.value - 1).coerceIn(0, 6)]
-        val year = if (day.year == today.year) "" else "${day.year}年"
-        return "$year${day.monthValue}月${day.dayOfMonth}日 $weekday"
+    fun dayTitle(day: LocalDate, today: LocalDate, text: DayText): String {
+        if (day == today) return text.today
+        if (day == today.minus(1, ChronoUnit.DAYS)) return text.yesterday
+        val pattern = if (day.year == today.year) text.date else text.dateWithYear
+        return day.format(DateTimeFormatter.ofPattern(pattern, text.locale))
     }
 
     /** 毫秒時間落在哪一天（使用者所在的時區，不是 UTC）。 */

@@ -17,6 +17,29 @@ import java.util.concurrent.atomic.AtomicInteger
 class CloudRecorderLimitTest {
     private val sr = 16_000
 
+    @Test fun flowerMeterTracksQuietAndLoudPcmWithoutChangingTheSamples() {
+        val recorder = CloudRecorder(maxSeconds = 1)
+        val done = CountDownLatch(1)
+        val levels = mutableListOf<Float>()
+        val samples = listOf(0, 512, 8192)
+        var index = 0
+        recorder.onEnergy = { levels.add(it) }
+        recorder.onLimitReached = { done.countDown() }
+        recorder.startWithSource({ buffer, size ->
+            buffer.fill(samples[index++ % samples.size].toShort(), 0, size)
+            size
+        })
+        assertTrue(done.await(3, TimeUnit.SECONDS))
+        val result = recorder.stop()
+        assertEquals(sr, result.size)
+        assertEquals(0f, levels[0], 0f)
+        assertTrue(levels[1] in 0.35f..0.55f)
+        assertEquals(1f, levels[2], 0f)
+        assertEquals(0f, result[0], 0f)
+        assertEquals(512 / 32768f, result[2048], 0.0001f)
+        assertEquals(8192 / 32768f, result[4096], 0.0001f)
+    }
+
     /** 講話聲（±3000）；最多給 [total] 個樣本，之後回 0（＝麥克風沒有新資料）。 */
     private class Source(private val total: Int) {
         val fed = AtomicInteger(0)

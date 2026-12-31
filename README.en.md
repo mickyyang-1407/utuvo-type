@@ -36,7 +36,7 @@ On first launch the app checks your hardware and suggests a path (Apple silicon 
 
 ## iPhone (App Store)
 
-[Free on the App Store](https://apps.apple.com/app/id6813380439), iOS 18 or later. The keyboard needs Full Access.
+iPhone **0.3.18** is [free on the App Store](https://apps.apple.com/app/id6813380439), iOS 18 or later. The keyboard needs Full Access.
 The App Store app offers: Zhuyin candidates as you type (abbreviations, tones optional), Pinyin, associated phrases, full-page candidates, an English suggestion bar, "say how to change it" on a selection, and long-press translate; punctuation follows meaning (questions end with ？, clear exclamations with ！, no full stop after the last sentence), and the keyboard's gear opens the app's settings.
 
 ### iOS source build: local and cloud modes (unreleased)
@@ -57,7 +57,7 @@ See [iOS routing, screenshots and validation](docs/IOS-DICTATION-ROUTING.md) and
 
 ## Android
 
-For a new installation, get UTUVO Type from [Google Play](https://play.google.com/store/apps/details?id=com.utuvo.type). It requires **Android 10 or later**. Open the app, allow microphone access, enable the UTUVO Type keyboard, then switch to it. Dictation uses your phone's speech service by default. You can add your own cloud recognition key in Settings.
+The current Google Play version is **0.3.22**. For a new installation, get UTUVO Type from [Google Play](https://play.google.com/store/apps/details?id=com.utuvo.type). It requires **Android 10 or later**. Open the app, allow microphone access, enable the UTUVO Type keyboard, then switch to it. Dictation uses your phone's speech service by default. You can add your own cloud recognition key in Settings.
 
 **If you already installed the GitHub APK, keep it installed for now.** The [GitHub APK](https://github.com/mickyyang-1407/utuvo-type/releases/tag/android-v0.3.14) and Google Play build are signed with different keys, so Android cannot update one with the other. Before switching, go to **Settings → Personal Dictionary → Export Dictionary** and confirm that the file is saved outside the app, such as in Downloads. After installing from Play, use **Import Dictionary** on the same screen. Uninstalling clears local app data. The dictionary export only contains dictionary entries and does not transfer dictation history.
 

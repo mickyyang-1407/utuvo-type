@@ -4,7 +4,7 @@ import Foundation
 ///
 /// 不用講話：選好文字按快捷鍵，答案出現在 Ask anything 同一張回答卡。提示詞沿用 UTUVO Explain
 /// （labs/utuvo-explain Sources/Prompts.swift），用的是使用者在 Type 填的整理服務 key。
-/// Explain 仍是獨立產品（框選螢幕文字等功能留在那邊），Micky 10-19 選的方案。
+/// Explain 仍是獨立產品（框選螢幕文字等功能留在那邊），使用者 10-19 選的方案。
 enum ExplainSelection: String, CaseIterable, Sendable {
     case explain
     case translate

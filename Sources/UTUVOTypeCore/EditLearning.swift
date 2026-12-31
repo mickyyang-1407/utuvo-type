@@ -16,7 +16,7 @@ import Foundation
 /// 2. **詞彙模式**（只當辨識提示、不做替換）：只差大小寫的品牌寫法（Utuvo→UTUVO、iphone→iPhone），
 ///    或中文音譯改成英文詞（派森→Python），改後的詞同樣要是詞庫包的詞或寫法像品牌。寫成「聽到＝改後的詞、輸出留空」。
 ///
-/// 「寫法像品牌」：某個英文字中間有大寫（iPhone、ChatGPT、MiniMax），或是整個大寫、而且小寫不是常用英文字（UTUVO、DAMI；
+/// 「寫法像品牌」：某個英文字中間有大寫（iPhone、ChatGPT、MiniMax），或是整個大寫、而且小寫不是常用英文字（UTUVO、DOMI；
 /// IMPORTANT、URGENT 不算）。兩個普通英文字／名字互換（Stephen→Steven、meeting→workshop、invoice→receipt）、
 /// 強調用的大寫、片語改標題大寫（project plan→Project Plan）都只留建議。
 public enum EditLearning {
@@ -75,7 +75,7 @@ public enum EditLearning {
         return zip(a, b).allSatisfy { $0 == $1 || MandarinReading.isHomophoneSubstitution($0, $1) }
     }
 
-    /// 英文：只認識改後這一個詞的 `LatinNameFixer`，會不會自己把原字修成它（Protus→Pro Tools、Dummy Music→DAMI music）。
+    /// 英文：只認識改後這一個詞的 `LatinNameFixer`，會不會自己把原字修成它（Protus→Pro Tools、Dummy Music→DOMI music）。
     public static func isLatinNameFix(from: String, to: String) -> Bool {
         from != to && LatinNameFixer.fix(from, terms: [to]) == to
     }
@@ -85,7 +85,7 @@ public enum EditLearning {
         !LatinNameFixer.Table(terms: [term]).isEmpty
     }
 
-    /// 寫法像品牌：某個英文字中間有大寫（iPhone、ChatGPT、MiniMax），或整個大寫、而且小寫不是常用字（UTUVO、DAMI）。
+    /// 寫法像品牌：某個英文字中間有大寫（iPhone、ChatGPT、MiniMax），或整個大寫、而且小寫不是常用字（UTUVO、DOMI）。
     /// 只有字首大寫（Steven、Project Plan、Atmos）不算；全大寫的常用字（IMPORTANT、OK）是強調，也不算。
     public static func hasBrandCasing(_ term: String, isCommonWord: (String) -> Bool = isCommonEnglishWord) -> Bool {
         term.split(whereSeparator: { !EditTracker.isLatin($0) }).contains { token in

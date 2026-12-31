@@ -131,10 +131,10 @@ final class EditSessionTests: XCTestCase {
     func testBenchProperNounFixesAreLearnedAfterReturn() {
         // bench pn01／pn05：Type 輸出、使用者改成參考答案後按 Enter。
         var pn01 = EditSession(inserted: "下週六送到 Dummy Music 的教室", at: 0)
-        pn01.snapshot("下週六送到 DAMI music 的教室", at: 3)
-        XCTAssertEqual(learned(pn01.keyDown(isReturn: true, at: 3.5)), ["Dummy Music→DAMI music"])
+        pn01.snapshot("下週六送到 DOMI music 的教室", at: 3)
+        XCTAssertEqual(learned(pn01.keyDown(isReturn: true, at: 3.5)), ["Dummy Music→DOMI music"])
 
-        let pn05 = "那個 app 在 Mac 上叫做 Utuvo Type，在手機上面叫做 Utuvo Type，被搞混了"
+        let pn05 = "那個 app 在筆電上標為 Utuvo Type，在平板上面叫做 Utuvo Type，容易弄混"
         var s = EditSession(inserted: pn05, at: 0)
         s.snapshot(pn05.replacingOccurrences(of: "Utuvo", with: "UTUVO"), at: 4)
         XCTAssertTrue(learned(s.keyDown(isReturn: true, at: 5)).contains("Utuvo→UTUVO"))

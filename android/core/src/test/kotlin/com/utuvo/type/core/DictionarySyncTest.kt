@@ -67,9 +67,9 @@ class DictionarySyncTest {
     // 純詞表匯入（app-shell-6；同 Swift DictionarySyncTests，同一份樣本）
 
     @Test fun wordListOneWordPerLineAndFirstCsvColumn() {
-        val text = "\uFEFFAtmos\r\nPro Tools\n\n\"DAMI music\",note\nAtmos\n"
+        val text = "\uFEFFAtmos\r\nPro Tools\n\n\"DOMI music\",note\nAtmos\n"
         assertFalse(DictionarySync.looksLikeJson(text))
-        assertEquals(listOf("Atmos", "Pro Tools", "DAMI music"), DictionarySync.parseWordList(text))
+        assertEquals(listOf("Atmos", "Pro Tools", "DOMI music"), DictionarySync.parseWordList(text))
     }
 
     @Test fun wordListErrors() {
@@ -137,7 +137,7 @@ class DictionarySyncTest {
         val fixture = File(javaClass.getResource("/dictionary-wordlist-fixture.txt")!!.toURI()).readText()
         assertFalse(DictionarySync.looksLikeJson(fixture))
         assertEquals(
-            listOf("Atmos", "Pro Tools", "DAMI music", "Logic Pro", "Say \"Hi\", ok", "Dolby", "UTUVO", "unterminated quote"),
+            listOf("Atmos", "Pro Tools", "DOMI music", "Logic Pro", "Say \"Hi\", ok", "Dolby", "UTUVO", "unterminated quote"),
             DictionarySync.parseWordList(fixture),
         )
     }

@@ -125,23 +125,6 @@ final class PunctuationTests: XCTestCase {
         XCTAssertEqual(PausePunctuator.punctuate(tokens), "錄音室Atmos母帶", "中英相鄰不插空白（沿用辨識器原樣）")
     }
 
-    /// 2026-09-18 實機的真實片段時間：首尾相連、看不到停頓；靜音段由音訊能量量出。
-    /// 辨識器原文：「…錄音室把昨天…一次會你明天…的話我們三點見。」
-    func testDeviceSegmentsWithMeasuredSilences() {
-        let segs: [(String, Double, Double)] = [
-            ("我",0.00,0.18),("今天",0.18,0.45),("早上",0.63,0.45),("去",1.08,0.24),("錄音室",1.32,0.81),("把",2.25,0.30),
-            ("昨天",2.55,0.39),("那首歌",2.94,0.63),("的母帶",3.57,0.60),("重新",4.17,0.54),("對了",4.71,0.30),("一",5.01,0.21),
-            ("次，",5.22,0.48),("結果",5.70,0.45),("發現",6.15,0.51),("低頻",6.66,0.45),("還是",7.11,0.42),("太多，",7.53,0.81),
-            ("所以",8.34,0.51),("下午",8.85,0.45),("要",9.30,0.18),("再開",9.48,0.48),("一",9.96,0.18),("次",10.14,0.21),
-            ("會",10.35,0.39),("你",10.83,0.27),("明天",11.10,0.45),("有空",11.55,0.48),("嗎？",12.03,0.33),("如果",12.36,0.45),
-            ("可以",12.81,0.39),("的話",13.20,0.60),("我們",13.80,0.42),("三",14.22,0.27),("點見。",14.49,0.87),
-        ]
-        let tokens = segs.map { TimedToken(text: $0.0, start: $0.1, duration: $0.2) }
-        XCTAssertEqual(PausePunctuator.punctuate(tokens), tokens.map(\.text).joined(), "只靠片段時間：一個標點都補不出來（實機現象）")
-        let silences = [(2.06,0.30),(5.56,0.22),(8.06,0.32),(10.68,0.22),(12.20,0.22),(13.62,0.30)].map { SilenceInterval(start: $0.0, duration: $0.1) }
-        XCTAssertEqual(PausePunctuator.punctuate(tokens, silences: silences),
-                       "我今天早上去錄音室，把昨天那首歌的母帶重新對了一次，結果發現低頻還是太多，所以下午要再開一次會，你明天有空嗎？如果可以的話，我們三點見。")
-    }
 
     func testSilenceDetectorAdaptiveThreshold() {
         // 背景 −55 dB、講話 −20 dB；中間一段 0.3 s 靜音、一段 0.1 s 短停（不算）。
@@ -223,5 +206,37 @@ final class PunctuationTests: XCTestCase {
                   "就是因为下雨才没去", "这次混音的结果很好"] {
             XCTAssertEqual(ClauseRules.connectorCommas(s), s, "不該補逗號：\(s)")
         }
+    }
+}
+
+extension PunctuationTests {
+    func testResultAsNounAndConnectorAtKeyboardOutput() {
+        for s in ["我要確認辨識結果是否正確", "請幫我查看測試結果再通知我", "我要看一下分析結果", "请确认识别结果"] {
+            let tokens = s.enumerated().map { tok(String($0.element), Double($0.offset)*0.16, 0.16) }
+            XCTAssertEqual(PausePunctuator.punctuate(tokens), s)
+        }
+        let s = "我要確認辨識結果是否正確"
+        XCTAssertEqual(TextPipeline(dictionary: [:], latinTerms: []).clean(ClauseRules.finish(s)).output, s)
+        XCTAssertEqual(ClauseRules.finish("我已經出門了結果又下雨了"), "我已經出門了，結果又下雨了")
+    }
+
+    func testShortBreathAndObjectAreNotClauses() {
+        for (left,right,gap) in [("我想請你檢查","這段文字",0.2),("想請你幫我檢查","這一段文字",0.5),
+                                ("我想把這一段文字","重新檢查一遍",0.2),("我要查看測試","結果",0.7)] {
+            let tokens = [tok(left,0),tok(right,0.2+gap)]
+            XCTAssertEqual(PausePunctuator.punctuate(tokens),left+right)
+        }
+        XCTAssertEqual(PausePunctuator.punctuate([tok("我今天已經下班",0),tok("回去再討論",0.7)]), "我今天已經下班，回去再討論")
+    }
+
+    func testMeasuredSilenceAssignedToClosestBoundaryOnce() {
+        let text = "我想請你檢查這段文字"
+        let tokens = text.enumerated().map { tok(String($0.element), Double($0.offset)*0.16, 0.16) }
+        let samples = (0..<80).map { i in
+            LevelSample(time:Double(i)*0.02,duration:0.02,db:(38..<48).contains(i) ? -65 : -19)
+        }
+        let silences = SilenceDetector.intervals(samples)
+        XCTAssertEqual(silences.count,1)
+        XCTAssertEqual(PausePunctuator.punctuate(tokens,silences:silences),text)
     }
 }

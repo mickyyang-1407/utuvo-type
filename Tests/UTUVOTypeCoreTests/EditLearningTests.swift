@@ -25,16 +25,16 @@ final class EditLearningTests: XCTestCase {
         XCTAssertEqual(decide("不要", "布要"), .suggestion, "否定詞不換")
         XCTAssertEqual(decide("機", "雞"), .suggestion, "單字全域替換會誤傷（同手機 CorrectionLearner 的 2–6 字）")
         XCTAssertEqual(decide("元山站前", "圓山站"), .suggestion, "字數不同")
-        XCTAssertEqual(decide("小柏", "小潘"), .suggestion)
+        XCTAssertEqual(decide("小林", "小白"), .suggestion)
     }
 
-    /// 改成詞庫包的詞（Pro Tools、Atmos）或品牌寫法（DAMI）、而且 LatinNameFixer 距離內：硬替換。
+    /// 改成詞庫包的詞（Pro Tools、Atmos）或品牌寫法（DOMI）、而且 LatinNameFixer 距離內：硬替換。
     func testEnglishNameFixesWithinTheFixerDistanceBecomeReplacements() {
         let packs: Set<String> = ["Pro Tools", "Atmos"]
         XCTAssertEqual(decide("Protus", "Pro Tools", packs: packs), .replacement(from: "Protus", to: "Pro Tools"))
-        XCTAssertEqual(decide("Dummy Music", "DAMI music"), .replacement(from: "Dummy Music", to: "DAMI music"))
+        XCTAssertEqual(decide("Dummy Music", "DOMI music"), .replacement(from: "Dummy Music", to: "DOMI music"))
         XCTAssertEqual(decide("Atmus", "Atmos", packs: packs), .replacement(from: "Atmus", to: "Atmos"))
-        XCTAssertEqual(decide("Damie", "DAMI"), .replacement(from: "Damie", to: "DAMI"))
+        XCTAssertEqual(decide("Domie", "DOMI"), .replacement(from: "Domie", to: "DOMI"))
         // 2026-10-22 修補：不在詞庫包、寫法也只是字首大寫的，只留建議（Stephen→Steven 會把兩個人合併）。
         XCTAssertEqual(decide("Protus", "Pro Tools"), .suggestion)
         XCTAssertEqual(decide("Atmus", "Atmos"), .suggestion)
@@ -68,7 +68,7 @@ final class EditLearningTests: XCTestCase {
         XCTAssertFalse(EditLearning.isHomophoneFix(from: "一二三四五六七", to: "一二三四五六七"))
         XCTAssertTrue(EditLearning.isLatinNameFix(from: "Protus", to: "Pro Tools"))
         XCTAssertFalse(EditLearning.isLatinNameFix(from: "meeting", to: "Zoom"))
-        XCTAssertTrue(EditLearning.isVocabularyTerm("DAMI music"))
+        XCTAssertTrue(EditLearning.isVocabularyTerm("DOMI music"))
         XCTAssertFalse(EditLearning.isVocabularyTerm("call"), "常用英文字")
         XCTAssertFalse(EditLearning.isVocabularyTerm("圓山"))
         XCTAssertFalse(EditLearning.isVocabularyTerm("X"))
@@ -113,9 +113,9 @@ final class EditLearningTests: XCTestCase {
     /// 自動加只給「改成詞庫包的詞」或「寫法像品牌」（字中間有大寫、或不是常用英文字的全大寫縮寫）。
     func testBrandCasedTargetsStillAutoAdd() {
         XCTAssertEqual(decide("Utuvo", "UTUVO"), .vocabulary("UTUVO"))
-        XCTAssertEqual(decide("Damie", "DAMI"), .replacement(from: "Damie", to: "DAMI"))
+        XCTAssertEqual(decide("Domie", "DOMI"), .replacement(from: "Domie", to: "DOMI"))
         XCTAssertEqual(decide("iphone", "iPhone"), .vocabulary("iPhone"))
-        XCTAssertEqual(decide("Dummy Music", "DAMI music"), .replacement(from: "Dummy Music", to: "DAMI music"))
+        XCTAssertEqual(decide("Dummy Music", "DOMI music"), .replacement(from: "Dummy Music", to: "DOMI music"))
     }
 
     /// 2026-10-22 wave2 整合（verify2:mac-learning2 high）：原字是單獨的常用英文字時，改成品牌寫法也不做硬替換
@@ -123,20 +123,20 @@ final class EditLearningTests: XCTestCase {
     func testCommonEnglishSourceWordsAreNeverAutoReplaced() {
         let packs: Set<String> = ["iPhone", "iMessage", "iCloud", "LinkedIn", "Claude", "Facebook"]
         for (from, to) in [("phone", "iPhone"), ("message", "iMessage"), ("cloud", "iCloud"), ("linked in", "LinkedIn"),
-                           ("cloud", "Claude"), ("glad", "Claude"), ("face book", "Facebook"), ("dummy music", "DAMI music")] {
+                           ("cloud", "Claude"), ("glad", "Claude"), ("face book", "Facebook"), ("dummy music", "DOMI music")] {
             XCTAssertEqual(decide(from, to), .suggestion, "\(from)→\(to)")
             XCTAssertEqual(decide(from, to, packs: packs), .suggestion, "\(from)→\(to)（詞在詞庫包裡）")
         }
         XCTAssertEqual(decide("iphone", "iPhone"), .vocabulary("iPhone"), "只差大小寫的品牌寫法照舊加成詞彙")
         XCTAssertEqual(decide("Linkdin", "LinkedIn", packs: packs), .replacement(from: "Linkdin", to: "LinkedIn"),
                        "原字不是常用字的拼法錯字照舊硬替換")
-        XCTAssertEqual(decide("Dummy Music", "DAMI music"), .replacement(from: "Dummy Music", to: "DAMI music"),
+        XCTAssertEqual(decide("Dummy Music", "DOMI music"), .replacement(from: "Dummy Music", to: "DOMI music"),
                        "每個字都大寫開頭的片語像聽錯的名字，照舊硬替換")
     }
 
     func testBrandCasingAndCommonWords() {
         XCTAssertTrue(EditLearning.hasBrandCasing("UTUVO"))
-        XCTAssertTrue(EditLearning.hasBrandCasing("DAMI music"))
+        XCTAssertTrue(EditLearning.hasBrandCasing("DOMI music"))
         XCTAssertTrue(EditLearning.hasBrandCasing("iPhone"))
         XCTAssertTrue(EditLearning.hasBrandCasing("ChatGPT"))
         XCTAssertFalse(EditLearning.hasBrandCasing("IMPORTANT"), "全大寫的常用字＝強調")
@@ -149,7 +149,7 @@ final class EditLearningTests: XCTestCase {
         XCTAssertTrue(EditLearning.isCommonEnglishWord("URGENT"))
         XCTAssertTrue(EditLearning.isCommonEnglishWord("code"), "LatinNameFixer.commonWords 也算")
         XCTAssertFalse(EditLearning.isCommonEnglishWord("utuvo"))
-        XCTAssertFalse(EditLearning.isCommonEnglishWord("dami"))
+        XCTAssertFalse(EditLearning.isCommonEnglishWord("domi"))
         XCTAssertEqual(decide("demo", "DEMO"), .vocabulary("DEMO"),
                        "core 內建表只有 SCOWL 前兩級（demo 在第 40 級）；App 另外接系統字典擋掉（見 EditLearningAppTests）")
         XCTAssertEqual(EditLearning.decide(.init(from: "demo", to: "DEMO"), isCommonWord: { $0.lowercased() == "demo" }), .suggestion)

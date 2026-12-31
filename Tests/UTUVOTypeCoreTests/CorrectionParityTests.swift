@@ -4,12 +4,12 @@ import XCTest
 final class CorrectionParityTests: XCTestCase {
     // Keep these input/output pairs byte-for-byte aligned with Kotlin's CorrectionParityTest.
     private let corrections: [(String, String)] = [
-        ("我們約3點開會,不對,4點,地點在3樓", "我們約4點開會,地點在3樓"),
+        ("我們約3點開會,不對,4點,地點在北館3樓", "我們約4點開會,地點在北館3樓"),
         ("取樣率用48K,不對,是96K。", "取樣率用96K。"),
-        ("檔名叫做Final V3,啊不對,是Final V4。", "檔名叫做Final V4。"),
-        ("金額是12000,不對,是12000塊。", "金額是12000塊。"),
-        ("幫我轉寄給小雅跟小博,不是,是小雅跟小潘。", "幫我轉寄給小雅跟小潘。"),
-        ("這次上課的教室改成四樓", "這次上課的教室改成四樓"),
+        ("標題寫著Draft V3,啊不對,是Draft V4。", "標題寫著Draft V4。"),
+        ("票價是12000,不對,是12000塊。", "票價是12000塊。"),
+        ("邀請小葵跟小博,不是,是小葵跟小白。", "邀請小葵跟小白。"),
+        ("這次上課的教室換到四樓", "這次上課的教室換到四樓"),
         ("請參考第3章,不對,是第4章。", "請參考第4章。"),
         ("版本為final_v3,不對,是final_v4。", "版本為final_v4。"),
         ("會議排在星期三,不對,星期四。", "會議排在星期四。"),
@@ -37,7 +37,7 @@ final class CorrectionParityTests: XCTestCase {
         ("不對稱", "不對稱"),
         ("不是嗎？", "不是嗎？"),
         ("不是星期四而是星期三", "不是星期四而是星期三"),
-        ("教室改成四樓", "教室改成四樓"),
+        ("教室換到四樓", "教室換到四樓"),
         ("我想問是不是要改成四點", "我想問是不是要改成四點"),
         ("我覺得這件事不對勁", "我覺得這件事不對勁"),
         ("這不是我說的", "這不是我說的"),
@@ -60,10 +60,10 @@ final class CorrectionParityTests: XCTestCase {
     }
 
     func testNormalizerPreservesNotIsCorrectionThroughRepeatStage() {
-        let input = "幫我轉寄給小雅跟小博,不是,是小雅跟小潘。"
+        let input = "邀請小葵跟小博,不是,是小葵跟小白。"
         XCTAssertEqual(
             Normalizer().normalize(input).cleaned,
-            "幫我轉寄給小雅跟小潘。",
+            "邀請小葵跟小白。",
             "Repeat collapse must not eat the copula in 不是,是"
         )
     }

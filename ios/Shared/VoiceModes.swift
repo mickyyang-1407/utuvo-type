@@ -247,7 +247,7 @@ enum VoiceModes {
         return pending?.text
     }
 
-    /// 改寫／問問題要取代錄音開始時的選取，回來時該怎麼取代（2026-11-01 Micky 回報：紫色光球改寫不替換，接在後面）。
+    /// 改寫／問問題要取代錄音開始時的選取，回來時該怎麼取代（2026-11-01 使用者回報：紫色光球改寫不替換，接在後面）。
     enum SelectionReplacement: Equatable {
         /// 選取還在原處：宿主的 deleteBackward 會刪整段選取，再插入。
         case liveSelection

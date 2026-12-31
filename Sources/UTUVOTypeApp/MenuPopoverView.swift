@@ -17,6 +17,7 @@ struct MenuPopoverView: View {
     // 首次啟動三步驟卡：三步全綠或按略過就收起；之後權限掉了由 permissionCard 接手。
     @State private var onboardingCompleted = OnboardingCard.isCompleted
     let onOpenSettings: () -> Void
+    var onOpenCloudSettings: (() -> Void)? = nil
     let onClose: () -> Void
     let onQuit: () -> Void
     let onCheckUpdates: (() -> Void)?
@@ -29,11 +30,13 @@ struct MenuPopoverView: View {
         onClose: @escaping () -> Void,
         onQuit: @escaping () -> Void,
         onOpenShortcuts: (() -> Void)? = nil,
+        onOpenCloudSettings: (() -> Void)? = nil,
         onCheckUpdates: (() -> Void)? = nil
     ) {
         self.model = model
         self._preferences = ObservedObject(wrappedValue: model.preferences)
         self.onOpenSettings = onOpenSettings
+        self.onOpenCloudSettings = onOpenCloudSettings
         self.onClose = onClose
         self.onQuit = onQuit
         self.onCheckUpdates = onCheckUpdates
@@ -177,10 +180,22 @@ struct MenuPopoverView: View {
                 Text(statusTitle)
                     .font(AppBrand.ui(14, weight: .semibold))
                     .foregroundStyle(AppBrand.retroText)
-                Text(statusSubtitle)
+                Text(statusSubtitleBody)
                     .font(AppBrand.ui(11))
                     .foregroundStyle(AppBrand.retroMuted)
-                    .lineLimit(2)
+                    .lineLimit(statusHintText == nil ? 2 : 4)
+                if let hint = statusHintText {
+                    Button {
+                        onClose()
+                        (onOpenCloudSettings ?? onOpenSettings)()
+                    } label: {
+                        Text(hint)
+                            .font(AppBrand.ui(11, weight: .medium))
+                            .foregroundStyle(AppBrand.accent)
+                            .multilineTextAlignment(.leading)
+                    }
+                    .buttonStyle(.plain)
+                }
                 Text(preferences.tr("貼到 \(model.currentAppName)", "Paste into \(model.currentAppName)"))
                     .font(AppBrand.ui(10, weight: .medium))
                     .foregroundStyle(AppBrand.retroMuted.opacity(0.85))
@@ -700,6 +715,7 @@ struct MenuPopoverView: View {
         if model.isProcessing { return preferences.tr("正在整理並貼上", "Cleaning up & pasting") }
         if installer.isInstalling { return preferences.tr("本機引擎安裝中（完成前無法轉文字）", "Installing the local engine (dictation waits)") }
         if engineMissing { return preferences.tr("尚未安裝本機引擎", "Local engine not installed") }
+        if let err = model.lastErrorMessage, !err.isEmpty { return preferences.tr("發生問題", "Issue") }
         return preferences.tr("準備就緒", "Ready")
     }
 
@@ -712,6 +728,7 @@ struct MenuPopoverView: View {
         if model.isProcessing { return model.statusMessage }
         if installer.isInstalling { return installer.lastLine }
         if engineMissing { return preferences.tr("在上方「安裝本機引擎」完成後即可聽寫", "Finish “Install local engine” above to start dictating") }
+        if let err = model.lastErrorMessage, !err.isEmpty { return err }
         if model.preferences.pushToTalkEnabled {
             let shortcut = model.preferences.globalShortcut.isEmpty
                 ? preferences.tr("快捷鍵", "the shortcut")
@@ -721,16 +738,33 @@ struct MenuPopoverView: View {
         return "\(RuntimeBootstrap.activeASRModelLabel())  →  deterministic normalizer"
     }
 
+    private var statusHintText: String? {
+        guard !model.isRecording, !model.isProcessing, !installer.isInstalling, !engineMissing,
+              let err = model.lastErrorMessage, !err.isEmpty else { return nil }
+        for hint in [AppPreferences.backupSettingsHint(zh: true), AppPreferences.backupSettingsHint(zh: false)] {
+            if err.contains(hint) { return hint }
+        }
+        return nil
+    }
+
+    private var statusSubtitleBody: String {
+        let full = statusSubtitle
+        guard let hint = statusHintText else { return full }
+        return full.replacingOccurrences(of: hint, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private var statusIcon: String {
         if model.isRecording { return "record.circle" }
         if model.isProcessing { return "hourglass" }
         if engineMissing { return "arrow.down.circle" }
+        if let err = model.lastErrorMessage, !err.isEmpty { return "exclamationmark.triangle" }
         return "checkmark.seal"
     }
 
     private var statusColor: Color {
         if model.isRecording { return AppBrand.accent }
         if model.isProcessing || engineMissing { return .yellow }
+        if let err = model.lastErrorMessage, !err.isEmpty { return AppBrand.accent }
         return AppBrand.retroGreen
     }
 }

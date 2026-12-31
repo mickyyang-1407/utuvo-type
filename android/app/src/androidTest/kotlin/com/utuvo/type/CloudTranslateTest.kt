@@ -64,7 +64,7 @@ class CloudTranslateTest {
     fun cloudFailureFallsBackToOnDevice() {
         SecretStore.save(app, fakeKey)
         val en = Translation.quickPick(app).first { it.code == "en" }
-        val r = await<String> { Translation.translate(app, "今天天氣很好，我們去公園散步吧。", en, it) }
+        val r = await<String> { Translation.translate(app, "今天天氣很好，我們去公園散步吧。", en, done = it) }
         val text = r.getOrThrow().lowercase()
         assertTrue("退回手機上翻應該還是英文：$text", text.contains("weather"))
     }

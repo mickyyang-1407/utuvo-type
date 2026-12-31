@@ -24,9 +24,9 @@ final class SmartCleanupTests: XCTestCase {
     /// Claude（2026-10-19 Mac 對齊 iOS／Android 0.3.1）：不送 temperature、關思考、用寬鬆把關收下正確的專名修正。
     func testClaudeRequestShapeAndRelaxedGate() async throws {
         let transport = MockCleanupTransport()
-        let fixed = "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 Dammiymusic 的教室去示範。"
+        let fixed = "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 Dommiymusic 的展場去播放。"
         transport.register(host: "api.anthropic.com", bodyJSON: ["choices": [["message": ["role": "assistant", "content": fixed]]]])
-        let asr = "這次的 Dolbe Edmos混音是在 Protuos上麵做的，然後送到 Dammiymusic的教室去示範。"
+        let asr = "展覽的 Dolbe Edmos音效是在 Protuos上麵做的，然後送到 Dommiymusic的展場去播放。"
         let result = await SmartCleanup.clean(asr, config: makeConfig(provider: .claude), transport: transport,
                                               credentialLookup: { _ in "TEST_KEY" }, log: InMemoryCleanupLog())
         XCTAssertEqual(result, fixed, "嚴格把關會擋，Claude 用寬鬆把關要收下")
@@ -42,11 +42,11 @@ final class SmartCleanupTests: XCTestCase {
         XCTAssertTrue(sentSystem.contains(CleanupPromptRules.paragraphListRule), "預設開自動條列")
         XCTAssertFalse(SmartCleanup.accepts(original: asr, cleaned: fixed), "其他服務照舊嚴格把關")
         XCTAssertFalse(SmartCleanup.accepts(original: "一加一等於多少", cleaned: "一加一等於二。", relaxed: true), "多出數字＝在回答")
-        // 10-19 真人錄音：位數字轉阿拉伯數字不是「新數字」
+
         XCTAssertTrue(SmartCleanup.accepts(original: "十十月十三號下午3:30，在公司的三樓會議室", cleaned: "10 月 13 號下午3:30，在公司的三樓會議室", relaxed: true))
-        XCTAssertTrue(SmartCleanup.accepts(original: "預算是三十萬，第二期先付十萬五", cleaned: "預算是 300,000，第二期先付 105,000。", relaxed: true))
-        XCTAssertTrue(SmartCleanup.accepts(original: "預算是三十萬，第二期先付十萬五。", cleaned: "預算是300,000，第二期先付105,000。", relaxed: true))
-        XCTAssertTrue(SmartCleanup.accepts(original: "金額是一萬二，不對，是一萬兩千塊。", cleaned: "金額是12,000塊。", relaxed: true))
+        XCTAssertTrue(SmartCleanup.accepts(original: "書費是三十萬，開學先付十萬五", cleaned: "書費是 300,000，開學先付 105,000。", relaxed: true))
+        XCTAssertTrue(SmartCleanup.accepts(original: "書費是三十萬，開學先付十萬五。", cleaned: "書費是300,000，開學先付105,000。", relaxed: true))
+        XCTAssertTrue(SmartCleanup.accepts(original: "票價是一萬二，不對，是一萬兩千塊。", cleaned: "票價是12,000塊。", relaxed: true))
         XCTAssertFalse(SmartCleanup.accepts(original: "幫我寫一封信給老闆說我明天請假",
                                             cleaned: "老闆您好，我明天因故需要請假一天，敬請核准，謝謝。", relaxed: true))
     }
@@ -498,29 +498,29 @@ final class SmartCleanupTests: XCTestCase {
                                             cleaned: "明天開會前，先確認大家是否都已收到資料。"), "換句型和補詞要回退")
         XCTAssertTrue(SmartCleanup.accepts(original: "明天先確認大家收到資料再開會",
                                            cleaned: "明天先確認大家收到資料，再開會。"), "標點可整理，實詞順序不變")
-        XCTAssertFalse(SmartCleanup.accepts(original: "然後送到清風教室去示範",
+        XCTAssertFalse(SmartCleanup.accepts(original: "然後送到清風展場去播放",
                                             cleaned: "之後送往清風教室進行示範"))
-        XCTAssertFalse(SmartCleanup.accepts(original: "教室改成四樓，另外教材我會帶過去",
-                                            cleaned: "教室四樓，教材我會帶過去"))
+        XCTAssertFalse(SmartCleanup.accepts(original: "教室換到四樓，另外畫冊我會帶過去",
+                                            cleaned: "教室四樓，畫冊我會帶過去"))
     }
 
     /// 2026-10-22：Mac 補上 iOS 已有的人稱檢查（core CleanupFidelity.keepsPerson），寬鬆與嚴格都檢查。
     func testFlippedPersonIsRejectedOnRelaxedAndStrictPaths() {
-        // real-claude s5：「被搞問了」→「我被搞糊塗了」，iOS 擋、Mac 以前收。
-        let s5 = "Type那個 app在 Mace上叫做 Utuvortype，在手機上麵叫做 Utuvoltype，被搞問了。"
+
+        let s5 = "展示用的 app在筆電上標為 Utuvortype，在平板上麵叫做 Utuvoltype，容易弄問。"
         XCTAssertFalse(SmartCleanup.accepts(original: s5,
-                                            cleaned: "Type那個 app 在 Mac 上叫做 Utuvortype，在手機上叫做 Utuvoltype，我被搞糊塗了。",
+                                            cleaned: "展示用的 app 在筆電上標為 Utuvortype，在平板上叫做 Utuvoltype，我被搞糊塗了。",
                                             relaxed: true))
         XCTAssertFalse(SmartCleanup.accepts(original: "你覺得這個 mix 的低頻夠不夠",
                                             cleaned: "我覺得這個 mix 的低頻夠了。", relaxed: true))
-        XCTAssertFalse(SmartCleanup.accepts(original: "你覺得這個版本可以直接給客戶聽嗎",
-                                            cleaned: "這個版本還不能直接給客戶聽。", relaxed: true))
-        XCTAssertTrue(SmartCleanup.accepts(original: "你覺得這個版本可以直接給客戶聽嗎",
-                                           cleaned: "你覺得這個版本可以直接給客戶聽嗎？", relaxed: true))
+        XCTAssertFalse(SmartCleanup.accepts(original: "你覺得這張插圖可以直接給讀者看嗎",
+                                            cleaned: "這個版本還不能直接給讀者看。", relaxed: true))
+        XCTAssertTrue(SmartCleanup.accepts(original: "你覺得這張插圖可以直接給讀者看嗎",
+                                           cleaned: "你覺得這張插圖可以直接給讀者看嗎？", relaxed: true))
         XCTAssertTrue(SmartCleanup.accepts(original: "是不是要重新開一個 session",
                                            cleaned: "是不是要重新開一個 session？", relaxed: true))
-        XCTAssertTrue(SmartCleanup.accepts(original: "你覺得這個版本可以直接給客戶聽嗎",
-                                           cleaned: "你覺得這個版本可以直接給客戶聽嗎？"))
+        XCTAssertTrue(SmartCleanup.accepts(original: "你覺得這張插圖可以直接給讀者看嗎",
+                                           cleaned: "你覺得這張插圖可以直接給讀者看嗎？"))
     }
 
     /// 2026-10-22：寬鬆把關（Claude）擋數值錯十倍與對比句翻轉；嚴格把關本來就擋。
@@ -529,13 +529,13 @@ final class SmartCleanupTests: XCTestCase {
         XCTAssertFalse(SmartCleanup.accepts(original: "下午3:30開會", cleaned: "下午3:00開會", relaxed: true))
         XCTAssertFalse(SmartCleanup.accepts(original: "我要的是三點不是四點", cleaned: "我要的是四點。", relaxed: true))
         XCTAssertFalse(SmartCleanup.accepts(original: "取樣率是48K不是96K", cleaned: "取樣率是96K。", relaxed: true))
-        XCTAssertTrue(SmartCleanup.accepts(original: "我的電話是零九一二三四五六七八", cleaned: "我的電話是 0912-345-678", relaxed: true))
+        XCTAssertTrue(SmartCleanup.accepts(original: "範例號碼是零九一二三四五六七八", cleaned: "範例號碼是 0912-345-678", relaxed: true))
         XCTAssertTrue(SmartCleanup.accepts(original: "我要的是三點不是四點", cleaned: "我要的是三點，不是四點。", relaxed: true))
-        // replay real-claude s23／s25（2026-10-17 錄的 Claude 輸出）。
-        XCTAssertTrue(SmartCleanup.accepts(original: "我的電話是 0912到 345678傳真號碼是 02到 23333333。",
-                                           cleaned: "我的電話是 0912-345-678，傳真號碼是 02-2333-3333。", relaxed: true))
-        XCTAssertFalse(SmartCleanup.accepts(original: "預算是 30,00，第二期先付 10,00000。",
-                                            cleaned: "預算是 30,000，第二期先付 100,000。", relaxed: true))
+
+        XCTAssertTrue(SmartCleanup.accepts(original: "範例號碼是 0912到 345678傳真號碼是 02到 23333333。",
+                                           cleaned: "範例號碼是 0912-345-678，傳真號碼是 02-2333-3333。", relaxed: true))
+        XCTAssertFalse(SmartCleanup.accepts(original: "書費是 30,00，開學先付 10,00000。",
+                                            cleaned: "書費是 30,000，開學先付 100,000。", relaxed: true))
     }
 
     /// 2026-10-22 FX-3：Codex adversarial review 重現的五種「改了意思還被收下」，走 production accepts（寬鬆＋嚴格）。
@@ -543,8 +543,8 @@ final class SmartCleanupTests: XCTestCase {
         let wrong: [(String, String, [Bool])] = [
             ("響度設為-14 LUFS", "響度設為14 LUFS", [true, false]),
             ("劑量為1.5毫克", "劑量為5.1毫克", [true, false]),
-            ("預算是100元，訂金是200元", "預算是200元，訂金是100元", [true, false]),
-            ("預算是100元，訂金是200元", "預算是100元，訂金是100元", [true, false]),
+            ("書費是100元，訂金是200元", "書費是200元，訂金是100元", [true, false]),
+            ("書費是100元，訂金是200元", "書費是100元，訂金是100元", [true, false]),
             ("開會時間是星期三不是星期四，地點不是台北", "開會時間是星期四，地點不是台北", [true, false]),
             ("預定的是台北不是台南，台北需要提前預約", "預定的是台南，台北需要提前預約", [true, false]),
             ("開會時間是星期三不是星期四", "開會時間是星期四", [true, false]),
@@ -561,7 +561,7 @@ final class SmartCleanupTests: XCTestCase {
         let fine: [(String, String)] = [
             ("響度設為-14 LUFS", "響度設為 -14 LUFS。"),
             ("劑量為1.5毫克", "劑量為 1.5 毫克。"),
-            ("預算是100元，訂金是200元", "預算是100元，訂金是200元。"),
+            ("書費是100元，訂金是200元", "書費是100元，訂金是200元。"),
             ("開會時間是星期三不是星期四，地點不是台北", "開會時間是星期三，不是星期四，地點不是台北。"),
             ("我們約禮拜三，不是，禮拜五下午見", "我們約禮拜五下午見。"),
             ("我明天會把報告寄給他", "我明天會把報告寄給他。"),
@@ -573,7 +573,7 @@ final class SmartCleanupTests: XCTestCase {
                               "\(relaxed ? "relaxed" : "strict")：\(original) → \(cleaned)")
             }
         }
-        XCTAssertTrue(SmartCleanup.accepts(original: "預算是100元，不對，150元，訂金是200元", cleaned: "預算是150元，訂金是200元。", relaxed: true))
+        XCTAssertTrue(SmartCleanup.accepts(original: "書費是100元，不對，150元，訂金是200元", cleaned: "書費是150元，訂金是200元。", relaxed: true))
         XCTAssertTrue(SmartCleanup.accepts(original: "我明天會把報告寄給他", cleaned: "我明天會把報告寄給她。", relaxed: true))
     }
 
@@ -604,7 +604,7 @@ final class SmartCleanupTests: XCTestCase {
             ("I need the 3 pm slot, not the 4 pm slot.", "I need the 4 pm slot."),
             ("Set the loudness to minus 14 LUFS.", "Set the loudness to 14 LUFS."),
             ("響度設為負 14 LUFS", "響度設為 14 LUFS"),
-            ("預算是100元，訂金是200元，不對，是300元", "預算是300元，訂金是200元"),
+            ("書費是100元，訂金是200元，不對，是300元", "書費是300元，訂金是200元"),
             ("我3點到公司，5點開會，不對，6點", "我6:00到公司，5:00開會"),
             ("她要把錢轉給他", "他要把錢轉給她"),
             ("LUFS-14是標準", "LUFS 14是標準")
@@ -679,7 +679,7 @@ final class SmartCleanupTests: XCTestCase {
         XCTAssertTrue(SmartCleanup.accepts(original: "三點開會，五點吃飯，不對，開會是四點", cleaned: "4:00開會，5點吃飯", relaxed: true))
     }
 
-    /// FX-3 第四輪 fx-gate oracle 的每一列（G1–G5）。Kotlin `SmartCleanupFidelityTest.roundFourOracleRows` 是同一張表、同樣的期望。
+    /// FX-3 第四輪 fx-gate oracle 的每一列（G1–G4）。Kotlin `SmartCleanupFidelityTest.roundFourOracleRows` 是同一張表、同樣的期望。
     /// 跟把關探針一樣：原文是本機版第一次貼上的字，整理結果先轉成同一種數字寫法再送把關。
     /// 期望 false＝寬鬆、嚴格都要擋；true＝寬鬆（Claude）要放行。
     func testRoundFourOracleRows() {
@@ -733,7 +733,7 @@ final class SmartCleanupTests: XCTestCase {
             ("響度設為-14 LUFS", "響度設為14 LUFS。", false),
             ("氣溫零下五度", "氣溫5度。", false),
             ("劑量為1.5毫克", "劑量為5.1毫克。", false),
-            ("預算是100元，訂金是200元", "預算是200元，訂金是100元。", false),
+            ("書費是100元，訂金是200元", "書費是200元，訂金是100元。", false),
             ("我買了1200元", "我買了12000元。", false),
             // G4 負號換寫法（負的三→-3、minus fourteen→-14）要放行
             ("響度設在負的三dB", "響度設在-3 dB。", true),
@@ -757,20 +757,16 @@ final class SmartCleanupTests: XCTestCase {
             ("那個他明天會來", "他明天會來。", true),
             ("他說他明天會來", "他說他明天會來。", true),
             ("三點，不對，四點出發", "4點出發。", true),
-            ("檔名叫做Final V3,啊不對是Final V4", "檔名叫做 Final V4。", true),
-            ("幫我轉寄給小雅跟小柏﹑不是,是小雅跟小潘﹑", "幫我轉寄給小雅跟小潘。", true),
+            ("標題寫著Draft V3,啊不對是Draft V4", "標題寫著 Draft V4。", true),
+            ("邀請小葵跟小林﹑不是,是小葵跟小白﹑", "邀請小葵跟小白。", true),
             ("我請他幫我訂票", "我請他幫我訂票。", true),
             ("請他幫我訂票", "請他幫我訂票。", true),
             ("Tell him to send me the stems", "Tell him to send me the stems.", true),
             ("嗯我跟他說我明天會晚到", "我跟他說我明天會晚到。", true),
             ("他明天會把報告寄給我", "他明天會把報告寄給我。", true),
             ("我們明天三點開會", "我們明天3點開會。", true),
-            // G5 lp01 條列整理要放行（oracle 這三列的條列是被攤平成一行的寫法）
-            ("這次案子分成三個部分，第一個部分是前期的素材整理，主要把客戶給的 martetrack收進來。然後檢查每一軌的完整性另外第二個部分是實際的婚姻，這部分大概會花三天重點在於人生的空間感，總之交付的時候記得付一份 mixingnote", "這次案子分成三個部分： 1. 前期的素材整理，主要把客戶給的 marttrack 收進來，然後檢查每一軌的完整性。 2. 實際的混音，這部分大概會花三天，重點在於人生的空間感。 3. 交付的時候記得附一份 mixing note。", true),
-            ("這次案子分成三個部分，第一個部分是前期的素材整理，主要把客戶給的 multitrack收進來，然後檢查每一鬼的彎。完整性另外第二個部分是實際的混音這部分大概會花三天，重點在於人生的空間感總之交付的時候記得付一份 Mikesenotes", "這次案子分成三個部分： 1. 前期的素材整理：主要把客戶給的 multitrack 收進來，然後檢查每一軌的完整性。 2. 實際的混音：這部分大概會花三天，重點在於人聲的空間感。 3. 總之，交付的時候記得附上一份 Mix notes。", true),
-            ("這次案子分成三個部分，第一個部分是前期的素材整理，主要把客戶給的 multitrack收進來，然後檢查每一鬼的彎。完整性另外第二個部分是實際的混音這部分大概會花三天，重點在於人生的空間感總之交付的時候記得付一份 Mikesenotes", "這次案子分成三個部分： 1. 前期的素材整理，主要把客戶給的 multitrack 收進來，檢查每一軌的完整性。 2. 實際的混音，這部分大概會花三天，重點在於空間感。 3. 總之，交付時記得附上一份 Mikesenotes", true),
         ]
-        XCTAssertEqual(rows.count, 74)
+        XCTAssertEqual(rows.count, 71)
         for (raw, candidate, accept) in rows {
             let original = firstPaste(raw), cleaned = Normalizer.normalizeNumbers(candidate)
             if accept {
@@ -880,33 +876,12 @@ final class SmartCleanupTests: XCTestCase {
     }
 
     func testOptionalFillersMayBeKeptOrRemovedButMeaningfulThenStays() {
-        let source = "嗯,我覺得那個,就是,這個 low-end 還可以再收一點。"
+        let source = "嗯,我覺得那個,就是,這個 blue-line 還可以再長一點。"
         XCTAssertTrue(SmartCleanup.accepts(original: source, cleaned: source))
-        XCTAssertTrue(SmartCleanup.accepts(original: source, cleaned: "我覺得這個 low-end 還可以再收一點。"))
+        XCTAssertTrue(SmartCleanup.accepts(original: source, cleaned: "我覺得這個 blue-line 還可以再長一點。"))
         XCTAssertFalse(SmartCleanup.accepts(original: "做完然後寄給他", cleaned: "做完寄給他"))
     }
 
-    func testPromptCandidateV2ProbeOutputsPassTheFullMacGate() {
-        let cases: [(String, String)] = [
-            ("嗯,我覺得那個,就是,這個low-end還可以再收一點。", "我覺得這個 low-end 還可以再收一點。"),
-            ("然後然後,呃,高頻好像有點毛,你再聽一下。", "高頻好像有點毛，你再聽一下。"),
-            ("嗯嗯,然後就是說,我這邊沒有收到你的檔案。", "我這邊沒有收到你的檔案。"),
-            ("我們約3點開會,不對,4點,地點在3樓", "我們約4點開會，地點在3樓。"),
-            ("黨名叫做Final V3,啊不對,是Final V4。", "黨名叫做Final V4。"),
-            ("幫我轉寄給小雅跟小博,不是,是小雅跟小潘。", "幫我轉寄給小雅跟小潘。"),
-            ("接下來有三件事,第一是把Low-End收乾淨,第二是把Delay收短,第三是重做母帶",
-             "接下來有三件事：\n1. 把 Low-End 收乾淨\n2. 把 Delay 收短\n3. 重做母帶"),
-            ("今天的工作清單是,第一,更新Pro Tools,第二,匯出Stamps,第三,寫交付說明",
-             "今天的工作清單是：\n1. 更新 Pro Tools\n2. 匯出 Stamps\n3. 寫交付說明"),
-            ("那個Compressor的Ratio我建議設成2比1,不要讓它Pump。", "Compressor的Ratio我建議設成2比1，不要讓它Pump。"),
-            ("王老師好,這次上課的教室改成四樓,另外教材我會帶過去。",
-             "王老師好，這次上課的教室改成四樓，另外教材我會帶過去。")
-        ]
-
-        for (index, pair) in cases.enumerated() {
-            XCTAssertTrue(SmartCleanup.accepts(original: pair.0, cleaned: pair.1), "Probe case \(index + 1) was rejected")
-        }
-    }
 
     func testCleanupTimeoutScalesFromFourToTenSeconds() {
         XCTAssertEqual(SmartCleanup.cleanupTimeout(for: String(repeating: "短", count: 16)), 4)

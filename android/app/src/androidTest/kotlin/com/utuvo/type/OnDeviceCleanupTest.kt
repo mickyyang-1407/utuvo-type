@@ -28,7 +28,7 @@ class OnDeviceCleanupTest {
     private val samples = listOf(
         "嗯我們約禮拜三，不是，禮拜四下午三點在公司見，然後我搭到元山站以後再換車，悠悠卡記得先除值。",
         "那個就是說我覺得這個這個混音的低頻有點太多，然後人聲可以再往前一點，嗯，大概這樣。",
-        "明天要做三件事，第一個是寄母帶給客戶，第二個是確認 Atmos 的交付規格，第三個是跟 Pro Tools 的 session 備份",
+        "明天要做三件事，第一個是寄母帶給客戶，第二個是確認 Atmos 的交付規格，第三個是跟 Pro Tools 的專案備份",
         "你可以幫我查一下明天台北的天氣嗎",
         "我、我想明天，不對，後天寄，然後記得帶硬碟跟耳機"
     )
@@ -164,7 +164,7 @@ class OnDeviceCleanupTest {
         val snap = PrefsSnapshot(app, "smart")
         try {
             SmartCleanup.setEnabled(app, true)
-            // 先判斷要不要跳過，再動快取記號：有 key 的手機（Micky 的 Pixel）不能白白重編 GPU 快取。
+            // 先判斷要不要跳過，再動快取記號：有 key 的手機不能白白重編 GPU 快取。
             assumeTrue("這支手機有雲端 key，整理會走雲端", !SecretStore.hasKey(app, SmartCleanup.provider(app).secretField))
             OnDeviceLlm.release()
             runCatching { SmartCleanup.runOnDevice(app, "好", 1L) }   // 等 release 在 worker 上做完

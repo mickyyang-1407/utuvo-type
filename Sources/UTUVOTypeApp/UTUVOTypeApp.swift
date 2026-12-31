@@ -201,6 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 onClose: { [weak self] in self?.popover?.performClose(nil) },
                 onQuit: { NSApp.terminate(nil) },
                 onOpenShortcuts: { [weak self] in self?.showSettings(section: .shortcuts) },
+                onOpenCloudSettings: { [weak self] in self?.showSettings(section: .cloud) },
                 onCheckUpdates: { [weak self] in self?.updates.check() }
             )
         )
@@ -341,7 +342,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         button.attributedTitle = NSAttributedString(string: "")
         button.toolTip = Self.statusItemToolTip(isRecording: model.isRecording, isProcessing: model.isProcessing,
                                                 statusMessage: model.statusMessage, limitNotice: model.recordingLimitNotice)
-        // 圖本身已是品牌橘（非 template）；tint 留 nil，macOS 26／27 對 template 圖會無視 tint。
+        // 圖本身已是寶藍色（非 template）；tint 留 nil，macOS 26／27 對 template 圖會無視 tint。
         button.contentTintColor = nil
         button.isEnabled = true
     }

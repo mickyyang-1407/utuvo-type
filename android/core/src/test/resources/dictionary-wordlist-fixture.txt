@@ -1,7 +1,7 @@
 ﻿Atmos
 Pro Tools
 
-"DAMI music",note
+"DOMI music",note
 Atmos
   Logic Pro  ,DAW
 "Say ""Hi"", ok",x

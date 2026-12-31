@@ -30,15 +30,18 @@ enum MacCloudASR {
     /// Groq 一次收的錄音上限（秒）；更長的直接跳過（"too-long"）。錄音長度上限也照這個（`RecordingLimits`）。
     static let maxSeconds: TimeInterval = 300
 
-    /// 雲端辨識送哪一家（Groq／OpenAI／Gemini）：key 跟智慧整理頁共用同一把。
+    /// 雲端辨識送哪一家（Google Gemini 首選／Groq／OpenAI）：key 跟智慧整理頁共用同一把。
     enum Provider: String, CaseIterable, Identifiable, Sendable {
-        case groq, openai, gemini
+        /// Gemini 專門聽寫的模型（2026-12-11 使用者）；key 跟 Gemini 共用同一把。
+        case geminiTranscribe = "gemini-transcribe"
+        case gemini, groq, openai
         var id: String { rawValue }
         var displayName: String {
             switch self {
             case .groq: return "Groq"
             case .openai: return "OpenAI"
             case .gemini: return "Gemini"
+            case .geminiTranscribe: return "Gemini Transcribe 1"
             }
         }
         var endpoint: URL {
@@ -47,6 +50,7 @@ enum MacCloudASR {
             case .openai: return WhisperAudio.openAIEndpoint
             case .gemini:
                 return URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(SmartCleanup.Provider.gemini.defaultModel):generateContent")!
+            case .geminiTranscribe: return GeminiTranscribe.endpoint
             }
         }
         /// key 跟智慧整理頁共用同一把（Keychain `com.utuvo.type.mac.smartcleanup`／rawValue）。
@@ -54,25 +58,25 @@ enum MacCloudASR {
             switch self {
             case .groq: return .groq
             case .openai: return .openai
-            case .gemini: return .gemini
+            case .gemini, .geminiTranscribe: return .gemini
             }
         }
         fileprivate var environmentKey: String {
             switch self {
             case .groq: return "UTUVO_TYPE_GROQ_API_KEY"
             case .openai: return "UTUVO_TYPE_OPENAI_API_KEY"
-            case .gemini: return "UTUVO_TYPE_GEMINI_API_KEY"
+            case .gemini, .geminiTranscribe: return "UTUVO_TYPE_GEMINI_API_KEY"
             }
         }
     }
 
     /// 環境變數 `UTUVO_TYPE_GROQ_API_KEY`／`UTUVO_TYPE_OPENAI_API_KEY`／`UTUVO_TYPE_GEMINI_API_KEY` 優先，
     /// 否則用智慧整理頁存的那家 key。
-    static func key(for provider: Provider = .groq,
+    static func key(for provider: Provider = .gemini,
                     environment: [String: String] = ProcessInfo.processInfo.environment) -> String {
         if let value = environment[provider.environmentKey]?.trimmingCharacters(in: .whitespacesAndNewlines),
            !value.isEmpty { return value }
-        return SmartCleanup.key(for: SmartCleanup.Provider(rawValue: provider.cleanupProvider.rawValue) ?? .groq)
+        return SmartCleanup.key(for: SmartCleanup.Provider(rawValue: provider.cleanupProvider.rawValue) ?? .gemini)
     }
 
     static func key(environment: [String: String]) -> String { key(for: .groq, environment: environment) }
@@ -132,7 +136,9 @@ enum MacCloudASR {
                            key: String, provider: Provider = .groq,
                            transport: CleanupTransport = StrictCleanupSession.shared,
                            taiwanFixes: Bool = true,
-                           fallbackProviders: [(provider: Provider, key: String)] = []) async -> Outcome {
+                           fallbackProviders: [(provider: Provider, key: String)] = [],
+                           fallbackProvidersLookup: (@Sendable () async -> [(provider: Provider, key: String)])? = nil) async -> Outcome {
+        guard !Task.isCancelled else { return .skipped("cancelled") }
         let samples = samples(fromPCM16: pcm16)
         let seconds = Double(samples.count) / 16_000
         let skip: String? = seconds < 0.25 ? "too-short" : seconds > maxSeconds ? "too-long"
@@ -144,6 +150,7 @@ enum MacCloudASR {
 
         let trimmedSamples = WhisperAudio.trimSilence(samples)
         let encoded = CloudAudioEncoder.encode(trimmedSamples)
+        guard !Task.isCancelled else { return .skipped("cancelled") }
         let primaryOutcome = await transcribeSingle(
             encoded: encoded,
             seconds: seconds,
@@ -158,7 +165,8 @@ enum MacCloudASR {
         if case .failed(let reason) = primaryOutcome,
            CloudFailoverPolicy.shouldFailoverASR(reason: reason),
            !Task.isCancelled {
-            for backup in fallbackProviders where backup.provider != provider && !backup.key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let candidates = await (fallbackProvidersLookup?() ?? fallbackProviders)
+            for backup in candidates where backup.provider != provider && !backup.key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let backupOutcome = await transcribeSingle(
                     encoded: encoded,
                     seconds: seconds,
@@ -333,6 +341,9 @@ enum MacCloudASR {
                 instruction: instruction,
                 includeThinkingConfig: includeThinkingConfig
             )
+        case .geminiTranscribe:
+            return try GeminiTranscribe.request(key: key, audio: encoded.data, mimeType: encoded.mimeType,
+                                                language: language, hotwords: hotwords)
         }
     }
 
@@ -367,7 +378,7 @@ enum MacCloudASR {
         switch provider {
         case .groq, .openai:
             return WhisperAudio.parseGroq(data)
-        case .gemini:
+        case .gemini, .geminiTranscribe:
             return parseGemini(data)
         }
     }
@@ -496,29 +507,49 @@ enum MacCloudASR {
         private(set) var triggers = 0
         private var voicedFrames = 0
         private var quietFrames = 0
-        private var pending: [Int16] = []
+        private var frameSamples = 0
+        private var frameLoud = false
+        private var waitingForResume = false
+        private(set) var resumed = false
         private static let frame = 320   // 20 ms @ 16 kHz
 
-        /// 餵一段 PCM16；回 true＝現在是停頓點，可以先處理。
+        /// Only speculate if the packet still ends in silence. Once speech
+        /// resumes, the previous result cannot pass isQuiet at stop.
         mutating func feed(_ chunk: Data) -> Bool {
+            let limit = Int16(WhisperAudio.silenceThreshold * 32768)
+            resumed = false
+            var fire = false
             chunk.withUnsafeBytes { raw in
                 for i in stride(from: 0, to: raw.count - 1, by: 2) {
-                    pending.append(Int16(littleEndian: raw.loadUnaligned(fromByteOffset: i, as: Int16.self)))
+                    let sample = Int16(littleEndian: raw.loadUnaligned(fromByteOffset: i, as: Int16.self))
+                    if sample >= limit || sample <= -limit {
+                        frameLoud = true
+                        fire = false
+                        if waitingForResume {
+                            resumed = true
+                            waitingForResume = false
+                        }
+                    }
+                    frameSamples += 1
+                    guard frameSamples == Self.frame else { continue }
+                    frameSamples = 0
+                    if frameLoud {
+                        voicedFrames += 1
+                        quietFrames = 0
+                        frameLoud = false
+                    } else {
+                        quietFrames += 1
+                        if triggers < maxTriggers, Double(voicedFrames) * 0.02 >= minVoice,
+                           Double(quietFrames) * 0.02 >= minPause {
+                            voicedFrames = 0
+                            fire = true
+                        }
+                    }
                 }
             }
-            let limit = Int16(WhisperAudio.silenceThreshold * 32768)
-            var fire = false
-            while pending.count >= Self.frame {
-                let loud = pending[0..<Self.frame].contains { $0 >= limit || $0 <= -limit }
-                pending.removeFirst(Self.frame)
-                if loud { voicedFrames += 1; quietFrames = 0; continue }
-                quietFrames += 1
-                if triggers < maxTriggers,
-                   Double(voicedFrames) * 0.02 >= minVoice, Double(quietFrames) * 0.02 >= minPause {
-                    triggers += 1
-                    voicedFrames = 0
-                    fire = true
-                }
+            if fire {
+                triggers += 1
+                waitingForResume = true
             }
             return fire
         }

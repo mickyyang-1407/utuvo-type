@@ -1,7 +1,7 @@
 import XCTest
 @testable import UTUVOTypeiOS
 
-/// 打字手感的設定與判斷（震動本身只能 Micky 手指去感覺）。
+/// 打字手感的設定與判斷（震動本身需在實機確認）。
 final class KeyFeedbackTests: XCTestCase {
     override func tearDown() {
         KeyFeedback.defaults.removeObject(forKey: KeyFeedback.strengthKey)

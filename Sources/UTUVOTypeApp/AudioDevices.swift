@@ -346,7 +346,7 @@ struct MicrophoneCandidate: Hashable, Sendable {
     let isDefault: Bool
 }
 
-/// 這次錄音要用哪一支麥克風（2026-11-18 Micky P0：開 Type 聽寫，藍牙耳機被切成「電話模式」）。
+/// 這次錄音要用哪一支麥克風（2026-11-18 使用者 P0：開 Type 聽寫，藍牙耳機被切成「電話模式」）。
 ///
 /// macOS 只要有 App 開藍牙耳機的**麥克風**，耳機就從 A2DP（立體聲高音質）切到 HFP
 /// （單聲道、16／24 kHz 的通話音質），講完還要幾秒才切回來。Type 閒置時本來就不開麥克風；

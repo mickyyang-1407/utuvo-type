@@ -85,7 +85,8 @@ enum SpeechEngine {
         // RUNTIME-INTEGRATION-FINDINGS #3：提示詞在入口組一次，Legacy 與 Analyzer 吃同一份
         // （個人字典／聯絡人優先 → 產品名 → VocabularyPacks.contextualHints() 的公平輪流 seed，上限 200）。
         // 先前只有 Analyzer 有補詞庫 hints、Legacy 只吃呼叫端的 100 詞——legacy 引擎下新詞庫完全沒進提示詞。
-        let hints = Self.unifiedHints(personal: contextualStrings)
+        // 沒有限定裝置端時，提示詞會跟錄音一起到Apple伺服器：不帶系統詞彙（呼叫端的`contextualStrings`也要用同一個對象組）。
+        let hints = Self.unifiedHints(personal: contextualStrings, for: onDevice ? .thisDevice : .cloud)
         if onDevice, !UserDefaults.standard.bool(forKey: legacyKey), #available(iOS 26.0, *),
            let analyzer = await AnalyzerSpeechStream.make(language: language, contextualStrings: hints, onResult: onResult) {
             return analyzer
@@ -110,9 +111,9 @@ enum SpeechEngine {
         return Array(terms.filter { seen.insert($0).inserted }.prefix(200))
     }
 
-    static func unifiedHints(personal: [String]) -> [String] {
+    static func unifiedHints(personal: [String], for audience: VocabularyAudience = .thisDevice) -> [String] {
         var seen = Set<String>()
-        return Array((personal + ["UTUVO Type", "UTUVO"] + VocabularyPacks.contextualHints())
+        return Array((personal + ["UTUVO Type", "UTUVO"] + VocabularyPacks.contextualHints(for: audience))
             .filter { seen.insert($0).inserted }
             .prefix(200))
     }

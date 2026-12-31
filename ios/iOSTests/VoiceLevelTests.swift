@@ -1,9 +1,76 @@
 import XCTest
+import UIKit
 import AVFAudio
 @testable import UTUVOTypeiOS
 
 /// 光球的「聽感」：音量→能量的對應、平滑、跨程序音量通道。
 final class VoiceLevelTests: XCTestCase {
+    @MainActor
+    func testFlowerOpensAtSpeechAndSettlesWithoutMovingInReducedMotion() throws {
+        let flower = VoiceBloomView(frame: CGRect(x: 0, y: 0, width: 56, height: 56))
+        func snapshot(_ energy: Float, reduced: Bool = false) -> (pixels: Data?, transforms: [CGAffineTransform]) {
+            flower.display(energy: energy, reduceMotion: reduced)
+            flower.layoutIfNeeded()
+            let image = UIGraphicsImageRenderer(bounds: flower.bounds).image { context in
+                flower.layer.render(in: context.cgContext)
+            }
+            return (image.pngData(), flower.layer.sublayers?.map { $0.affineTransform() } ?? [])
+        }
+        let quiet = snapshot(0)
+        let speech = snapshot(0.85)
+        XCTAssertNotNil(quiet.pixels)
+        XCTAssertNotEqual(quiet.pixels, speech.pixels)
+        XCTAssertNotEqual(quiet.transforms, speech.transforms)
+        XCTAssertEqual(snapshot(0).pixels, quiet.pixels)
+        let reduced = snapshot(0.85, reduced: true)
+        XCTAssertEqual(reduced.transforms, quiet.transforms)
+        XCTAssertNotEqual(reduced.pixels, quiet.pixels)
+    }
+
+    func testBloomTracksShortSyllables() {
+        let dt: Float = 1 / 30
+        let onset = VoiceLevel.bloomEnergy(0, toward: 1, dt: dt)
+        XCTAssertGreaterThan(onset, 0.6)
+        let pause = (0..<4).reduce(onset) { level, _ in VoiceLevel.bloomEnergy(level, toward: 0, dt: dt) }
+        XCTAssertLessThan(pause, onset * 0.4)
+        XCTAssertGreaterThan(pause, 0.1)
+    }
+
+    @MainActor
+    func testRoundedBluePetalsPeekOutAtSpeech() {
+        let flower = VoiceBloomView(frame: CGRect(x: 0, y: 0, width: 112, height: 112))
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 448, height: 112)).image { ctx in
+            var lengths = [CGFloat]()
+            for (index, level) in [Float(0), 0.35, 0.65, 1].enumerated() {
+                flower.display(energy: level, reduceMotion: false)
+                flower.layoutIfNeeded()
+                let petals = flower.layer.sublayers!.compactMap { $0 as? CAGradientLayer }
+                    .filter { $0.anchorPoint.y == 1 }
+                XCTAssertEqual(petals.count, 10)
+                let scales = petals.map { hypot($0.affineTransform().c, $0.affineTransform().d) }
+                lengths.append(scales.max()!)
+                if level == 1 {
+                    // The rounded back row only peeks through the gaps at full volume.
+                    let front = scales.suffix(5).max() ?? 0
+                    for back in scales.prefix(5) {
+                        XCTAssertEqual(back, front, accuracy: 0.01)
+                    }
+                }
+                ctx.cgContext.saveGState()
+                ctx.cgContext.translateBy(x: CGFloat(index * 112), y: 0)
+                flower.layer.render(in: ctx.cgContext)
+                ctx.cgContext.restoreGState()
+            }
+            XCTAssertGreaterThan(lengths[3] / lengths[0], 1.08)
+            XCTAssertLessThan(lengths[3] / lengths[0], 1.13)
+            XCTAssertEqual(lengths, lengths.sorted())
+        }
+        let preview = XCTAttachment(image: image)
+        preview.name = "VoiceBloom"
+        preview.lifetime = .keepAlways
+        add(preview)
+    }
+
     func testSilenceIsZeroAndSpeechIsHigh() {
         var n = VoiceLevel.Normalizer()
         // 安靜房間 2 秒：底噪 −58 dB，能量要是 0。

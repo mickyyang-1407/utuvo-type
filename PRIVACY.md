@@ -3,6 +3,32 @@
 > 本機 deterministic 路徑不聯網；百鍊是明確可切換的選項。App 不寫秘密，
 > 不收集截圖，且不保存完整螢幕內容。
 
+## 聽寫提示詞（Mac、iOS、Android）
+
+辨識器可使用個人字典和已開啟詞庫的詞彙。最近七天自動學到的正確寫法最多優先列三個，刪除後不再從該筆紀錄取詞。開啟欄位脈絡後，裝置會用游標附近文字與欄位提示比對既有詞彙，最多再優先列六個。Mac也會比對視窗標題，Mac與Android會比對App名稱。
+
+使用雲端辨識時，服務可收到排好順序的詞彙。這項排序不會把欄位原文、視窗標題或截圖附到辨識請求。智慧整理及合併辨識與整理的模式仍依原有設定使用有限的欄位脈絡。
+
+## Android 0.3.22原始碼版
+
+**錄音送到哪裡？** 預設用手機的語音服務。裝置端語音包可用時，鍵盤可在手機辨識。若使用系統語音服務，是否聯網由該服務決定。缺少金鑰時，可以明選這次只用手機語音。這次不會傳給另設的雲端服務，也不會附上欄位脈絡或個人字典提示詞。另開啟雲端辨識後，繁中聽寫也會把錄音和提示詞傳給可用的雲端服務。錄音中可能分段上傳，也可能整段送出。取消可以停止後續傳送，已送出的資料無法收回。設定頁的語音測試會將錄音及辨識提示詞傳給開始測試時顯示的服務。提示詞可能包含個人字典詞條。再按一次或滿30秒就送出。關閉雲端辨識、改選服務或離開設定頁會取消這次測試。鍵盤聽寫時，Android系統語音服務也可能收到辨識提示詞。
+
+**何時會換服務？** 備援預設關閉。啟用後，主服務缺少金鑰或不支援語音，錄音可以直接交給備援。遇到401、403、408、429、5xx或連線失敗時，語音辨識可把錄音和提示詞、智慧整理可把逐字稿、相關詞條與整理偏好，各交給最多一家備援服務。欄位脈絡不會傳給備援。
+
+**哪些文字會離開手機？** 開啟欄位脈絡後，雲端智慧整理只會把App名稱、欄位及App語氣、游標前最多500字、游標後最多200字、欄位提示最多120字附給你選的主服務。手機也會用這些資料為既有提示詞排序。幫我寫、改寫及提問的文字只送給智慧整理所選的服務，與自動整理開關分開。翻譯預設使用相同服務。若該服務無法使用，你可以另行指定百鍊只做翻譯。改選主服務或更換相關金鑰後，需重新指定。錄音提示顯示語音辨識服務。改寫文字會交給「智慧整理」選定的服務，兩者可能不同。即使關閉欄位脈絡，使用「幫我寫」、改寫或提問時，仍可能傳送口述指示與選取的文字。改寫也可能傳送你指定的整段或全部文字。「幫我寫」另會附上游標前最多500字。另存百鍊金鑰不會切換服務。選定服務無法使用或翻譯失敗時，會嘗試在手機翻譯，首次使用可能需要下載模型。
+
+**哪些內容會留在手機？** 鍵盤在辨識出的密碼或驗證碼欄位停用語音。切換輸入框或收起鍵盤後，晚到的翻譯和翻譯失敗時的原文都不會貼入新欄位。錄音壓縮時只在沒有檔名的暫存空間寫入音訊。歷史預設不限時間。歷史可保存原始辨識文字與當時插入的結果，最多500筆。即使未插入文字，切換欄位或收起鍵盤時也可能留下口述內容。稍後收到的寫作結果可補進同一筆。選擇24小時後，系統會安排自動清除。重新開機並解鎖後，App收到系統通知就會補清並重新排程。若系統延後執行或儲存空間不足，App或鍵盤下次啟動及讀寫歷史時會再試。選擇不保留會清掉舊紀錄並停止新增，使用次數等統計另計。
+
+## Android 0.3.22 source build
+
+**Audio.** The keyboard uses the phone’s speech service by default. It can recognize speech locally when the on-device language pack is available. The system speech service may use the network. If a key is missing, choosing phone speech for one turn skips all separately configured cloud providers and omits field context and personal dictionary hints for that turn. If you also enable cloud recognition, Traditional Chinese dictation can send audio and vocabulary hints to a cloud provider in segments while you record or as a whole recording. Cancelling stops future uploads. It cannot recall data already sent. The Settings speech test sends audio and recognition hints to the provider shown when the test starts. Hints may include personal dictionary entries. Tap again to send it, or it sends after 30 seconds. Turning cloud recognition off, changing providers or leaving Settings cancels the test. During keyboard dictation, Android’s speech service may also receive recognition hints.
+
+**Failover.** Failover is off by default. When enabled, a backup may receive audio directly if the selected provider lacks a key or cannot recognize speech. After a connection failure or a 401, 403, 408, 429 or 5xx response, speech recognition can send audio and hints to one backup, and Smart Refine can send the transcript, relevant terms and editing preferences to one backup. Field context is excluded from backup requests.
+
+**Text.** With field context enabled, only the selected Smart Refine provider receives the app name, field and app tone, up to 500 characters before the cursor, 200 after it and 120 from the field hint. The phone can also use these details to rank existing vocabulary hints. Writing, rewriting and questions use only the provider selected under Smart Refine, even when automatic refining is off. Translation uses that provider by default. If it is unavailable, you can explicitly select DashScope for translation only. Changing the primary provider or either key clears that choice. The recording indicator shows the speech recognition service. Rewriting uses the provider selected under Smart Refine. These services may differ. Even with field context turned off, writing, rewriting and questions may send your spoken instructions and selected text. Rewriting may also send the paragraph or all text you specify. Help Me Write includes up to 500 characters before the cursor. Saving a DashScope key does not change the selection. If the selected service is unavailable or translation fails, the keyboard tries on-device translation. First use may require downloading a model.
+
+**Storage and input fields.** Voice features are disabled in detected password and verification-code fields. Switching fields or dismissing the keyboard prevents a late translation or its original text from being inserted in another field. During compression, audio is written to temporary storage with no directory entry. Local history has no time limit by default. History can store up to 500 entries with the original transcript and the result initially inserted. If you switch fields or close the keyboard, words you spoke may be saved even if they were not inserted. A writing result that arrives later can update the same entry. Selecting 24 hours schedules deletion automatically. After a restart and unlock, the app checks for expired entries and reschedules deletion when Android notifies it. System delays or insufficient storage can postpone removal. The app retries when it or the keyboard starts, or when you access history. Choosing no history clears existing entries and prevents new ones. Usage counts are separate.
+
 ## iOS 原始碼分支的資料流（尚待發布）
 
 本節說明本分支新的 iOS 本機／雲端模式；下方里程碑與 macOS 的歷史說明不應當成 iOS 的現行路由規則。

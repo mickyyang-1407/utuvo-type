@@ -94,6 +94,28 @@ final class CloudUpgradeAppTests: XCTestCase {
         XCTAssertNil(secondGen["thinkingConfig"])
     }
 
+    /// 12-11：Transcribe 1 送專用模型、簡體回應轉成台灣繁體；400 照實失敗，不偷換成聊天模型重送。
+    func testMacCloudASRGeminiTranscribe() async throws {
+        let transport = SequencedMockTransport()
+        transport.enqueue(host: "generativelanguage.googleapis.com", json: [
+            "candidates": [["content": ["parts": [["text": "我们明天去录音室"]]]]]
+        ])
+        transport.enqueue(host: "generativelanguage.googleapis.com", status: 400, json: ["error": ["message": "bad"]])
+        func run() async -> MacCloudASR.Outcome {
+            await MacCloudASR.transcribe(pcm16: pcmData(seconds: 0.2, voice: 3.0, quietTail: 0.2), language: "zh-TW",
+                                         hotwords: ["Atmos"], outputScript: .traditional, key: "fake-gemini-key",
+                                         provider: .geminiTranscribe, transport: transport)
+        }
+        let ok = await run()
+        XCTAssertEqual(ok, .ok("我們明天去錄音室"))
+        XCTAssertEqual(transport.requests[0].url, GeminiTranscribe.endpoint)
+        let failed = await run()
+        XCTAssertEqual(failed, .failed("http:400"))
+        XCTAssertEqual(transport.requests.count, 2, "失敗不換模型重送")
+        XCTAssertEqual(MacCloudASR.Provider(rawValue: "gemini"), .gemini, "原本選 Gemini 的人不受影響")
+        XCTAssertEqual(MacCloudASR.key(for: .geminiTranscribe, environment: ["UTUVO_TYPE_GEMINI_API_KEY": "k"]), "k", "跟 Gemini 同一把 key")
+    }
+
     func testMacCloudASROnePassGeminiAndFailover() async throws {
         let onePassTransport = SequencedMockTransport()
         onePassTransport.enqueue(host: "generativelanguage.googleapis.com", status: 200, json: [
@@ -215,7 +237,7 @@ final class CloudUpgradeAppTests: XCTestCase {
         let context = try IsolatedContext.make(); defer { context.tearDown() }
         let prefs = AppPreferences(isolation: context)
         XCTAssertFalse(prefs.cloudOnePassCleanup)
-        XCTAssertEqual(prefs.cleanupFallbackProvider, "auto")
+        XCTAssertEqual(prefs.cleanupFallbackProvider, "off")
         XCTAssertEqual(prefs.activeCleanupPresetID, "default")
 
         prefs.cloudOnePassCleanup = true

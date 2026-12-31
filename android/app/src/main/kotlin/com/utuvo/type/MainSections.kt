@@ -19,6 +19,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.CompoundButton
 import android.widget.EditText
 import com.utuvo.type.core.DictionarySync
 import com.utuvo.type.core.HistoryRetention
@@ -30,13 +31,22 @@ import android.widget.TextView
 import android.widget.Switch
 import android.widget.Toast
 
+/** 「測試」用的示範句跟著介面語言。簡中介面要說明這是簡體，不然整理好的句子會先被轉成台灣繁體，跟原話對不起來。 */
+internal fun sampleContext(interfaceLanguage: String) = SmartCleanup.CleanupContext(
+    variant = if (CloudASR.isSimplifiedChinese(interfaceLanguage)) LanguageVariant.ZH_CN else LanguageVariant.DEFAULT)
+
 /** 主 app 的「個人字典」「智慧整理」「詞庫包」「最近聽寫」幾區（同 iOS 設定頁）。 */
 class MainSections(private val a: Activity) {
     private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), a.resources.displayMetrics).toInt()
-    private val accent = 0xFFE8620C.toInt()
+    private val accent get() = a.getColor(R.color.royal_blue)
 
-    private fun header(col: LinearLayout, res: Int) =
-        col.addView(TextView(a).apply { text = a.getString(res); textSize = 17f; typeface = Typeface.DEFAULT_BOLD; setPadding(0, dp(32), 0, dp(4)) })
+    private fun header(col: LinearLayout, res: Int) = TextView(a).apply {
+        text = a.getString(res)
+        textSize = 17f
+        typeface = Typeface.DEFAULT_BOLD
+        setPadding(0, dp(32), 0, dp(4))
+        col.addView(this)
+    }
 
     // ── 個人字典 ──
 
@@ -126,7 +136,7 @@ class MainSections(private val a: Activity) {
             text = a.getString(R.string.dict_export); contentDescription = "dictExport"
             setOnClickListener {
                 a.startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("application/json").putExtra(Intent.EXTRA_TITLE, "UTUVO Type 字典.json"), REQ_EXPORT)
+                    .setType("application/json").putExtra(Intent.EXTRA_TITLE, a.getString(R.string.dict_export_file)), REQ_EXPORT)
             }
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         io.addView(Button(a).apply {
@@ -264,7 +274,6 @@ class MainSections(private val a: Activity) {
             }
             override fun afterTextChanged(s: Editable?) {}
         })
-        refreshHistoryAsync()
     }
 
     /** 保留期限選單；選比現在短的會先確認會少幾筆（「不保留」＝連新紀錄都不寫，但使用數據照算）。 */
@@ -292,15 +301,17 @@ class MainSections(private val a: Activity) {
     }
 
     private fun applyRetention(picked: HistoryRetention) {
-        HistoryRetentionSetting.set(a, picked)
-        // 砍檔案是 IO，不在主執行緒做；回來再重畫並提示。
+        val generation = ++historyGeneration
+        // 儲存設定和刪除紀錄在同一把鎖內完成。
         Thread {
             val removed = HistoryStore.applyRetention(a, picked)
             val records = HistoryStore.load(a)
             a.runOnUiThread {
-                if (a.isFinishing || a.isDestroyed) return@runOnUiThread
+                if (a.isFinishing || a.isDestroyed || historyGeneration != generation) return@runOnUiThread
                 renderHistory(records)
-                Toast.makeText(a, a.getString(R.string.history_retention_applied, removed), Toast.LENGTH_SHORT).show()
+                val message = if (removed == HistoryStore.PRUNE_PENDING) a.getString(R.string.history_retention_pending)
+                    else a.getString(R.string.history_retention_applied, removed)
+                Toast.makeText(a, message, Toast.LENGTH_LONG).show()
             }
         }.start()
     }
@@ -321,37 +332,67 @@ class MainSections(private val a: Activity) {
             .setMessage(R.string.history_clear_confirm)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.history_clear) { _, _ ->
-                HistoryStore.clear(a)
+                val cleared = HistoryStore.clear(a)
                 refreshHistory()
-                Toast.makeText(a, a.getString(R.string.history_cleared), Toast.LENGTH_SHORT).show()
+                showDeleteResult(cleared, R.string.history_cleared)
             }
             .show()
     }
 
-    /** 同 refreshHistory，但讀檔在背景執行緒（onResume 呼叫用，避免卡主執行緒）。 */
+    private fun showDeleteResult(success: Boolean, message: Int) {
+        if (success) Toast.makeText(a, message, Toast.LENGTH_SHORT).show()
+        else Toast.makeText(a, R.string.history_delete_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private var historyGeneration = 0
+    private val expireVisibleHistory = Runnable { refreshHistoryAsync() }
+
+    fun hideHistory() {
+        if (!::historyList.isInitialized) return
+        historyGeneration++
+        historyList.removeCallbacks(expireVisibleHistory)
+        historyCache = emptyList()
+        historyList.removeAllViews()
+    }
+
     fun refreshHistoryAsync() {
         if (!::historyList.isInitialized) return
+        val generation = ++historyGeneration
         Thread {
             val records = HistoryStore.load(a)
             a.runOnUiThread {
-                if (a.isFinishing || a.isDestroyed) return@runOnUiThread
+                if (a.isFinishing || a.isDestroyed || historyGeneration != generation) return@runOnUiThread
                 renderHistory(records)
             }
         }.start()
     }
 
     /** 同步重讀（刪除／清空這類使用者剛改過的動作後用；檔案最多 500 筆）。 */
-    fun refreshHistory() = renderHistory(HistoryStore.load(a))
+    fun refreshHistory() {
+        historyGeneration++
+        renderHistory(HistoryStore.load(a))
+    }
 
     /** 最近一次讀到的歷史；搜尋與重畫用它，不必每打一個字就讀一次檔。 */
     private var historyCache: List<HistoryStore.Record> = emptyList()
 
-    private fun renderHistory(all: List<HistoryStore.Record>) {
-        historyCache = all
+    private fun renderHistory(records: List<HistoryStore.Record>) {
         if (!::historyList.isInitialized) return
+        val retention = HistoryRetentionSetting.setting(a)
+        val now = HistoryTime.now(a)
+        val all = records.filter { it.keptAt(retention, now) }
+        historyCache = all
+        historyList.removeCallbacks(expireVisibleHistory)
+        HistoryExpiry.next(all, retention, now)?.let { due ->
+            historyList.postDelayed(expireVisibleHistory, (due - now.elapsed).coerceAtLeast(1))
+        }
         historyList.removeAllViews()
         // 純邏輯在 HistoryGrouping（可 JVM 測）；資料層的紀錄在這裡換成它的 Item。
-        val items = all.map { HistoryGrouping.Item(it.time, it.raw, it.cleaned, it.durationSec) }
+        // 篩選和分日只會移動項目。保留每列對應的那一筆，時間或文字重複時也不拿別筆。
+        val source = java.util.IdentityHashMap<HistoryGrouping.Item, HistoryStore.Record>()
+        val items = all.map { record ->
+            HistoryGrouping.Item(record.time, record.raw, record.cleaned, record.durationSec).also { source[it] = record }
+        }
         val hits = HistoryGrouping.filter(items, historyQuery)
         if (hits.isEmpty()) {
             historyList.addView(TextView(a).apply {
@@ -359,13 +400,16 @@ class MainSections(private val a: Activity) {
                 textSize = 14f; setPadding(0, dp(8), 0, dp(8))
             })
         }
-        for (section in HistoryGrouping.sections(hits)) {
+        val dayText = HistoryGrouping.DayText(a.getString(R.string.history_today), a.getString(R.string.history_yesterday),
+            a.getString(R.string.history_date), a.getString(R.string.history_date_year),
+            java.util.Locale.forLanguageTag(a.getString(R.string.history_date_locale)))
+        for (section in HistoryGrouping.sections(hits, text = dayText)) {
             historyList.addView(TextView(a).apply {
                 text = section.title; textSize = 13f; typeface = Typeface.DEFAULT_BOLD
                 setTextColor(accent); setPadding(0, dp(14), 0, dp(2))
                 contentDescription = "historyDay:${section.title}"
             })
-            for (r in section.records.take(HISTORY_DAY_LIMIT)) historyList.addView(historyRow(r.time, r.cleaned, r.durationSec))
+            for (r in section.records.take(HISTORY_DAY_LIMIT)) historyList.addView(historyRow(source.getValue(r)))
         }
         clearHistory.visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
         clearHistory.setTextColor(accent)
@@ -375,7 +419,8 @@ class MainSections(private val a: Activity) {
     }
 
     /** 一筆歷史：點一下複製；往左滑超過門檻刪除（滑不滿就彈回來，不誤刪）。 */
-    private fun historyRow(time: Long, cleaned: String, durationSec: Int = 0): View {
+    private fun historyRow(record: HistoryStore.Record): View {
+        val (time, _, cleaned, durationSec) = record
         // 刪掉之後這一次觸控的 performClick 還是會送到本來被移除的 view：那一次不能再複製。
         var deleted = false
         val row = LinearLayout(a).apply {
@@ -389,7 +434,11 @@ class MainSections(private val a: Activity) {
             text = if (durationSec > 0) "$ago　${a.getString(R.string.history_duration, durationSec)}" else "$ago"
             textSize = 12f; setTextColor(0xFF8A8A8A.toInt())
         })
-        row.setOnClickListener { if (!deleted) copyHistory(cleaned) }
+        row.setOnClickListener {
+            if (!deleted && historyCache.any { it === record } &&
+                record.keptAt(HistoryRetentionSetting.setting(a), HistoryTime.now(a)))
+                copyHistory(cleaned)
+        }
         // 左滑刪除：跟著手指走，滑不滿 [SWIPE_DELETE_RATIO] 就彈回原位（同 iOS swipeActions 的動作閾值）。
         // downX／dragging 要活在 listener 外面：以前宣告在 lambda 裡，每個事件都歸零，dx 永遠是正的，
         // 左滑刪除從來不會觸發（review 抓到）。用 rawX：列本身跟著手指平移，event.x 會跟著變。
@@ -418,8 +467,7 @@ class MainSections(private val a: Activity) {
                     dragging = false
                     if (v.width > 0 && v.translationX <= -v.width * SWIPE_DELETE_RATIO) {
                         deleted = true
-                        HistoryStore.remove(a, time)
-                        Toast.makeText(a, a.getString(R.string.history_deleted), Toast.LENGTH_SHORT).show()
+                        showDeleteResult(HistoryStore.remove(a, record), R.string.history_deleted)
                         refreshHistory()
                     } else {
                         v.animate().translationX(0f).setDuration(120).start()
@@ -811,8 +859,35 @@ class MainSections(private val a: Activity) {
     private lateinit var smartTest: Button
     private lateinit var smartSwitch: Switch
 
+    private var cloudTest: CloudTestRecording? = null
+    private var refreshCloudAsr: () -> Unit = {}
+    var onProviderChanged: () -> Unit = {}
+
+    @Volatile private var providerTest: Any? = null
+    private var cancelProviderTest: () -> Unit = {}
+
+    fun cancelCloudTest() {
+        cloudTest?.cancel()
+        cancelProviderTest()
+    }
+    fun cloudKeyChanged() {
+        cancelCloudTest()
+        refreshCloudAsr()
+    }
+
+    private lateinit var smartHeading: TextView
+    fun smartTop(): Int = smartHeading.top + smartHeading.paddingTop / 2
+
     fun buildSmart(col: LinearLayout) {
-        header(col, R.string.smart_title)
+        smartHeading = header(col, R.string.smart_title)
+        // 上方的翻譯語言會稍後才填入，放大字級時一列可能長成兩行。
+        // 原本正好停在標題才跟著移動。使用者已捲動就不搶回位置。
+        smartHeading.addOnLayoutChangeListener { v, _, top, _, _, _, oldTop, _, _ ->
+            val page = col.parent as? ScrollView ?: return@addOnLayoutChangeListener
+            if (top != oldTop && oldTop > 0 && page.isShown && page.scrollY == oldTop + v.paddingTop / 2) {
+                page.scrollTo(0, smartTop())
+            }
+        }
         smartSwitch = Switch(a).apply {
             text = a.getString(R.string.smart_toggle); textSize = 16f; contentDescription = "smartToggle"
             isChecked = SmartCleanup.enabled(a)
@@ -892,7 +967,11 @@ class MainSections(private val a: Activity) {
             text = a.getString(R.string.smart_failover_toggle); textSize = 15f
             contentDescription = "smartFailoverToggle"
             isChecked = SmartCleanup.fallbackProvider(a) != "off"
-            setOnCheckedChangeListener { _, on -> SmartCleanup.setFallbackProvider(a, if (on) "auto" else "off") }
+            setOnCheckedChangeListener { _, on ->
+                cancelCloudTest()
+                SmartCleanup.setFallbackProvider(a, if (on) "auto" else "off")
+                refreshCloudAsr()   // 關掉備援後，錄音可能就沒有地方可送
+            }
         })
         col.addView(TextView(a).apply {
             text = a.getString(R.string.smart_failover_explain); textSize = 12f
@@ -909,54 +988,59 @@ class MainSections(private val a: Activity) {
             text = a.getString(R.string.smart_cloud_asr_explain); textSize = 12f
             setTextColor(0xFF8A8A8A.toInt()); setPadding(0, dp(2), 0, dp(8))
         })
+        // 選的那家不能用、備援又關著：錄音不會送出，在開關底下寫明原因和怎麼辦。
+        val cloudAsrBlocked = TextView(a).apply {
+            textSize = 13f; contentDescription = "smartCloudAsrBlocked"
+            setTextColor(0xFFB45309.toInt()); setPadding(0, 0, 0, dp(8)); visibility = View.GONE
+        }
+        col.addView(cloudAsrBlocked)
+        // Gemini 有兩種辨識模型，用同一把 key；只有雲端辨識會送到 Gemini 時才顯示。
+        val geminiTranscribeBox = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        geminiTranscribeBox.addView(Switch(a).apply {
+            text = a.getString(R.string.smart_gemini_transcribe_toggle); textSize = 15f
+            contentDescription = "smartGeminiTranscribe"
+            isChecked = CloudASR.usesGeminiTranscribe(a)
+            setOnCheckedChangeListener { _, on ->
+                cancelCloudTest()
+                CloudASR.setUsesGeminiTranscribe(a, on)
+            }
+        })
+        geminiTranscribeBox.addView(TextView(a).apply {
+            text = a.getString(R.string.smart_gemini_transcribe_explain); textSize = 12f
+            setTextColor(0xFF8A8A8A.toInt()); setPadding(0, dp(2), 0, dp(8))
+        })
+        col.addView(geminiTranscribeBox)
         val cloudAsrTest = Button(a).apply {
             text = a.getString(R.string.smart_cloud_asr_test); contentDescription = "smartCloudAsrTest"
         }
         col.addView(cloudAsrTest)
-        var cloudTestRecorder: CloudRecorder? = null
+        val testStatus = TextView(a).apply { textSize = 13f; contentDescription = "cloudTestStatus" }
+        col.addView(testStatus)
+        cloudTest = CloudTestRecording(a, cloudAsrTest, testStatus)
         fun setCloudAsrReady() {
-            val ready = CloudASR.route(a) != null   // 選 Claude 時用另存的 Groq／Gemini／百鍊 key
-            cloudAsrSwitch.isEnabled = ready
-            cloudAsrTest.isEnabled = ready
-        }
-        /** 停止測試錄音並送去辨識（第二次按、或超過 30 秒自動收尾都走這裡）。 */
-        fun stopCloudTest() {
-            val recorder = cloudTestRecorder ?: return
-            cloudTestRecorder = null
-            cloudAsrTest.text = a.getString(R.string.smart_cloud_asr_test)
-            val samples = recorder.stop()
-            val (p, key) = CloudASR.route(a) ?: return
-            val hotwords = VocabularyPacks.cloudHints(a)
-            cloudAsrTest.isEnabled = false
-            smartMessage.setTextColor(0xFF8A8A8A.toInt()); smartMessage.text = a.getString(R.string.smart_cloud_asr_running)
-            Thread {
-                val started = System.currentTimeMillis()
-                val text = runCatching {
-                    CloudASR.transcribe(samples, "zh-TW", hotwords, p, key, log = CloudASR.defaultLog(a))
-                }.getOrNull()
-                val ms = (System.currentTimeMillis() - started).toInt()
-                a.runOnUiThread {
-                    cloudAsrTest.isEnabled = true
-                    smartMessage.setTextColor(if (text.isNullOrBlank()) 0xFFD32F2F.toInt() else 0xFF2E7D32.toInt())
-                    smartMessage.text = if (text.isNullOrBlank()) a.getString(R.string.smart_cloud_asr_failed)
-                        else a.getString(R.string.smart_cloud_asr_ok, ms, text)
-                }
-            }.start()
-        }
-        cloudAsrSwitch.setOnCheckedChangeListener { _, on -> CloudASR.setEnabled(a, on) }
-        cloudAsrTest.setOnClickListener {
-            if (cloudTestRecorder != null) { stopCloudTest(); return@setOnClickListener }
-            // 測試鈕就是開關的意思：按下時若還沒開就順便打開。
-            if (!CloudASR.enabled(a)) { cloudAsrSwitch.isChecked = true; CloudASR.setEnabled(a, on = true) }
-            val next = CloudRecorder()
-            if (!next.start()) {
-                smartMessage.setTextColor(0xFFD32F2F.toInt()); smartMessage.text = a.getString(R.string.smart_cloud_asr_no_mic)
-                return@setOnClickListener
+            val route = CloudASR.route(a)
+            val ready = route != null
+            val service = CloudASR.chosenServiceName(a)
+            val blocked = CloudASR.blocked(a)
+            cloudAsrBlocked.contentDescription = if (blocked == CloudASR.Blocked.CANNOT_HEAR)
+                "smartCloudAsrUnsupported" else "smartCloudAsrBlocked"
+            cloudAsrBlocked.text = when (blocked) {
+                CloudASR.Blocked.CANNOT_HEAR -> a.getString(R.string.smart_cloud_asr_unsupported, service)
+                CloudASR.Blocked.NO_KEY -> a.getString(R.string.smart_cloud_asr_blocked_key, service)
+                CloudASR.Blocked.NO_BACKUP_KEY -> a.getString(R.string.smart_cloud_asr_blocked_backup)
+                null -> ""
             }
-            cloudTestRecorder = next
-            cloudAsrTest.text = a.getString(R.string.smart_cloud_asr_recording)
-            // 忘了再按一次也要自己收手：麥克風不能一直開著。
-            android.os.Handler(a.mainLooper).postDelayed({ stopCloudTest() }, 30_000)
+            // 沒開雲端辨識的人不用看這段。
+            cloudAsrBlocked.visibility = if (ready || !CloudASR.enabled(a)) View.GONE else View.VISIBLE
+            geminiTranscribeBox.visibility =
+                if (route?.first == SmartCleanup.Provider.GEMINI) View.VISIBLE else View.GONE
+            cloudAsrSwitch.isEnabled = ready || cloudAsrSwitch.isChecked   // 開著的一定要關得掉
+            cloudTest?.refresh()
+        }
+        cloudAsrSwitch.setOnCheckedChangeListener { _, on ->
+            cancelCloudTest()
+            CloudASR.setEnabled(a, on)
+            setCloudAsrReady()
         }
         col.addView(Switch(a).apply {
             text = a.getString(R.string.smart_context_toggle); textSize = 15f
@@ -1017,12 +1101,13 @@ class MainSections(private val a: Activity) {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             isSingleLine = true; typeface = Typeface.DEFAULT
             contentDescription = "smartKeyField"; importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+            isSaveEnabled = false
         }
         col.addView(field)
         val row = LinearLayout(a)
-        val save = Button(a).apply { text = a.getString(R.string.cloud_save); contentDescription = "smartSave" }
-        smartClear = Button(a).apply { text = a.getString(R.string.cloud_clear) }
-        smartTest = Button(a).apply { text = a.getString(R.string.smart_test); contentDescription = "smartTest" }
+        val save = Button(a).apply { text = a.getString(R.string.cloud_save); fitLabel(); contentDescription = "smartSave" }
+        smartClear = Button(a).apply { text = a.getString(R.string.cloud_clear); fitLabel() }
+        smartTest = Button(a).apply { text = a.getString(R.string.smart_test); fitLabel(); contentDescription = "smartTest" }
         listOf(save, smartClear, smartTest).forEach { row.addView(it, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)) }
         col.addView(row)
         smartKeyStatus = TextView(a).apply { textSize = 13f }
@@ -1032,7 +1117,33 @@ class MainSections(private val a: Activity) {
         smartLogView = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; contentDescription = "smartLog" }
         col.addView(smartLogView)
 
-        fun current() = SmartCleanup.provider(a)
+        var displayed = SmartCleanup.provider(a)
+        fun current() = displayed
+        fun canTest() = providerTest == null &&
+            (field.text.isNotBlank() || SecretStore.hasKey(a, current().secretField))
+        cancelProviderTest = {
+            if (providerTest != null) {
+                providerTest = null
+                smartMessage.text = ""
+                smartTest.isEnabled = canTest()
+            }
+        }
+        // 草稿只屬於畫面目前的服務和網址，不存到狀態檔，也不交給下一個服務。
+        fun EditText.trackDraftChanged(clearCredential: Boolean = false) {
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    cancelProviderTest()
+                    if (clearCredential) field.setText("")
+                    smartMessage.text = ""
+                    smartTest.isEnabled = canTest()
+                }
+            })
+        }
+        endpoint.trackDraftChanged(clearCredential = true)
+        model.trackDraftChanged()
+        field.trackDraftChanged()
         fun applyProvider() {
             val p = current()
             customBox.visibility = if (p == SmartCleanup.Provider.CUSTOM) View.VISIBLE else View.GONE
@@ -1057,48 +1168,95 @@ class MainSections(private val a: Activity) {
             refreshSmartKey(field)
             setCloudAsrReady()
         }
+        refreshCloudAsr = { refreshSmartKey(field); setCloudAsrReady() }
         group.check(ids.entries.first { it.value == current() }.key)
-        group.setOnCheckedChangeListener { _, id -> ids[id]?.let { SmartCleanup.setProvider(a, it); applyProvider() } }
-        signup.setOnClickListener { current().signupUrl?.let { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
-
-        fun saveCustom(): Boolean {
-            if (current() != SmartCleanup.Provider.CUSTOM) return true
-            return try {
-                SmartCleanup.setCustom(a, endpoint.text.toString(), model.text.toString())
-                true
-            } catch (_: IllegalArgumentException) {
-                smartMessage.setTextColor(0xFFD32F2F.toInt())
-                smartMessage.text = a.getString(R.string.smart_endpoint_invalid)
-                false
+        group.setOnCheckedChangeListener { _, id ->
+            ids[id]?.let { provider ->
+                cancelCloudTest()
+                field.setText("")
+                displayed = provider
+                SmartCleanup.setProvider(a, provider)
+                endpoint.setText(SmartCleanup.customEndpoint(a))
+                model.setText(SmartCleanup.customModel(a))
+                applyProvider()
             }
         }
+        signup.setOnClickListener { current().signupUrl?.let { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
+
+        fun error(res: Int) {
+            smartMessage.setTextColor(0xFFD32F2F.toInt())
+            smartMessage.setText(res)
+        }
+        fun destination(): Pair<String, String>? {
+            if (current() != SmartCleanup.provider(a)) {
+                field.setText("")
+                error(R.string.smart_reenter_key)
+                return null
+            }
+            if (current() != SmartCleanup.Provider.CUSTOM) return current().endpoint to current().model
+            val address = endpoint.text.toString().trim()
+            val name = model.text.toString().trim()
+            if (address.isBlank()) {
+                smartMessage.setTextColor(0xFFD32F2F.toInt())
+                smartMessage.text = a.getString(
+                    if (name.isBlank()) R.string.assistant_custom_incomplete else R.string.assistant_custom_no_endpoint,
+                    SmartCleanup.shortName(a, SmartCleanup.Provider.CUSTOM)
+                )
+                return null
+            }
+            if (runCatching { SmartCleanup.validateCustomEndpoint(address) }.isFailure) {
+                error(R.string.smart_endpoint_invalid)
+                return null
+            }
+            if (name.isBlank()) {
+                error(R.string.smart_custom_model)
+                return null
+            }
+            return address to name
+        }
         save.setOnClickListener {
+            val (address, name) = destination() ?: return@setOnClickListener
             val v = field.text.toString().trim()
-            if (v.isEmpty()) return@setOnClickListener
-            if (!saveCustom()) return@setOnClickListener
+            if (v.isEmpty()) { error(R.string.smart_reenter_key); return@setOnClickListener }
+            cancelCloudTest()
+            if (current() == SmartCleanup.Provider.CUSTOM) SmartCleanup.setCustom(a, address, name)
             SecretStore.save(a, v, current().secretField)
             field.setText("")
             SmartCleanup.setEnabled(a, true); smartSwitch.isChecked = true
             smartMessage.setTextColor(0xFF8A8A8A.toInt()); smartMessage.text = a.getString(R.string.cloud_saved)
             refreshSmartKey(field)
+            setCloudAsrReady()
         }
         smartClear.setOnClickListener {
+            cancelCloudTest()
+            field.setText("")
             SecretStore.delete(a, current().secretField)
             smartMessage.setTextColor(0xFF8A8A8A.toInt()); smartMessage.text = a.getString(R.string.cloud_cleared)
             refreshSmartKey(field)
+            setCloudAsrReady()
         }
         smartTest.setOnClickListener {
-            if (!saveCustom()) return@setOnClickListener
+            val consent = CloudConsent.capture()
+            val (address, name) = destination() ?: return@setOnClickListener
             val p = current()
-            val key = SmartCleanup.key(a, p).orEmpty()
+            val key = field.text.toString().trim().ifEmpty {
+                if (address == SmartCleanup.endpoint(a, p)) SmartCleanup.key(a, p).orEmpty() else ""
+            }
+            if (key.isEmpty()) { error(R.string.smart_reenter_key); return@setOnClickListener }
+            val test = Any()
+            providerTest = test
             smartTest.isEnabled = false
             smartMessage.setTextColor(0xFF8A8A8A.toInt()); smartMessage.text = a.getString(R.string.smart_testing)
             Thread {
-                val start = System.currentTimeMillis()
-                val r = runCatching { SmartCleanup.run(a, a.getString(R.string.smart_sample), p, key, 8000) }
-                val ms = (System.currentTimeMillis() - start).toInt()
+                val start = android.os.SystemClock.elapsedRealtime()
+                val allowed = { consent.valid && providerTest === test && SmartCleanup.provider(a) == p }
+                val r = runCatching { SmartCleanup.run(a, a.getString(R.string.smart_sample), p, address, name, key,
+                    sampleContext(a.resources.configuration.locales[0].toLanguageTag()), allowed) }
+                val ms = (android.os.SystemClock.elapsedRealtime() - start).toInt()
                 a.runOnUiThread {
-                    smartTest.isEnabled = true
+                    if (providerTest !== test) return@runOnUiThread
+                    cancelProviderTest()
+                    if (!consent.valid || a.isFinishing || a.isDestroyed) return@runOnUiThread
                     val e = r.exceptionOrNull()
                     smartMessage.setTextColor(if (e == null) 0xFF2E7D32.toInt() else 0xFFD32F2F.toInt())
                     smartMessage.text = when {
@@ -1106,8 +1264,10 @@ class MainSections(private val a: Activity) {
                         e is CloudLlm.HttpError && (e.code == 401 || e.code == 403) -> a.getString(R.string.smart_test_auth, e.code)
                         e is CloudLlm.HttpError -> a.getString(R.string.smart_test_http, e.code)
                         e is java.net.SocketTimeoutException -> a.getString(R.string.smart_test_timeout)
-                        e is SmartCleanup.Rejected -> a.getString(R.string.smart_test_rejected)
-                        else -> a.getString(R.string.smart_test_failed, e.message ?: e.javaClass.simpleName)
+                        e is SmartCleanup.Rejected || e is SmartCleanup.EmptyOutput -> a.getString(R.string.smart_test_rejected)
+                        // 系統的錯誤訊息是英文整句，不直接拿來顯示。認不得的只留錯誤名稱，方便回報。
+                        AssistantErrors.detail(e) != AssistantErrors.UNREADABLE -> AssistantErrors.detail(a, e)
+                        else -> a.getString(R.string.smart_test_failed, e.javaClass.simpleName)
                     }
                 }
             }.start()
@@ -1175,7 +1335,7 @@ class MainSections(private val a: Activity) {
                         // 準備失敗不自動一直重試：講原因，按「測試」再試一次。
                         error is OnDeviceModel.NotEnoughSpace -> a.getString(R.string.ondevice_status_prepare_no_space,
                             (OnDeviceModel.CACHE_BYTES / 1_048_576L).toInt())
-                        error != null -> a.getString(R.string.ondevice_status_prepare_failed, error.message ?: error.javaClass.simpleName)
+                        error != null -> a.getString(R.string.ondevice_status_prepare_failed, error.javaClass.simpleName)
                         else -> a.getString(R.string.ondevice_status_preparing)
                     }
                     action.text = a.getString(R.string.ondevice_delete)
@@ -1206,7 +1366,8 @@ class MainSections(private val a: Activity) {
             message.setTextColor(0xFF8A8A8A.toInt()); message.text = a.getString(R.string.ondevice_testing)
             Thread {
                 val start = System.currentTimeMillis()
-                val r = runCatching { SmartCleanup.runOnDevice(a, a.getString(R.string.smart_sample), 180_000L) }
+                val r = runCatching { SmartCleanup.runOnDevice(a, a.getString(R.string.smart_sample), 180_000L,
+                    sampleContext(a.resources.configuration.locales[0].toLanguageTag())) }
                 val ms = (System.currentTimeMillis() - start).toInt()
                 a.runOnUiThread {
                     test.isEnabled = true
@@ -1216,10 +1377,10 @@ class MainSections(private val a: Activity) {
                     message.setTextColor(if (e == null) 0xFF2E7D32.toInt() else 0xFFD32F2F.toInt())
                     message.text = when {
                         e == null -> a.getString(R.string.ondevice_test_ok, ms, OnDeviceLlm.backend.uppercase(), r.getOrThrow())
-                        e is SmartCleanup.Rejected -> a.getString(R.string.smart_test_rejected)
+                        e is SmartCleanup.Rejected || e is SmartCleanup.EmptyOutput -> a.getString(R.string.smart_test_rejected)
                         e is java.net.SocketTimeoutException -> a.getString(R.string.smart_test_timeout)
                         e is OnDeviceModel.NotEnoughSpace -> a.getString(R.string.ondevice_status_no_space, OnDeviceModel.TOTAL_GB)
-                        else -> a.getString(R.string.smart_test_failed, e.message ?: e.javaClass.simpleName)
+                        else -> a.getString(R.string.smart_test_failed, e.javaClass.simpleName)
                     }
                 }
             }.start()
@@ -1276,22 +1437,38 @@ class MainSections(private val a: Activity) {
     }
 
     private fun refreshSmartKey(field: EditText) {
-        val has = SecretStore.hasKey(a, SmartCleanup.provider(a).secretField)
-        smartKeyStatus.text = a.getString(if (has) R.string.cloud_has_key else R.string.cloud_no_key)
+        val name = SmartCleanup.provider(a).secretField
+        val has = SecretStore.hasKey(a, name)
+        val stored = SecretStore.isStored(a, name)
+        smartKeyStatus.text = a.getString(when {
+            has -> R.string.cloud_has_key
+            stored -> R.string.smart_reenter_key
+            else -> R.string.cloud_no_key
+        })
         field.hint = if (has) a.getString(R.string.cloud_replace_hint) else "API key"
-        smartClear.isEnabled = has
-        smartTest.isEnabled = has
+        smartClear.isEnabled = stored
+        smartTest.isEnabled = providerTest == null && (has || field.text.isNotBlank())
         refreshSmartLog()
+        onProviderChanged()
     }
 
     /**
      * 改寫／翻譯現在走哪一家（iPhone badge：裝置端／雲端（你的 key）／不可用）。
-     * 沒有任何 key 就只走 ML Kit 裝置端翻譯，改寫則不可用——寫出來免得使用者以為已經能改寫。
+     * 選的那家沒有 key 就只走 ML Kit 裝置端翻譯，改寫則不可用——寫出來免得使用者以為已經能改寫。
      */
     private fun editEngineLabel(): String {
-        val route = SmartCleanup.completionRoute(a) ?: return a.getString(R.string.assistant_provider_none)
-        val name = SmartLog.providerNameRes(route.first.id)?.let { a.getString(it) } ?: route.first.id
-        return "${a.getString(R.string.assistant_badge_cloud)}・$name"
+        val selected = SmartCleanup.completionRoute(a)
+        val translation = selected ?: Translation.cloudRoute(a)
+        val label = if (translation == null) {
+            if (SmartCleanup.anyKeySaved(a)) SmartCleanup.noRouteHint(a) else a.getString(R.string.assistant_provider_none)
+        } else {
+            val name = CloudASR.serviceName(a, translation.first)
+            val provider = "${a.getString(R.string.assistant_badge_cloud)}・$name"
+            if (selected != null) provider else a.getString(R.string.assistant_translate_only, provider)
+        }
+        val recording = CloudASR.route(a)?.first ?: return label
+        if (recording == selected?.first) return label
+        return label + "\n" + a.getString(R.string.recording_provider, CloudASR.serviceName(a, recording))
     }
 
     /** 整理健康狀態（同 iOS SmartCleanupScreen 的彙總）：引擎標示一定顯示，彙總只在真的有紀錄時顯示。 */
@@ -1301,7 +1478,7 @@ class MainSections(private val a: Activity) {
         fun line(text: String, color: Int) = TextView(a).apply {
             this.text = text; textSize = 12f; setTextColor(color)
         }
-        // 「說出要怎麼改」與翻譯走的是 completionRoute（可能不是整理那一家的 key），要講清楚現在是誰。
+        // 「說出要怎麼改」與翻譯走的是 completionRoute（只用選的那家），要講清楚現在能不能用。
         smartLogView.addView(line(a.getString(R.string.assistant_engine_label, editEngineLabel()), 0xFF8A8A8A.toInt()))
         val entries = SmartLog.load(a)
         if (entries.isEmpty()) return
@@ -1328,7 +1505,7 @@ class MainSections(private val a: Activity) {
         // 內建三包
         for (pack in VocabularyPacks.all) {
             col.addView(Switch(a).apply {
-                text = "${a.getString(pack.nameRes)}\n${pack.summary}"; textSize = 15f
+                text = "${a.getString(pack.nameRes)}\n${a.getString(pack.summaryRes)}"; textSize = 15f
                 contentDescription = "pack:${pack.id}"; setPadding(0, dp(4), 0, dp(4))
                 isChecked = VocabularyPacks.isEnabled(a, pack)
                 setOnCheckedChangeListener { _, on -> VocabularyPacks.setEnabled(a, pack, on) }

@@ -28,7 +28,7 @@ enum VoiceFailureLabels {
 
     static func keyboardHint(for code: String?) -> String? {
         switch code.flatMap(VoiceFailure.init(rawValue:)) {
-        case .microphoneTaken, .microphoneBusy: return String(localized: "關掉其他 App 再點一次光球")
+        case .microphoneTaken, .microphoneBusy: return String(localized: "關掉其他 App 再點一次錄音鍵")
         case .noSpeechRecognized: return String(localized: "再說一次就好")
         case .networkUnavailable: return String(localized: "等網路再試")
         default: return nil

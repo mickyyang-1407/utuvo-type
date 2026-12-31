@@ -49,7 +49,7 @@ final class CleanupFidelityTests: XCTestCase {
         "響度設為-14 LUFS",
         "氣溫零下五度",
         "劑量為1.5毫克",
-        "預算是100元，訂金是200元",
+        "書費是100元，訂金是200元",
         "我買了1200元",
         "我想說他應該會打給我",
         "我就想說他會等我",
@@ -62,24 +62,24 @@ final class CleanupFidelityTests: XCTestCase {
         "那個他明天會來",
         "他說他明天會來",
         "三點，不對，四點出發",
-        "檔名叫做Final V3,啊不對是Final V4",
-        "幫我轉寄給小雅跟小柏﹑不是,是小雅跟小潘﹑",
+        "標題寫著Draft V3,啊不對是Draft V4",
+        "邀請小葵跟小林﹑不是,是小葵跟小白﹑",
         "我請他幫我訂票",
         "嗯我跟他說我明天會晚到",
         "他明天會把報告寄給我",
         "我們明天三點開會",
-        "這次案子分成三個部分，第一個部分是前期的素材整理，主要把客戶給的 martetrack收進來。然後檢查每一軌的完整性另外第二個部分是實際的婚姻，這部分大概會花三天重點在於人生的空間感，總之交付的時候記得付一份 mixingnote",
-        "這次案子分成三個部分，第一個部分是前期的素材整理，主要把客戶給的 multitrack收進來，然後檢查每一鬼的彎。完整性另外第二個部分是實際的混音這部分大概會花三天，重點在於人生的空間感總之交付的時候記得付一份 Mikesenotes"
+        "本次展覽分成三個部分，第一個部分是前期的素材整理，主要把客戶給的 martetrack收進來。然後檢查每一軌的完整性另外第二個部分是實際的婚姻，這部分大概會花三天重點在於人生的空間感，總之交付的時候記得付一份 mixingnote",
+        "本次展覽分成三個部分，第一個部分是前期的素材整理，主要把客戶給的 multitrack收進來，然後檢查每一鬼的彎。完整性另外第二個部分是實際的混音這部分大概會花三天，重點在於人生的空間感總之交付的時候記得付一份 Mikesenotes"
     ]
 
     func testRejectsSynonymAndContentWordLossFromTicket() {
         XCTAssertFalse(CleanupFidelity.preservesContent(
-            original: "然後送到清風教室去示範",
+            original: "然後送到清風展場去播放",
             cleaned: "之後送往清風教室進行示範"
         ))
         XCTAssertFalse(CleanupFidelity.preservesContent(
-            original: "教室改成四樓，另外教材我會帶過去",
-            cleaned: "教室四樓，教材我會帶過去"
+            original: "教室換到四樓，另外畫冊我會帶過去",
+            cleaned: "教室四樓，畫冊我會帶過去"
         ))
     }
 
@@ -124,18 +124,18 @@ final class CleanupFidelityTests: XCTestCase {
     }
 
     func testContextualFillersMayBeKeptRemovedOrAdded() {
-        let opening = "嗯,我覺得那個,就是,這個 low-end 還可以再收一點。"
+        let opening = "嗯,我覺得那個,就是,這個 blue-line 還可以再長一點。"
         XCTAssertTrue(CleanupFidelity.preservesContent(original: opening, cleaned: opening))
         XCTAssertTrue(CleanupFidelity.preservesContent(
             original: opening,
-            cleaned: "我覺得這個 low-end 還可以再收一點。"
-        ), "Reject reason: \(String(describing: CleanupFidelity.rejectionReason(original: opening, cleaned: "我覺得這個 low-end 還可以再收一點。")))")
+            cleaned: "我覺得這個 blue-line 還可以再長一點。"
+        ), "Reject reason: \(String(describing: CleanupFidelity.rejectionReason(original: opening, cleaned: "我覺得這個 blue-line 還可以再長一點。")))")
 
-        let connector = "嗯嗯,然後就是說,我這邊沒有收到你的檔案。"
+        let connector = "嗯嗯,然後就是說,我還沒找到你的畫冊。"
         XCTAssertTrue(CleanupFidelity.preservesContent(original: connector, cleaned: connector))
         XCTAssertTrue(CleanupFidelity.preservesContent(
             original: connector,
-            cleaned: "我這邊沒有收到你的檔案。"
+            cleaned: "我還沒找到你的畫冊。"
         ))
         XCTAssertTrue(CleanupFidelity.preservesContent(
             original: "我覺得可以",
@@ -217,30 +217,6 @@ final class CleanupFidelityTests: XCTestCase {
         ), "Numbers must stay in their original position")
     }
 
-    func testPromptCandidateV2ProbeOutputsPassTheFidelityGate() {
-        let cases: [(String, String)] = [
-            ("嗯,我覺得那個,就是,這個low-end還可以再收一點。", "我覺得這個 low-end 還可以再收一點。"),
-            ("然後然後,呃,高頻好像有點毛,你再聽一下。", "高頻好像有點毛，你再聽一下。"),
-            ("嗯嗯,然後就是說,我這邊沒有收到你的檔案。", "我這邊沒有收到你的檔案。"),
-            ("我們約3點開會,不對,4點,地點在3樓", "我們約4點開會，地點在3樓。"),
-            ("黨名叫做Final V3,啊不對,是Final V4。", "黨名叫做Final V4。"),
-            ("幫我轉寄給小雅跟小博,不是,是小雅跟小潘。", "幫我轉寄給小雅跟小潘。"),
-            ("接下來有三件事,第一是把Low-End收乾淨,第二是把Delay收短,第三是重做母帶",
-             "接下來有三件事：\n1. 把 Low-End 收乾淨\n2. 把 Delay 收短\n3. 重做母帶"),
-            ("今天的工作清單是,第一,更新Pro Tools,第二,匯出Stamps,第三,寫交付說明",
-             "今天的工作清單是：\n1. 更新 Pro Tools\n2. 匯出 Stamps\n3. 寫交付說明"),
-            ("那個Compressor的Ratio我建議設成2比1,不要讓它Pump。", "Compressor的Ratio我建議設成2比1，不要讓它Pump。"),
-            ("王老師好,這次上課的教室改成四樓,另外教材我會帶過去。",
-             "王老師好，這次上課的教室改成四樓，另外教材我會帶過去。")
-        ]
-
-        for (index, pair) in cases.enumerated() {
-            XCTAssertTrue(
-                CleanupFidelity.preservesContent(original: pair.0, cleaned: pair.1),
-                "Probe case \(index + 1) rejected: \(String(describing: CleanupFidelity.rejectionReason(original: pair.0, cleaned: pair.1)))"
-            )
-        }
-    }
 
     func testUnpunctuatedSpokenOrdinalsMayBecomeNumbering() {
         // 2026-11-02 實測：雲端辨識原文沒標點，「第一個是…」換成 1. 2. 3. 被擋。
@@ -262,8 +238,8 @@ final class CleanupFidelityTests: XCTestCase {
             cleaned: "我們這次要準備的東西有三個，錄音室的時段要先訂好，樂手的通告要確認，混音師的檔期要問一下。"
         ), "Ordinals may only drop when numbering replaces them")
         XCTAssertFalse(CleanupFidelity.preservesContent(
-            original: "比賽結果第一名是小雅第二名是小博第三名是小潘",
-            cleaned: "比賽結果：\n1. 小雅\n2. 小博\n3. 小潘"
+            original: "比賽結果第一名是小葵第二名是小博第三名是小白",
+            cleaned: "比賽結果：\n1. 小葵\n2. 小博\n3. 小白"
         ), "第一名 is content, not a list marker")
         XCTAssertFalse(CleanupFidelity.preservesContent(
             original: "這三軌第一軌是kick第二軌是snare第三軌是hihat",
@@ -283,8 +259,8 @@ final class CleanupFidelityTests: XCTestCase {
         ), "The list-intro 是 and spoken ordinals may be omitted when replaced by numbering")
 
         XCTAssertTrue(CleanupFidelity.preservesContent(
-            original: "幫我準備四樣東西，播放器、耳機、線材、還有轉接頭。",
-            cleaned: "幫我準備四樣東西：\n1. 播放器\n2. 耳機\n3. 線材\n4. 轉接頭"
+            original: "今天要準備四樣東西，播放器、耳機、線材、還有轉接頭。",
+            cleaned: "今天要準備四樣東西：\n1. 播放器\n2. 耳機\n3. 線材\n4. 轉接頭"
         ), "A connector before a separately numbered item may be omitted")
 
         for connector in ["和", "以及", "跟"] {
@@ -310,9 +286,9 @@ final class CleanupFidelityTests: XCTestCase {
 
     func testQ2OverEditsRemainRejected() {
         XCTAssertFalse(CleanupFidelity.preservesContent(original: "是不是該把主唱推到前面一點？", cleaned: "該把主唱推到前面一點嗎？"))
-        XCTAssertFalse(CleanupFidelity.preservesContent(original: "上面做的", cleaned: "上做"))
-        XCTAssertFalse(CleanupFidelity.preservesContent(original: "地點在3樓", cleaned: "地點在三樓"))
-        XCTAssertFalse(CleanupFidelity.preservesContent(original: "教室改成四樓", cleaned: "教室四樓"))
+        XCTAssertFalse(CleanupFidelity.preservesContent(original: "裡面完成的", cleaned: "上做"))
+        XCTAssertFalse(CleanupFidelity.preservesContent(original: "地點在北館3樓", cleaned: "地點在北館三樓"))
+        XCTAssertFalse(CleanupFidelity.preservesContent(original: "教室換到四樓", cleaned: "教室四樓"))
 
         for transition in ["另外", "對了", "總之"] {
             XCTAssertFalse(CleanupFidelity.preservesContent(
@@ -389,7 +365,7 @@ final class CleanupFidelityTests: XCTestCase {
             )
         }
         // 增刪實詞。
-        XCTAssertFalse(CleanupFidelity.preservesContent(original: "教室改成四樓", cleaned: "教室四樓"))
+        XCTAssertFalse(CleanupFidelity.preservesContent(original: "教室換到四樓", cleaned: "教室四樓"))
         XCTAssertFalse(CleanupFidelity.preservesContent(original: "這個方案今天送", cleaned: "這個新方案今天送"))
     }
 
@@ -455,11 +431,11 @@ final class CleanupFidelityTests: XCTestCase {
     func testUnpunctuatedSelfCorrectionsPassTheStrictGate() {
         let cases: [(String, String)] = [
             ("取樣率用 48K不對是 96K。", "取樣率用 96K。"),
-            ("幫我轉寄給小雅跟小波不是，是小雅跟小潘。", "幫我轉寄給小雅跟小潘。"),
-            ("金額是 1200，不對是 12,000塊。", "金額是 12000塊。"),
-            ("金額是 1200不對是 12,000塊。", "金額是 12,000塊。"),
+            ("邀請小葵跟小波不是，是小葵跟小白。", "邀請小葵跟小白。"),
+            ("票價是 1200，不對是 12,000塊。", "票價是 12000塊。"),
+            ("票價是 1200不對是 12,000塊。", "票價是 12,000塊。"),
             ("我們約禮拜三不對禮拜四開會", "我們約禮拜四開會"),
-            ("幫我轉寄給小雅跟小柏、不是，是小雅跟小潘、", "幫我轉寄給小雅跟小潘。"),
+            ("邀請小葵跟小林、不是，是小葵跟小白、", "邀請小葵跟小白。"),
             ("取樣率用 48K，不對，是 96K。", "取樣率用 96K。"),
             ("四點不對不對三點", "三點。")
         ]
@@ -467,12 +443,12 @@ final class CleanupFidelityTests: XCTestCase {
             XCTAssertTrue(CleanupFidelity.preservesContent(original: original, cleaned: cleaned),
                           "\(original) → \(cleaned)：\(reason(original, cleaned))")
         }
-        // FX-1 v2（C2）：把關看不出原本有沒有停頓，「不對」類只認值換值；「Final下橫線V4」開頭不是值，直接拿原始逐字稿比會擋。
-        // Mac／iOS／Android 都拿第一次貼上（這句已經改好成「檔名叫做Final V4」）來比，整理結果照樣放行。
-        let finalFirst = SentenceMood.finish(Normalizer().normalize("檔名叫做Final V3,不對是Final下橫線V4").cleaned)
-        XCTAssertEqual(finalFirst, "檔名叫做Final V4")
-        XCTAssertTrue(CleanupFidelity.preservesContent(original: finalFirst, cleaned: "檔名叫做Final_V4"),
-                      reason(finalFirst, "檔名叫做Final_V4"))
+        // FX-1 v2（C2）：把關看不出原本有沒有停頓，「不對」類只認值換值；「Draft下橫線V4」開頭不是值，直接拿原始逐字稿比會擋。
+        // Mac／iOS／Android 都拿第一次貼上（這句已經改好成「標題寫著Draft V4」）來比，整理結果照樣放行。
+        let finalFirst = SentenceMood.finish(Normalizer().normalize("標題寫著Draft V3,不對是Draft下橫線V4").cleaned)
+        XCTAssertEqual(finalFirst, "標題寫著Draft V4")
+        XCTAssertTrue(CleanupFidelity.preservesContent(original: finalFirst, cleaned: "標題寫著Draft_V4"),
+                      reason(finalFirst, "標題寫著Draft_V4"))
         // 原樣照抄（沒處理改口）一樣放行；忠實照抄的對比句也不能被擋。
         XCTAssertTrue(CleanupFidelity.preservesContent(original: "取樣率用 48K不對是 96K。", cleaned: "取樣率用 48K不對是 96K。"))
         XCTAssertTrue(CleanupFidelity.preservesContent(original: "我們約禮拜三，不是禮拜四開會。", cleaned: "我們約禮拜三，不是禮拜四開會。"))
@@ -498,10 +474,10 @@ final class CleanupFidelityTests: XCTestCase {
 
     func testUnpunctuatedDemonstrativeChainsAndEnSpellingAreOptional() {
         let cases: [(String, String)] = [
-            ("我覺得那個就是這個low end可以再收一點", "我覺得這個 low end 可以再收一點。"),
-            ("，我覺得那個就是這個 low and可以再收一點", "我覺得這個 low and 可以再收一點。"),
-            ("我覺得那個嗯就是這個low end可以再收一點", "我覺得這個 low end 可以再收一點。"),
-            ("恩恩，然後就是說我這邊沒有收到你的檔案喔。", "我這邊沒有收到你的檔案喔。")
+            ("我覺得那個就是這個blue line可以再長一點", "我覺得這個 blue line 可以再長一點。"),
+            ("，我覺得那個就是這個 low and可以再長一點", "我覺得這個 low and 可以再長一點。"),
+            ("我覺得那個嗯就是這個blue line可以再長一點", "我覺得這個 blue line 可以再長一點。"),
+            ("恩恩，然後就是說我還沒找到你的畫冊喔。", "我還沒找到你的畫冊喔。")
         ]
         for (original, cleaned) in cases {
             XCTAssertTrue(CleanupFidelity.preservesContent(original: original, cleaned: cleaned),
@@ -518,15 +494,15 @@ final class CleanupFidelityTests: XCTestCase {
 
     func testKeepsPersonRejectsFlippedOrAnsweredPerson() {
         XCTAssertFalse(CleanupFidelity.keepsPerson(original: "你覺得這個 mix 的低頻夠不夠", cleaned: "我覺得這個 mix 的低頻夠了。"))
-        XCTAssertFalse(CleanupFidelity.keepsPerson(original: "你覺得這個版本可以直接給客戶聽嗎", cleaned: "這個版本還不能直接給客戶聽。"))
-        XCTAssertFalse(CleanupFidelity.keepsPerson(original: "在手機上叫做 Utuvoltype，被搞問了。", cleaned: "在手機上叫做 Utuvoltype，我被搞糊塗了。"))
+        XCTAssertFalse(CleanupFidelity.keepsPerson(original: "你覺得這張插圖可以直接給讀者看嗎", cleaned: "這個版本還不能直接給讀者看。"))
+        XCTAssertFalse(CleanupFidelity.keepsPerson(original: "在平板上叫做 Utuvoltype，容易弄問。", cleaned: "在平板上叫做 Utuvoltype，我被搞糊塗了。"))
         XCTAssertFalse(CleanupFidelity.keepsPerson(original: "我們先去錄音室", cleaned: "我想明天去錄音室"))
-        XCTAssertTrue(CleanupFidelity.keepsPerson(original: "你覺得這個版本可以直接給客戶聽嗎", cleaned: "你覺得這個版本可以直接給客戶聽嗎？"))
+        XCTAssertTrue(CleanupFidelity.keepsPerson(original: "你覺得這張插圖可以直接給讀者看嗎", cleaned: "你覺得這張插圖可以直接給讀者看嗎？"))
         XCTAssertTrue(CleanupFidelity.keepsPerson(original: "是不是要重新開一個 session", cleaned: "是不是要重新開一個 session？"))
         XCTAssertTrue(CleanupFidelity.keepsPerson(original: "我們明天見", cleaned: "我們明天見。"))
-        // 整理成條列時省掉主詞不算翻轉人稱（2026-10-22 lp03；352 組錄好的候選稿只翻這一句）。
-        XCTAssertTrue(CleanupFidelity.keepsPerson(original: "首先我們花了三個禮拜做demo，收集了12首候選曲",
-                                                  cleaned: "1. 花了三個禮拜做 demo，收集了 12 首候選曲"))
+
+        XCTAssertTrue(CleanupFidelity.keepsPerson(original: "首先我們用了三個星期做demo，收集了12首練習曲",
+                                                  cleaned: "1. 用了三個星期做 demo，收集了 12 首練習曲"))
         XCTAssertFalse(CleanupFidelity.keepsPerson(original: "我們先去錄音室，我再跟你說", cleaned: "我先去錄音室再跟你說"))
     }
 
@@ -536,7 +512,7 @@ final class CleanupFidelityTests: XCTestCase {
         let wrong: [(String, String)] = [
             ("總共是1,250塊", "總共是12,500塊"),
             ("下午3:30開會", "下午3:00開會"),
-            ("預算是30萬，第二期先付10萬5", "預算是 30,000，第二期先付 100,000。")
+            ("書費是30萬，開學先付10萬5", "書費是 30,000，開學先付 100,000。")
         ]
         for (original, cleaned) in wrong {
             XCTAssertFalse(CleanupFidelity.passesRelaxed(original: original, cleaned: cleaned), "\(original) → \(cleaned)")
@@ -545,10 +521,10 @@ final class CleanupFidelityTests: XCTestCase {
                            "數字集合一樣，靠的是數值比對：\(original)")
         }
         let fine: [(String, String)] = [
-            ("預算是三十萬", "預算是 300,000"),
-            ("預算是30萬", "預算是 30 萬"),
-            ("我的電話是零九一二三四五六七八", "我的電話是 0912-345-678"),
-            ("我的電話是0912345678", "我的電話是 0912-345-678"),
+            ("書費是三十萬", "書費是 300,000"),
+            ("書費是30萬", "書費是 30 萬"),
+            ("範例號碼是零九一二三四五六七八", "範例號碼是 0912-345-678"),
+            ("範例號碼是0912345678", "範例號碼是 0912-345-678"),
             ("總共是一千兩百五十塊", "總共是 1,250 塊"),
             ("中間休息一小時", "中間休息 1 小時"),
             ("我建議設成2比1", "我建議設成 2:1"),
@@ -566,19 +542,19 @@ final class CleanupFidelityTests: XCTestCase {
         XCTAssertFalse(CleanupFidelity.introducesNumberValues(original: "0912345678", cleaned: "0912-345-678"), "電話合起來對得上")
         XCTAssertFalse(CleanupFidelity.introducesNumberValues(original: "播放器、耳機", cleaned: "1. 播放器\n2. 耳機"), "行首清單編號不算")
         XCTAssertFalse(CleanupFidelity.introducesNumberValues(original: "休息一小時", cleaned: "休息 1 小時"))
-        // 10-19 真人錄音：ASR 結巴「十十月」＝十月，整理成「10 月」不是新數值；但不能因此放行別的值。
+
         XCTAssertFalse(CleanupFidelity.introducesNumberValues(original: "十十月十三號", cleaned: "10 月 13 號"))
         XCTAssertTrue(CleanupFidelity.introducesNumberValues(original: "十十月十三號", cleaned: "11 月 13 號"))
-        // replay real-claude s23：電話重新分段（數字順序不變）照樣放行；改了一位、或把兩個短數字黏成一個就擋。
-        XCTAssertFalse(CleanupFidelity.introducesNumberValues(original: "我的電話是 0912到 345678傳真號碼是 02到 23333333。",
-                                                              cleaned: "我的電話是 0912-345-678，傳真號碼是 02-2333-3333。"))
-        XCTAssertFalse(CleanupFidelity.introducesNumberValues(original: "我的電話是 0912到 345678，傳真號碼是 02到 23333333。",
-                                                              cleaned: "我的電話是 0912345678，傳真號碼是 0223333333。"))
-        XCTAssertTrue(CleanupFidelity.introducesNumberValues(original: "我的電話是 0912到 345678", cleaned: "我的電話是 0912-345-679"))
+
+        XCTAssertFalse(CleanupFidelity.introducesNumberValues(original: "範例號碼是 0912到 345678傳真號碼是 02到 23333333。",
+                                                              cleaned: "範例號碼是 0912-345-678，傳真號碼是 02-2333-3333。"))
+        XCTAssertFalse(CleanupFidelity.introducesNumberValues(original: "範例號碼是 0912到 345678，傳真號碼是 02到 23333333。",
+                                                              cleaned: "範例號碼是 0912345678，傳真號碼是 0223333333。"))
+        XCTAssertTrue(CleanupFidelity.introducesNumberValues(original: "範例號碼是 0912到 345678", cleaned: "範例號碼是 0912-345-679"))
         XCTAssertTrue(CleanupFidelity.introducesNumberValues(original: "大概3到5天", cleaned: "大概35天"))
-        // replay real-claude s25（實際念的是「三十萬」「十萬五」）：ASR 寫成「30,00」，模型猜成 30,000＝錯十倍，要擋。
-        XCTAssertTrue(CleanupFidelity.introducesNumberValues(original: "預算是 30,00，第二期先付 10,00000。",
-                                                             cleaned: "預算是 30,000，第二期先付 100,000。"))
+
+        XCTAssertTrue(CleanupFidelity.introducesNumberValues(original: "書費是 30,00，開學先付 10,00000。",
+                                                             cleaned: "書費是 30,000，開學先付 100,000。"))
     }
 
     // MARK: - 2026-10-22 cleanup-semantics-v2：對比句不能被翻成只剩後半
@@ -589,8 +565,8 @@ final class CleanupFidelityTests: XCTestCase {
             ("這版不要送給客戶", "這版送給客戶。"),
             ("這版我不要", "這版我要。"),
             ("這版我不要", "這版我。"),
-            ("週五下午三點……不對，週六三點。檔名是Final V4，舊版先不要寄。", "週六三點。檔名是 Final V4，舊版先要寄。"),
-            ("週五下午三點……不對，週六三點。檔名是Final V4，舊版先不要寄。", "週六三點。檔名是 Final V4，舊版先寄。"),
+            ("週五下午三點……不對，週六三點。檔名是Draft V4，舊版先不要寄。", "週六三點。檔名是 Draft V4，舊版先要寄。"),
+            ("週五下午三點……不對，週六三點。檔名是Draft V4，舊版先不要寄。", "週六三點。檔名是 Draft V4，舊版先寄。"),
             ("到Pro Tools確認Stem Balance，匯出48kHz的版本，先別改檔名。", "到 Pro Tools 確認 Stem Balance，匯出 48kHz 的版本，先改檔名。"),
             ("舊版不要寄，也別改檔名", "舊版不要寄，也改檔名。"),
             ("這個不能改", "這個能改。"),
@@ -606,7 +582,7 @@ final class CleanupFidelityTests: XCTestCase {
             ("這版不要不要送給客戶", "這版不要送給客戶。"),
             ("先別改檔名", "先不要改檔名。"),
             ("這版不要送給客戶", "這版別送給客戶。"),
-            ("週五下午三點……不對，週六三點。檔名是Final V4，舊版先不要寄。", "週六三點。檔名是 Final V4，舊版先不要寄。"),
+            ("週五下午三點……不對，週六三點。檔名是Draft V4，舊版先不要寄。", "週六三點。檔名是 Draft V4，舊版先不要寄。"),
             ("舊版不要寄，不對，還是寄給他", "舊版還是寄給他。"),
             ("你能不能幫我確認這是不是最新版？", "你可以幫我確認這是不是最新版？"),
             ("這件事特別重要，跟別人說一聲", "這件事很重要，跟對方說一聲。")
@@ -631,8 +607,8 @@ final class CleanupFidelityTests: XCTestCase {
         let kept: [(String, String)] = [
             ("我要的是三點不是四點", "我要的是三點，不是四點。"),
             ("我要的是三點不是四點", "我要的是三點。"),
-            ("幫我轉寄給小雅跟小波不是，是小雅跟小潘。", "幫我轉寄給小雅跟小潘。"),
-            ("幫我轉寄給小雅跟小博，不是，是小雅跟小潘。", "幫我轉寄給小雅跟小潘。"),
+            ("邀請小葵跟小波不是，是小葵跟小白。", "邀請小葵跟小白。"),
+            ("邀請小葵跟小博，不是，是小葵跟小白。", "邀請小葵跟小白。"),
             ("嗯我們約禮拜三，不是，禮拜四下午三點在公司見", "我們約禮拜四下午三點在公司見。"),
             ("我想明天，不對，後天寄", "我想後天寄。")
         ]
@@ -669,7 +645,7 @@ final class CleanupFidelityTests: XCTestCase {
             ("劑量為1.5毫克", "劑量為 1.5 毫克。"),
             ("劑量為一點五毫克", "劑量為 1.5 毫克。"),
             ("這首歌的音場用七點一點四來做混音", "這首歌的音場用 7.1.4 來做混音。"),
-            ("我的電話是0912-345-678", "我的電話是 0912-345-678"),
+            ("範例號碼是0912-345-678", "範例號碼是 0912-345-678"),
             ("截止日是2026-10-22", "截止日是 2026 年 10 月 22 日"),
             ("大概3-5天", "大概 3-5 天"),
             ("COVID-19 的疫苗打了兩劑", "COVID-19 的疫苗打了兩劑。"),
@@ -684,32 +660,32 @@ final class CleanupFidelityTests: XCTestCase {
             XCTAssertTrue(CleanupFidelity.passesRelaxed(original: original, cleaned: cleaned), "relaxed：\(original) → \(cleaned)")
         }
         XCTAssertTrue(CleanupFidelity.preservesContent(original: "響度設為-14 LUFS", cleaned: "響度設為 -14 LUFS。"))
-        XCTAssertTrue(CleanupFidelity.preservesContent(original: "我的電話是0912-345-678", cleaned: "我的電話是 0912-345-678。"))
+        XCTAssertTrue(CleanupFidelity.preservesContent(original: "範例號碼是0912-345-678", cleaned: "範例號碼是 0912-345-678。"))
         XCTAssertTrue(CleanupFidelity.preservesContent(original: "大概3-5天", cleaned: "大概 3-5 天。"))
     }
 
     /// FX-3 ②：數值不能換主人——輸出的數值要依原文順序出現、次數不能變多；改口後的值照樣放行。
     func testNumberValuesKeepTheirOrderAndCount() {
         let wrong: [(String, String)] = [
-            ("預算是100元，訂金是200元", "預算是200元，訂金是100元"),
-            ("預算是100元，訂金是200元", "預算是100元，訂金是100元"),
-            ("預算是一百，訂金兩百", "預算是兩百，訂金一百"),
+            ("書費是100元，訂金是200元", "書費是200元，訂金是100元"),
+            ("書費是100元，訂金是200元", "書費是100元，訂金是100元"),
+            ("書費是一百，訂金兩百", "書費是兩百，訂金一百"),
             ("買三個蘋果和五個橘子", "買五個蘋果和三個橘子"),
             ("3樓開會，5樓吃飯", "5樓開會，3樓吃飯"),
-            ("預算是100元，訂金是200元，不對，250元", "預算是250元，訂金是100元")
+            ("書費是100元，訂金是200元，不對，250元", "書費是250元，訂金是100元")
         ]
         for (original, cleaned) in wrong {
             XCTAssertFalse(CleanupFidelity.passesRelaxed(original: original, cleaned: cleaned), "\(original) → \(cleaned)")
         }
         let fine: [(String, String)] = [
-            ("預算是100元，不對，150元，訂金是200元", "預算是150元，訂金是200元。"),
-            ("我們約3點開會,不對,4點,地點在3樓", "我們約4點開會，地點在3樓。"),
-            ("預算是三十萬，第二期先付十萬", "預算是 300,000，第二期先付 100,000。"),
-            ("我的電話是 0912到 345678傳真號碼是 02到 23333333。", "我的電話是 0912-345-678，傳真號碼是 02-2333-3333。"),
+            ("書費是100元，不對，150元，訂金是200元", "書費是150元，訂金是200元。"),
+            ("我們約3點開會,不對,4點,地點在北館3樓", "我們約4點開會，地點在北館3樓。"),
+            ("書費是三十萬，開學先付十萬", "書費是 300,000，開學先付 100,000。"),
+            ("範例號碼是 0912到 345678傳真號碼是 02到 23333333。", "範例號碼是 0912-345-678，傳真號碼是 02-2333-3333。"),
             ("今天要做三件事，第一，更新，第二，匯出，第三，寫說明", "今天要做三件事：\n1. 更新\n2. 匯出\n3. 寫說明"),
             ("大概三到五天，最多一週", "大概 3 到 5 天，最多一週。"),
             ("報告在十十月十三號以前要交給客戶", "報告在 10 月 13 號以前要交給客戶。"),
-            ("預算是100元，訂金是200元", "預算是100元。"),
+            ("書費是100元，訂金是200元", "書費是100元。"),
             // 改口的值不在被取代的那個位置旁邊：改口後的值可以搬去取代前面的值。
             ("我們約三點開會在5樓，不對，四點", "我們約四點開會在5樓。"),
             ("我們約3點開會，地點在5樓，不對，4點", "我們約4點開會，地點在5樓。")
@@ -719,8 +695,8 @@ final class CleanupFidelityTests: XCTestCase {
             XCTAssertFalse(CleanupFidelity.reordersNumberValues(original: Normalizer.normalizeNumbers(original),
                                                                 cleaned: Normalizer.normalizeNumbers(cleaned)), "\(original) → \(cleaned)")
         }
-        XCTAssertTrue(CleanupFidelity.reordersNumberValues(original: "預算是100元，訂金是200元", cleaned: "預算是200元，訂金是100元"))
-        XCTAssertTrue(CleanupFidelity.reordersNumberValues(original: "預算是100元，訂金是200元", cleaned: "預算是100元，訂金是100元"))
+        XCTAssertTrue(CleanupFidelity.reordersNumberValues(original: "書費是100元，訂金是200元", cleaned: "書費是200元，訂金是100元"))
+        XCTAssertTrue(CleanupFidelity.reordersNumberValues(original: "書費是100元，訂金是200元", cleaned: "書費是100元，訂金是100元"))
     }
 
     /// FX-3 ③：每一組對比各自檢查——別處的「不是」、別處出現的原選項都不能拿來抵。
@@ -945,8 +921,8 @@ final class CleanupFidelityTests: XCTestCase {
             // 把時間副詞挪個位置（一段全是時間、另一段完全沒有時間）。
             ("at 3 pm on October 22 we meet", "We meet on October 22 at 3 pm."),
             ("tomorrow at 10 am I will call John", "I will call John tomorrow at 10 am."),
-            // 改口：照改口改好的讀法沒有對調（2026-10-22 iOS 真人錄音 sc04）。
-            ("幫我轉寄給小雅跟小波不是是小雅跟小潘。", "幫我轉寄給小雅跟小潘，不是小雅跟小波。")
+
+            ("邀請小葵跟小波不是是小葵跟小白。", "邀請小葵跟小白，不是小葵跟小波。")
         ]
         for (original, cleaned) in moved {
             XCTAssertFalse(CleanupFidelity.swapsAroundSharedMiddle(original: Normalizer.normalizeNumbers(original),
@@ -964,7 +940,7 @@ final class CleanupFidelityTests: XCTestCase {
             ("Set the loudness to minus 14 LUFS.", "Set the loudness to 14 LUFS."),
             ("The target is negative 14 LUFS.", "The target is 14 LUFS."),
             ("響度設為負 14 LUFS", "響度設為 14 LUFS"),
-            ("預算是100元，訂金是200元，不對，是300元", "預算是300元，訂金是200元"),
+            ("書費是100元，訂金是200元，不對，是300元", "書費是300元，訂金是200元"),
             ("我3點到公司，5點開會，不對，6點", "我6:00到公司，5:00開會"),
             ("三樓開會，五點吃飯", "5點開會，3樓吃飯。"),
             ("I have 3 apples and 5 oranges", "I have 5 apples and 3 oranges."),

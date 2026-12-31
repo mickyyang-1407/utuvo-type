@@ -7,19 +7,19 @@ import XCTest
 final class FormatRulesTests: XCTestCase {
     /// GoldenExportTests 會把這些丟進整條 normalize 管線、匯出給 Kotlin 逐條比對。
     static let goldenInputs = [
-        "預算是30萬，第二期先付10萬5",
-        "預算是 30 萬，第二期先付 10 萬 5000 塊",
-        "AIFC，二十四bit，離散的九十六kHz",
+        "書費是30萬，開學先付10萬5",
+        "書費是 30 萬，開學先付 10 萬 5000 塊",
+        "AIFC，二十四bit，輸出為九十六kHz",
         "響度對齊到負十四 LUFS，True Peak 負一 dBTP",
         "取樣率用九十六K",
         "唯一 K 歌的地方",
         "總共是1250 塊",
-        "Utuvo Type,在手機上面叫做Utuvo Type,被搞混了",
+        "Utuvo Type,在平板上面叫做Utuvo Type,容易弄混",
         "重開一個Session?",
         "響度對齊到 -14 LUFS,\n第二個問題",
-        "我的電話是零九一二三四五六七八，市話0223333333",
-        "金額是一萬二，不對，是一萬兩千塊。",
-        "金額是一萬二，不對，一萬五",
+        "範例號碼是零九一二三四五六七八，市話0223333333",
+        "票價是一萬二，不對，是一萬兩千塊。",
+        "票價是一萬二，不對，一萬五",
     ]
 
     // MARK: - cleanup-format-1(a)：阿拉伯數字＋萬／億 → 完整數值
@@ -37,7 +37,7 @@ final class FormatRulesTests: XCTestCase {
             ("3億", "300,000,000"),
             ("2億5", "250,000,000"),
             ("3億5000萬", "350,000,000"),
-            ("預算是30萬，第二期先付10萬5", "預算是300,000，第二期先付105,000"),
+            ("書費是30萬，開學先付10萬5", "書費是300,000，開學先付105,000"),
         ]
         for (input, expected) in cases { XCTAssertEqual(Normalizer.normalizeNumbers(input), expected, input) }
     }
@@ -71,7 +71,7 @@ final class FormatRulesTests: XCTestCase {
             ("四十八點一 kHz", "48.1 kHz"),
             ("負一 dBTP", "-1 dBTP"),
             ("三百二十 kbps", "320 kbps"),
-            ("AIFC，二十四bit，離散的九十六kHz", "AIFC，24bit，離散的96kHz"),
+            ("AIFC，二十四bit，輸出為九十六kHz", "AIFC，24bit，輸出為96kHz"),
             ("響度對齊到負十四 LUFS", "響度對齊到-14 LUFS"),
         ]
         for (input, expected) in cases { XCTAssertEqual(Normalizer.normalizeNumbers(input), expected, input) }
@@ -137,7 +137,7 @@ final class FormatRulesTests: XCTestCase {
             ("0912 345 678", "0912-345-678"),
             ("0223333333", "02-2333-3333"),
             ("02-23333333", "02-2333-3333"),
-            ("我的電話是0912345678，市話0223333333", "我的電話是0912-345-678，市話02-2333-3333"),
+            ("範例號碼是0912345678，市話0223333333", "範例號碼是0912-345-678，市話02-2333-3333"),
         ]
         for (input, expected) in cases { XCTAssertEqual(Normalizer.normalizeNumbers(input), expected, input) }
     }
@@ -150,20 +150,20 @@ final class FormatRulesTests: XCTestCase {
 
     /// 兩個閘門兩邊都跑 normalizeNumbers：LLM 把電話排成 0912-345-678 不能再被嚴格閘門整段擋掉。
     func testStrictGateAcceptsFormattedPhone() {
-        XCTAssertNil(CleanupFidelity.rejectionReason(original: "我的電話是0912345678", cleaned: "我的電話是 0912-345-678"))
-        XCTAssertNil(CleanupFidelity.rejectionReason(original: "我的電話是零九一二三四五六七八", cleaned: "我的電話是 0912-345-678"))
+        XCTAssertNil(CleanupFidelity.rejectionReason(original: "範例號碼是0912345678", cleaned: "範例號碼是 0912-345-678"))
+        XCTAssertNil(CleanupFidelity.rejectionReason(original: "範例號碼是零九一二三四五六七八", cleaned: "範例號碼是 0912-345-678"))
         XCTAssertNil(CleanupFidelity.rejectionReason(original: "電話0912-345678", cleaned: "電話 0912-345-678"))
         XCTAssertNil(CleanupFidelity.rejectionReason(original: "市話02-23333333", cleaned: "市話 02-2333-3333"))
         // 真的改了號碼還是要擋
-        XCTAssertNotNil(CleanupFidelity.rejectionReason(original: "我的電話是0912345678", cleaned: "我的電話是 0912-345-679"))
+        XCTAssertNotNil(CleanupFidelity.rejectionReason(original: "範例號碼是0912345678", cleaned: "範例號碼是 0912-345-679"))
     }
 
     // MARK: - cleanup-semantics-2：改口裡的 萬／億 數字
 
     func testCorrectionWithWanKeepsSingleAmount() {
-        XCTAssertEqual(Normalizer.applySelfCorrection("金額是一萬二，不對，是一萬兩千塊。"), "金額是一萬兩千塊。")
-        XCTAssertEqual(Normalizer().normalize("金額是一萬二，不對，是一萬兩千塊。").cleaned, "金額是12,000塊。")
-        XCTAssertEqual(Normalizer().normalize("金額是一萬二，不對，一萬五").cleaned, "金額是15,000")
+        XCTAssertEqual(Normalizer.applySelfCorrection("票價是一萬二，不對，是一萬兩千塊。"), "票價是一萬兩千塊。")
+        XCTAssertEqual(Normalizer().normalize("票價是一萬二，不對，是一萬兩千塊。").cleaned, "票價是12,000塊。")
+        XCTAssertEqual(Normalizer().normalize("票價是一萬二，不對，一萬五").cleaned, "票價是15,000")
         XCTAssertEqual(Normalizer.applySelfCorrection("三億，不對，四億"), "四億")
         XCTAssertEqual(Normalizer.applySelfCorrection("一億二，不對，一億五"), "一億五")
     }
@@ -172,7 +172,7 @@ final class FormatRulesTests: XCTestCase {
         XCTAssertEqual(Normalizer.applySelfCorrection("一千二，不對，一千五"), "一千五")
         XCTAssertEqual(Normalizer.applySelfCorrection("三十萬，不對，三十五萬"), "三十五萬")
         XCTAssertEqual(Normalizer.applySelfCorrection("兩萬，不對，三萬"), "三萬")
-        XCTAssertEqual(Normalizer.applySelfCorrection("金額是12000,不對,是12000塊。"), "金額是12000塊。")
+        XCTAssertEqual(Normalizer.applySelfCorrection("票價是12000,不對,是12000塊。"), "票價是12000塊。")
         XCTAssertEqual(Normalizer.applySelfCorrection("我覺得一萬塊不對"), "我覺得一萬塊不對")
     }
 }

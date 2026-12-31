@@ -4,7 +4,7 @@
 {"id": "mixed-01", "category": "mixed-zh-en", "transcript": "幫我訂一間 near Tokyo Station 的飯店。", "expected": "幫我訂一間 near Tokyo Station 的飯店。", "assertions": ["english-preserved", "punct-zh-tw"]}
 {"id": "mixed-02", "category": "mixed-zh-en", "transcript": "今天 sprint 進度大概完成八成。", "expected": "今天 sprint 進度大概完成八成。", "assertions": ["english-preserved", "no-translate"]}
 {"id": "mixed-03", "category": "mixed-zh-en", "transcript": "把 README 裡的 install 步驟翻成繁中。", "expected": "把 README 裡的 install 步驟翻成繁中。", "assertions": ["english-preserved"]}
-{"id": "noun-01", "category": "proper-noun", "transcript": "我們楊敏奇老師今天會到台藝大。", "expected": "我們楊敏奇老師今天會到台藝大。", "assertions": ["proper-noun-preserved"]}
+{"id": "noun-01", "category": "proper-noun", "transcript": "陳小晴同學明天要去圖書館。", "expected": "陳小晴同學明天要去圖書館。", "assertions": ["proper-noun-preserved"]}
 {"id": "noun-02", "category": "proper-noun", "transcript": "這台 Dolby Atmos 的監聽喇叭要送回原廠。", "expected": "這台 Dolby Atmos 的監聽喇叭要送回原廠。", "assertions": ["brand-preserved", "english-preserved"]}
 {"id": "noun-03", "category": "proper-noun", "transcript": "我下週二會去北藝大跟台藝大。", "expected": "我下週二會去北藝大跟台藝大。", "assertions": ["proper-noun-preserved"]}
 {"id": "corr-01", "category": "self-correction", "transcript": "明天不是週一，是週二開會。", "expected": "明天週二開會。", "assertions": ["self-correction-applied"]}

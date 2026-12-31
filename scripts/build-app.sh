@@ -38,7 +38,7 @@ cp "$REPO_ROOT/runtime/requirements.txt" "$REPO_ROOT/runtime/utuvo-type-asr" \
    "$REPO_ROOT/runtime/utuvo-type-asr.py" "$REPO_ROOT/runtime/utuvo-type-asr-server.py" \
    "$REPO_ROOT/runtime/utuvo-type-editor.py" "$ENGINE/runtime/"
 chmod +x "$ENGINE/scripts/bootstrap-runtime.sh" "$ENGINE/runtime/utuvo-type-asr" "$ENGINE/runtime/"*.py
-# 內建 Python（2026-09-24 Micky 核准）：沒有 Python 3.10+ 的 Mac 原本要從 GitHub 下載 25 MB，
+# 內建 Python（2026-09-24 使用者 核准）：沒有 Python 3.10+ 的 Mac 原本要從 GitHub 下載 25 MB，
 # 實測兩次各約 2.5 與 10 分鐘（家庭測試者截圖就卡在這）。改成把官方 install_only 壓縮檔原封不動放進 App，
 # 安裝時驗 SHA-256 後解壓——內容與原本從 GitHub 下載的一模一樣。版本固定，換版要一起改這三行。
 PY_TARBALL="cpython-3.12.14-20260901-aarch64-apple-darwin-install_only.tar.gz"
@@ -63,7 +63,9 @@ xcrun actool "$REPO_ROOT/assets/branding/AppIcon.icon" --compile "$ICON_TMP" --p
   --minimum-deployment-target 14.0 --app-icon AppIcon \
   --output-partial-info-plist "$ICON_TMP/partial.plist" --output-format human-readable-text >/dev/null
 test -s "$ICON_TMP/Assets.car" && test -s "$ICON_TMP/AppIcon.icns"
-cp "$ICON_TMP/Assets.car" "$ICON_TMP/AppIcon.icns" "$APP/Contents/Resources/"
+cp "$ICON_TMP/Assets.car" "$APP/Contents/Resources/"
+# actool 產的 .icns 只到 256 點；macOS 14、15 用品牌正本那份。
+cp "$REPO_ROOT/assets/branding/UTUVOType.icns" "$APP/Contents/Resources/AppIcon.icns"
 rm -rf "$ICON_TMP"
 cp "$REPO_ROOT/assets/branding/utuvo-type-logo.png" "$APP/Contents/Resources/utuvo-type-logo.png"
 chmod +x "$APP/Contents/MacOS/utuvo-type"

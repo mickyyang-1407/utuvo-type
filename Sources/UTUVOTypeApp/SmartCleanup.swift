@@ -167,7 +167,7 @@ enum SmartCleanup {
     // MARK: - 整理
 
     /// 「精簡」風格的指示：Typeless 會把口語濃縮成簡單的書面句
-    /// （11-14 Micky：「我們的都還是會把我所講的話包含錯字與助詞無意義的字全部寫出來」）。
+    /// （11-14 使用者：「我們的都還是會把我所講的話包含錯字與助詞無意義的字全部寫出來」）。
     static let conciseListRule = "- 講步驟、流程或幾個重點（「第一、第二」「首先、接著、另外、最後」），或一口氣列三樣以上的東西時，整理成編號清單：引言一行、以冒號結尾，每項一行（1. 2. 3.）寫成簡短的重點；結尾的總結（「總之…」）另起一行，不編號。"
     static let conciseParagraphRule = "- 講步驟或幾個重點時不要改成清單，在換話題處分段（空一行）。"
     static let conciseInstructions = """
@@ -190,8 +190,8 @@ enum SmartCleanup {
     - 加入原文沒有的事實、意見或結論；把問句改成答案；翻譯成別的語言；寫成生硬公文腔。
 
     範例：
-    逐字稿：你能不能幫我確認一下那個檔案是不是最新版
-    整理：你能不能幫我確認一下檔案是不是最新版？
+    逐字稿：你能不能幫忙查查那個書單是不是最新的
+    整理：你能不能幫忙查查書單是不是最新的？
     逐字稿：嗯，等一下我想一下喔，就是明天那個簡報，我覺得那個封面太擠了，就是資訊太多有點太擠，看能不能稍微簡化一點
     整理：明天的簡報封面資訊太多、有點太擠，看能不能簡化一點。
     逐字稿：原本約週二晚上七點開會，喔不對，改週四晚上八點好了，然後舊的行事曆邀請先不要取消
@@ -246,8 +246,8 @@ enum SmartCleanup {
     - 改數字、日期、金額、時間的值。
 
     範例：
-    逐字稿：嗯，我覺得那個，就是，這個 low end 還可以再收一點。
-    整理：我覺得這個 low end 還可以再收一點。
+    逐字稿：嗯，我覺得那個，就是，這個 blue line 還可以再長一點。
+    整理：我覺得這個 blue line 還可以再長一點。
     逐字稿：今天要做三件事，第一，更新 Pro Tools，第二，匯出 stems，第三，寫交付說明。
     整理：今天要做三件事：
     1. 更新 Pro Tools
@@ -297,6 +297,11 @@ enum SmartCleanup {
         StrictCleanupSession.shared.session.dataTask(with: request).resume()
     }
 
+    struct CleanupResult: Sendable, Equatable {
+        let text: String?
+        let failoverEligibleFailure: Bool
+    }
+
     /// 整理；回 nil＝不替換（沒設定、失敗、逾時、沒通過把關）。
     /// 用「deadline + 競態」保證總預算；cancelled work 不會再寫進 caller。
     static func clean(_ text: String,
@@ -306,6 +311,26 @@ enum SmartCleanup {
                       log: CleanupLogSink? = nil,
                       now: @escaping @Sendable () -> Date = Date.init,
                       totalDeadline: TimeInterval? = nil) async -> String? {
+        await cleanResult(
+            text,
+            config: config,
+            transport: transport,
+            credentialLookup: credentialLookup,
+            log: log,
+            now: now,
+            totalDeadline: totalDeadline
+        ).text
+    }
+
+    /// 與 `clean` 相同，但保留「是否屬於可觸發備援的主服務失敗（如401/403/408/429/5xx/逾時/網路錯誤）」。
+    static func cleanResult(_ text: String,
+                            config: CleanupConfig,
+                            transport: CleanupTransport = StrictCleanupSession.shared,
+                            credentialLookup: @escaping @Sendable (SmartCleanup.Provider) -> String = { key(for: $0) },
+                            fallbackSettingLookup: (@Sendable () async -> String)? = nil,
+                            log: CleanupLogSink? = nil,
+                            now: @escaping @Sendable () -> Date = Date.init,
+                            totalDeadline: TimeInterval? = nil) async -> CleanupResult {
         let sink: CleanupLogSink = log ?? SmartCleanupLog.shared
         let mapped = SmartCleanup.Provider(rawValue: config.provider.rawValue) ?? .gemini
         let start = now()
@@ -315,7 +340,7 @@ enum SmartCleanup {
               !trimmed.isEmpty else {
             sink.record(outcome: "skipped:notEligible", start: start,
                         provider: config.provider.rawValue, input: text, output: nil)
-            return nil
+            return CleanupResult(text: nil, failoverEligibleFailure: false)
         }
         let traditional = config.language.hasPrefix("zh-TW")
         let totalBudget = totalDeadline ?? cleanupTimeout(for: text)
@@ -354,45 +379,47 @@ enum SmartCleanup {
             try Task.checkCancellation()
             sink.record(outcome: "ok", start: start,
                         provider: config.provider.rawValue, input: text, output: out)
-            return out
+            return CleanupResult(text: out, failoverEligibleFailure: false)
         } catch {
-            if !Task.isCancelled,
-               shouldAttemptFailover(for: error),
-               let backup = resolveBackupProvider(primary: mapped,
-                                                   fallbackSetting: config.fallbackProvider,
-                                                   credentialLookup: credentialLookup) {
-                let remaining = deadline.timeIntervalSince(now())
-                let allowGrace = totalDeadline == nil || totalDeadline! >= 1.0
-                let isFastFailure: Bool = {
-                    if case Failure.timeout = error { return false }
-                    return true
-                }()
-                let backupDeadline: Date? = remaining >= 1.5
-                    ? deadline
-                    : (allowGrace && isFastFailure
-                       ? now().addingTimeInterval(min(4.0, max(1.5, totalBudget)))
-                       : nil)
-                if let backupDeadline {
-                    do {
-                        let out = try await runProvider(backup, until: backupDeadline)
-                        try Task.checkCancellation()
-                        sink.record(outcome: "ok:fallback(\(backup.rawValue))", start: start,
-                                    provider: backup.rawValue, input: text, output: out)
-                        return out
-                    } catch {
-                        sink.record(outcome: "\(error)", start: start,
-                                    provider: backup.rawValue, input: text, output: nil)
-                        return nil
+            let failoverEligible = !Task.isCancelled && isFailoverEligibleError(error)
+            if failoverEligible {
+                let liveFallbackSetting = await (fallbackSettingLookup?() ?? config.fallbackProvider)
+                if let backup = resolveBackupProvider(primary: mapped,
+                                                      fallbackSetting: liveFallbackSetting,
+                                                      credentialLookup: credentialLookup) {
+                    let remaining = deadline.timeIntervalSince(now())
+                    let allowGrace = totalDeadline == nil || totalDeadline! >= 1.0
+                    let isFastFailure: Bool = {
+                        if case Failure.timeout = error { return false }
+                        return true
+                    }()
+                    let backupDeadline: Date? = remaining >= 1.5
+                        ? deadline
+                        : (allowGrace && isFastFailure
+                           ? now().addingTimeInterval(min(4.0, max(1.5, totalBudget)))
+                           : nil)
+                    if let backupDeadline {
+                        do {
+                            let out = try await runProvider(backup, until: backupDeadline)
+                            try Task.checkCancellation()
+                            sink.record(outcome: "ok:fallback(\(backup.rawValue))", start: start,
+                                        provider: backup.rawValue, input: text, output: out)
+                            return CleanupResult(text: out, failoverEligibleFailure: false)
+                        } catch {
+                            sink.record(outcome: "\(error)", start: start,
+                                        provider: backup.rawValue, input: text, output: nil)
+                            return CleanupResult(text: nil, failoverEligibleFailure: failoverEligible)
+                        }
                     }
                 }
             }
             sink.record(outcome: "\(error)", start: start,
                         provider: config.provider.rawValue, input: text, output: nil)
-            return nil
+            return CleanupResult(text: nil, failoverEligibleFailure: failoverEligible)
         }
     }
 
-    private static func shouldAttemptFailover(for error: Error) -> Bool {
+    static func isFailoverEligibleError(_ error: Error) -> Bool {
         switch error {
         case Failure.http(let code):
             return CloudFailoverPolicy.shouldFailover(httpStatus: code)
@@ -709,7 +736,7 @@ struct CleanupConfig: Sendable, Equatable {
     var presetInstruction: String = ""
 }
 
-/// 雲端整理風格（2026-11-14 Micky：iOS／Android 之後「Mac 也改成精簡」）。
+/// 雲端整理風格（2026-11-14 使用者：iOS／Android 之後「Mac 也改成精簡」）。
 enum CleanupStyle: String, CaseIterable, Sendable {
     /// 像 Typeless：濃縮、重組、條列、修錯字；所有雲端服務都用寬鬆把關。
     case concise

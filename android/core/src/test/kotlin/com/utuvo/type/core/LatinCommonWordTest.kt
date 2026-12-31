@@ -77,7 +77,7 @@ class LatinCommonWordTest {
         val on = set("personal+aiTwAudio")
         assertEquals("更新 Pro Tools", LatinNameFixer.fix("更新 Protus", on))
         assertEquals("我用 Dolby Atmos 混", LatinNameFixer.fix("我用 Dolbe Edmos 混", on))
-        assertEquals("我在 DAMI music 上班", LatinNameFixer.fix("我在 Darmy Music 上班", on))
+        assertEquals("我在 DOMI music 上班", LatinNameFixer.fix("我在 Dormy Music 上班", on))
         assertEquals("用 UTUVO Type 打字", LatinNameFixer.fix("用 Utuvo Type 打字", on))
         assertEquals("這首要做 Spatial Audio 版本", LatinNameFixer.fix("這首要做 Special Audio 版本", on))
         assertEquals("我在測試 Gemini 的東西", LatinNameFixer.fix("我在測試 Gemeni 的東西", on))

@@ -1,21 +1,20 @@
 import XCTest
 @testable import UTUVOTypeCore
 
-/// 語料來自 Micky 手機上的整理紀錄（2026-09-20 17:18–23:26 實機）與 09-19 回報，不是我編的。
+/// 合成詞表涵蓋拼字、大小寫及連寫辨識。
 final class LatinNameFixerTests: XCTestCase {
-    /// 詞庫包「AI 與科技」的詞＋他個人字典會有的幾個。
+    /// 詞庫包「AI 與科技」的詞＋合成的個人詞。
     private let terms = [
         "Gemini", "ChatGPT", "OpenAI", "GPT", "Claude", "Claude Code", "Anthropic", "Perplexity", "Copilot",
         "GitHub", "Cursor", "Codex", "Midjourney", "DeepSeek", "Qwen", "Llama", "Grok", "Kimi", "MiniMax", "GLM",
         "Typeless", "Chatterfly", "Notion", "Figma", "Slack", "Telegram", "LINE", "Threads", "Instagram",
         "NVIDIA", "TSMC", "Apple", "Tesla", "Android", "Pixel", "prompt", "session", "Tonmeister", "Dolby Atmos",
-        "Dominik", "Tsubasa", "Schmalfuss"
+        "Kelviro", "Nasuko", "Branvell"
     ]
 
     private func fix(_ s: String) -> String { LatinNameFixer.fix(s, terms: terms) }
 
-    func testRealMisrecognitionsFromPhone() {
-        // 17:18 那一段：「AppleNVidia，Tesla OpenAIChatGPT。，grook。clote coate，clotecoateGLMKimi。minimax」
+    func testRecognitionVariants() {
         XCTAssertEqual(fix("AppleNVidia"), "Apple NVIDIA")
         XCTAssertEqual(fix("OpenAIChatGPT"), "OpenAI ChatGPT")
         XCTAssertEqual(fix("grook"), "Grok")
@@ -63,11 +62,11 @@ final class LatinNameFixerTests: XCTestCase {
         XCTAssertEqual(fix("apple 的股價"), "apple 的股價")
     }
 
-    /// 2026-09-20 實機那一整句（智慧整理紀錄 17:18），一次驗完整條：分開講的、黏在一起的、大小寫。
+    /// 混合品牌清單，一次驗完整條：分開講的、黏在一起的、大小寫。
     func testFullRealSentence() {
         let terms = self.terms + ["Google", "Microsoft", "Meta"]
-        let input = "一樣測試看看 AI的公司名稱。AppleNVidia，Tesla OpenAIChatGPT。，grook。clote coate，clotecoateGLMKimi。minimax"
-        let expected = "一樣測試看看 AI的公司名稱。Apple NVIDIA，Tesla OpenAI ChatGPT。，Grok。Claude Code，Claude Code GLM Kimi。MiniMax"
+        let input = "請依序搜尋以下品牌。minimax。clote coate，clotecoateGLMKimi。grook。AppleNVidia，Tesla OpenAIChatGPT。"
+        let expected = "請依序搜尋以下品牌。MiniMax。Claude Code，Claude Code GLM Kimi。Grok。Apple NVIDIA，Tesla OpenAI ChatGPT。"
         XCTAssertEqual(LatinNameFixer.fix(input, terms: terms), expected)
     }
 

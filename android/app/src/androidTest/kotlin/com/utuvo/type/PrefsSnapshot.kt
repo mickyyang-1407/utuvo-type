@@ -2,7 +2,7 @@ package com.utuvo.type
 
 import android.content.Context
 
-/** 手機上是 Micky 真的在用的鍵盤：測試前整份存下、測試後原樣寫回（含同步時間），不留痕跡。 */
+/** 手機上是日常使用的鍵盤：測試前整份存下、測試後原樣寫回（含同步時間），不留痕跡。 */
 class PrefsSnapshot(private val c: Context, private val name: String) {
     private val saved: Map<String, *> = c.getSharedPreferences(name, Context.MODE_PRIVATE).all.toMap()
 

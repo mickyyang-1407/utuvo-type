@@ -18,6 +18,12 @@ struct TextPipeline: Sendable {
             localeIdentifier: language, latinTerms: latinTerms))
     }
 
+    /// 清完的字接著要交給雲端（翻譯、改寫的指示）時用這個：拼字修正不拿系統詞彙當比對目標。
+    static func beforeSending(language: String) -> TextPipeline {
+        TextPipeline(latinTerms: VocabularyPacks.latinTermsForFixer(for: .cloud),
+                     language: language, variant: LanguageVariantStore.currentVariant(language: language))
+    }
+
     static func regional(_ text: String, taiwan: Bool,
                          normalize: (String, Bool) -> String = { text, tw in tw ? TraditionalFixer.shared.fix(text) : text }) -> String {
         let converted = normalize(text, taiwan)

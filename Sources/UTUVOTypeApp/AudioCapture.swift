@@ -644,22 +644,29 @@ final class AudioCaptureSession: @unchecked Sendable {
     }
 
     private func startOnDeviceSpeechIfAvailable(languageIdentifier: String) {
-        let recognizer = SFSpeechRecognizer(locale: Locale(identifier: languageIdentifier))
-        guard let recognizer, recognizer.supportsOnDeviceRecognition else { return }
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: languageIdentifier)) else { return }
+        Self.startSpeechPreview(supportsOnDeviceRecognition: recognizer.supportsOnDeviceRecognition, hints: speechHints) { request in
+            speechRecognizer = recognizer
+            speechRequest = request
+            speechTask = recognizer.recognitionTask(with: request) { [weak self] result, _ in
+                guard let self, let result else { return }
+                let text = result.bestTranscription.formattedString
+                self.lock.lock()
+                self.speechText = text
+                let callback = self.onPartial
+                self.lock.unlock()
+                if !text.isEmpty { callback?(text) }
+            }
+        }
+    }
+
+    static func startSpeechPreview(supportsOnDeviceRecognition: Bool, hints: [String],
+                                   submit: (SFSpeechAudioBufferRecognitionRequest) -> Void) {
+        guard supportsOnDeviceRecognition else { return }
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.requiresOnDeviceRecognition = true
-        Self.applySpeechHints(speechHints, to: request)
-        speechRecognizer = recognizer
-        speechRequest = request
-        speechTask = recognizer.recognitionTask(with: request) { [weak self] result, _ in
-            guard let self, let result else { return }
-            let text = result.bestTranscription.formattedString
-            self.lock.lock()
-            self.speechText = text
-            let callback = self.onPartial
-            self.lock.unlock()
-            if !text.isEmpty { callback?(text) }
-        }
+        applySpeechHints(hints, to: request)
+        submit(request)
     }
 
     /// 提示詞照順序取前 `speechHintLimit` 條（空字串、重複的不送）。

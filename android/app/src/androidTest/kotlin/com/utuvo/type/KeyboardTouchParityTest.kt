@@ -1,6 +1,8 @@
 package com.utuvo.type
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -68,6 +70,120 @@ class KeyboardTouchParityTest {
                 View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY)
             )
             parent.layout(0, 0, 1080, 1000)
+        }
+    }
+
+    @Test fun bloomRespondsToVoiceAndReturnsToRest() {
+        inst.runOnMainSync {
+            var now = 1000L
+            val flower = OrbView(app) { now }
+            flower.layout(0, 0, 224, 224)
+            fun render(): IntArray {
+                val bitmap = Bitmap.createBitmap(224, 224, Bitmap.Config.ARGB_8888)
+                flower.draw(Canvas(bitmap))
+                val pixels = IntArray(224 * 224)
+                bitmap.getPixels(pixels, 0, 224, 0, 0, 224, 224)
+                bitmap.recycle()
+                return pixels
+            }
+            val idle = render()
+            assertTrue(idle.any { it != 0 })
+            flower.listening = true
+            try {
+                val quiet = render()
+                flower.receiveLevel(1f)
+                // Drive the actual view through several frames before comparing pixel areas.
+                var loud = quiet
+                repeat(5) {
+                    now += 20
+                    loud = render()
+                }
+                // Even with system animations disabled, the glow follows input level.
+                fun coverage(frame: IntArray) = frame.sumOf { (it ushr 24).toLong() }
+                assertTrue(coverage(quiet) > 0)
+                fun warm(frame: IntArray) = frame.count {
+                    android.graphics.Color.red(it) > 220 && android.graphics.Color.green(it) < 210 &&
+                        android.graphics.Color.alpha(it) > 60
+                }
+                assertEquals(0, warm(idle))
+                assertEquals(0, warm(loud))
+                assertTrue(coverage(loud) > coverage(quiet))
+                if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                    fun paleBlue(frame: IntArray) = frame.count {
+                        android.graphics.Color.alpha(it) == 255 && android.graphics.Color.blue(it) > 230 &&
+                            android.graphics.Color.green(it) > 190
+                    }
+                    assertTrue(paleBlue(loud) > paleBlue(quiet))
+                    assertTrue(loud.count { (it ushr 24) == 255 } > quiet.count { (it ushr 24) == 255 })
+                }
+                // Missing callbacks must not leave the flower stuck fully open.
+                repeat(30) { now += 40; render() }
+                assertTrue(quiet.contentEquals(render()))
+            } finally {
+                flower.listening = false
+            }
+            assertTrue(idle.contentEquals(render()))
+        }
+    }
+
+    @Test fun compactVoiceKeepsAllSideKeysInside() {
+        show(KeyboardView.Surface.VOICE)
+        inst.runOnMainSync {
+            val voice = kb.getChildAt(0) as ViewGroup
+            val density = app.resources.displayMetrics.density
+            assertEquals((232 * density).toInt(), voice.height)
+            for (label in listOf("EN", "繁", "简", "☺︎", app.getString(R.string.voice_marks), "⌫", app.getString(R.string.key_space), "return")) {
+                val button = requireNotNull(key(label))
+                val bounds = android.graphics.Rect()
+                button.getDrawingRect(bounds)
+                voice.offsetDescendantRectToMyCoords(button, bounds)
+                assertTrue(bounds.height() >= (48 * density).toInt())
+                assertTrue(bounds.left >= 0 && bounds.right <= voice.width)
+                assertTrue(bounds.top >= 0 && bounds.bottom <= (188 * density).toInt())
+            }
+        }
+    }
+
+    @Test fun emojiPagesAndMarkWidthsPreserveHeightAndActions() {
+        inst.runOnMainSync {
+            val h = kb.getChildAt(0).height
+            tap(keyOrFail("☺︎"))
+            relayout()
+            assertEquals(h, kb.getChildAt(kb.childCount - 1).height)
+            val labels = app.resources.getStringArray(R.array.voice_emoji_categories)
+            labels.forEachIndexed { index, label ->
+                tap(requireNotNull(findByDesc(kb, label)))
+                val page = VoiceSymbols.emoji[index]
+                assertEquals(14, page.size)
+                for (emoji in page) assertNotNull(key(emoji))
+                tap(keyOrFail(page.last()))
+                assertEquals("insert:" + page.last(), rec.events.last())
+            }
+            tap(keyOrFail("✕"))
+            relayout()
+            tap(keyOrFail(app.getString(R.string.key_space)))
+            assertEquals("space", rec.events.last())
+            kb.setDictationLanguage(DictationLanguage.TRADITIONAL_CHINESE)
+            tap(keyOrFail(app.getString(R.string.voice_marks)))
+            relayout()
+            assertEquals(h, kb.getChildAt(kb.childCount - 1).height)
+            assertTrue(!keyOrFail(app.getString(R.string.voice_replace)).isEnabled)
+            tap(keyOrFail(app.getString(R.string.voice_half)))
+            tap(keyOrFail("@"))
+            assertEquals("insert:@", rec.events.last())
+            assertNotNull(key("☺︎"))
+        }
+    }
+
+    @Test fun closingOrSwitchingSurfaceDoesNotLeaveAnEmojiOverlay() {
+        inst.runOnMainSync {
+            kb.setEnabledTyping(emptyList())
+            relayout()
+            tap(keyOrFail("☺︎"))
+            kb.show(KeyboardView.Surface.EN, false)
+            assertNull(key("😀"))
+            kb.show(KeyboardView.Surface.VOICE, false)
+            assertNotNull(key("☺︎"))
         }
     }
 

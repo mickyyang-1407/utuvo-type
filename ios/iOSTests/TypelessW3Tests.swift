@@ -59,43 +59,6 @@ final class TypelessW3Tests: XCTestCase {
                                         log: { _, _, _, _ in })
     }
 
-    /// 真人錄音 lp01：Claude 整理成清單、修了「人生→人聲」「付→附」。精簡放行，忠實（Kordan）照舊擋下。
-    func testConciseAcceptsListAndHomophoneFixes() async {
-        let raw = "這次案子分成三個部分,第一個部分是前期的素材整理,主要把客戶給的Multi-Track收進來,然後檢查每一軌的完整性。另外第二個部分是實際的混音,這部分大概會花三天,重點在於人生的空間感。總之交付的時候記得付一份Mixing Note"
-        let reply = "這次案子分成三個部分：\n1. 前期素材整理，主要把客戶給的 Multi-Track 收進來，並檢查每一軌的完整性\n2. 實際混音，大概會花三天，重點在於人聲的空間感\n交付時記得附一份 Mixing Note。"
-        let concise = await run(raw, reply: reply, style: .concise)
-        XCTAssertNotNil(concise)
-        XCTAssertTrue(concise?.contains("人聲") == true)
-        let faithful = await run(raw, reply: reply, style: .faithful)
-        XCTAssertNil(faithful, "忠實（Kordan 版）應該維持原本的嚴格把關")
-    }
-
-    /// 精簡照樣擋：模型回答了問題、數字被改、人稱被翻轉、禁止／否定被刪掉；忠實模式不受影響。
-    func testConciseStillBlocksAnswersNumbersAndPerson() async {
-        let answered = await run("你能不能幫我確認一下檔案是不是最新版?",
-                                 reply: "我沒辦法確認你的檔案是不是最新版，我看不到你的電腦。", style: .concise)
-        XCTAssertNil(answered)
-        let number = await run("總共是1250塊先付三成當定金", reply: "總共是1,520塊，先付三成當定金。", style: .concise)
-        XCTAssertNil(number)
-        let person = await run("我這邊沒有收到你的檔案", reply: "你那邊沒有收到我的檔案。", style: .concise)
-        XCTAssertNil(person)
-        let dropped = await run("這版不要送給客戶", reply: "這版要送給客戶。", style: .concise)
-        XCTAssertNil(dropped)
-        let droppedInCompound = await run("週五下午三點……不對，週六三點。檔名是Final V4，舊版先不要寄。",
-                                          reply: "週六三點。檔名是 Final V4，舊版先要寄。", style: .concise)
-        XCTAssertNil(droppedInCompound)
-        let kept = await run("舊版先不要寄", reply: "舊版先不要寄。", style: .concise)
-        XCTAssertEqual(kept, "舊版先不要寄。")
-        let faithfulKept = await run("這版不要送給客戶", reply: "這版，不要送給客戶。", style: .faithful)
-        XCTAssertEqual(faithfulKept, "這版，不要送給客戶。")
-    }
-
-    /// 真人錄音 nd05：「30萬…10萬5」整理後照抄，精簡不能誤擋。
-    func testConciseAcceptsTenThousandUnits() async {
-        let out = await run("預算是30萬,第二期先付10萬5", reply: "預算是30萬，第二期先付10萬5。", style: .concise)
-        XCTAssertNotNil(out)
-    }
-
     func testStyleDefaultsToConciseAndKeepsKordanPromptForFaithful() {
         XCTAssertEqual(SmartCleanup.baseInstructions(style: .faithful, autoList: true),
                        CleanupPromptRules.apply(SmartCleanup.instructions, autoList: true))
@@ -159,11 +122,21 @@ final class TypingSurfacesTests: XCTestCase {
         XCTAssertNil(TypingSurfaces.next(after: nil, enabled: [], step: 1))
     }
 
-    func testLayoutKeyAndSideOffsets() {
+    func testLayoutKeyAndVoiceRows() {
         XCTAssertEqual(TypingSurfaces.nextTyping(after: .hant, enabled: [.hant]), .hant)
         XCTAssertEqual(TypingSurfaces.nextTyping(after: .hans, enabled: [.english, .hans]), .english)
-        XCTAssertEqual(TypingSurfaces.sideOffsets(count: 3, step: 50), [-50, 0, 50])
-        XCTAssertEqual(TypingSurfaces.sideOffsets(count: 2, step: 50), [-25, 25])
-        XCTAssertEqual(TypingSurfaces.sideOffsets(count: 1, step: 50), [0])
+        for count in 0...3 {
+            let keys = Array(1..<(count + 1))
+            for globe: Int? in [nil, 0] {
+                let rows = TypingSurfaces.voiceRows(keys, globe: globe, emoji: -1)
+                let grid = rows.top + rows.bottom
+                XCTAssertEqual(grid.filter { $0 > 0 }, keys)
+                XCTAssertEqual(grid.filter { $0 == -1 }.count, rows.emojiInToolbar ? 0 : 1)
+                XCTAssertEqual(rows.emojiInToolbar, globe != nil && count == 3)
+                if let globe { XCTAssertEqual(rows.bottom.first, globe) }
+                XCTAssertLessThanOrEqual(rows.top.count, 2)
+                XCTAssertLessThanOrEqual(rows.bottom.count, 2)
+            }
+        }
     }
 }

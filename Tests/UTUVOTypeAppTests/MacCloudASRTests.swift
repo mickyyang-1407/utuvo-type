@@ -160,3 +160,40 @@ final class MacCloudASRTests: XCTestCase {
         XCTAssertTrue(AppPreferences(isolation: context).cloudASREnabled)
     }
 }
+
+extension MacCloudASRTests {
+    func testResumingSpeechInvalidatesOnlyOnePauseIncludingAcrossPacketBoundaries() {
+        var detector = MacCloudASR.PauseDetector()
+        let phrase = pcm(seconds: 0, voice: 1, quietTail: 0.5)
+        XCTAssertTrue(detector.feed(phrase))
+        XCTAssertFalse(detector.feed(Data(repeating: 0, count: 42)))
+        XCTAssertFalse(detector.resumed)
+        XCTAssertFalse(detector.feed(Data([0, 20])))
+        XCTAssertTrue(detector.resumed)
+        XCTAssertFalse(detector.feed(Data([0, 20])))
+        XCTAssertFalse(detector.resumed)
+        XCTAssertTrue(detector.feed(phrase))
+        XCTAssertEqual(detector.triggers, 2)
+    }
+
+    func testResumeInSamePacketDoesNotSpendAPauseRequest() {
+        var detector = MacCloudASR.PauseDetector()
+        let phrase = pcm(seconds: 0, voice: 1, quietTail: 0.5)
+        XCTAssertFalse(detector.feed(phrase + Data([0, 20])))
+        XCTAssertEqual(detector.triggers, 0)
+        XCTAssertTrue(detector.feed(phrase))
+    }
+
+    func testCancelledSpeculationNeverUploads() async {
+        let transport = groq("不應送出")
+        let audio = pcm()
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await MacCloudASR.transcribe(pcm16: audio, language: "zh-TW", hotwords: [],
+                outputScript: .traditional, key: "fake", transport: transport)
+        }
+        let outcome = await task.value
+        XCTAssertEqual(outcome, .skipped("cancelled"))
+        XCTAssertNil(transport.lastRequest)
+    }
+}

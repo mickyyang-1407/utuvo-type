@@ -15,12 +15,15 @@ final class SpeedBenchTests: XCTestCase {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["UTUVO_BENCH"] == "1", "benchmark only")
     }
 
-    private var sampleURL: URL {
-        Bundle(for: Self.self).url(forResource: "zhtw-sample", withExtension: "wav")!
+    private func clip(_ name: String) throws -> URL {
+        guard let url = Bundle(for: Self.self).url(forResource: name, withExtension: "wav") else {
+            throw XCTSkip("測速需自行加入測試音檔 \(name).wav")
+        }
+        return url
     }
 
     private func loadBuffers(format: AVAudioFormat?) throws -> (buffers: [AVAudioPCMBuffer], seconds: Double) {
-        let file = try AVAudioFile(forReading: sampleURL)
+        let file = try AVAudioFile(forReading: clip("zhtw-sample"))
         let src = file.processingFormat
         let total = AVAudioFrameCount(file.length)
         let whole = AVAudioPCMBuffer(pcmFormat: src, frameCapacity: total)!
@@ -152,7 +155,7 @@ final class SpeedBenchTests: XCTestCase {
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "zh-TW")), recognizer.isAvailable else {
             print("BENCH punct SF unavailable"); return
         }
-        let file = try AVAudioFile(forReading: Bundle(for: Self.self).url(forResource: "zhtw-long", withExtension: "wav")!)
+        let file = try AVAudioFile(forReading: clip("zhtw-long"))
         let whole = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))!
         try file.read(into: whole)
         let chunk = AVAudioFrameCount(file.processingFormat.sampleRate * 0.064)   // 約等於 1024 frame @16k

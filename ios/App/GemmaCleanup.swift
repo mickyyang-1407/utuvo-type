@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 import LiteRTLM
 
-/// 沒有 Apple Intelligence 的 iPhone：手機上的智慧整理（Gemma 4 E2B，LiteRT-LM，Apache 2.0）。2026-10-11 Micky 核准。
+/// 沒有 Apple Intelligence 的 iPhone：手機上的智慧整理（Gemma 4 E2B，LiteRT-LM，Apache 2.0）。2026-10-11 核准。
 ///
 /// - 選配下載約 2.5 GB（像「高準確度辨識」），下載完驗 SHA-256；第一次在這支手機上「準備」（寫約 0.8 GB 權重快取）成功後才給整理用。
 /// - 一律用 CPU：鍵盤聽寫時主 app 在背景，iOS 不准背景用 GPU（LocalQwenASR 09-24 實機 abort 過）。

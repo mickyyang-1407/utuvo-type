@@ -4,11 +4,11 @@ import Foundation
 /// 當主服務遇到 401/403/408/429/5xx 或傳輸逾時／斷線時，依設定挑選下一個有有效金鑰的備援服務；
 /// 若是把關拒收（`rejected`）或使用者取消（`cancelled`），絕不改換其他模型重試。
 public enum CloudFailoverPolicy {
-    /// 自動備援順序（依 2026 實測表現排序）：Claude → OpenAI → Gemini → Groq → 百鍊。
-    public static let defaultOrder: [String] = ["claude", "openai", "gemini", "groq", "dashscope"]
+    /// 自動備援順序（依 2026 實測表現與 Google 首選策略排序）：Gemini → Claude → OpenAI → Groq → 百鍊。
+    public static let defaultOrder: [String] = ["gemini", "claude", "openai", "groq", "dashscope"]
 
-    /// 雲端辨識自動備援順序：OpenAI → Gemini → Groq。
-    public static let defaultASROrder: [String] = ["openai", "gemini", "groq"]
+    /// 雲端辨識自動備援順序（Google 首選）：Gemini → Groq → OpenAI。
+    public static let defaultASROrder: [String] = ["gemini", "groq", "openai"]
 
     public static func shouldFailover(httpStatus: Int) -> Bool {
         httpStatus == 401
@@ -58,7 +58,11 @@ public enum CloudFailoverPolicy {
             primary: primary,
             fallbackSetting: fallbackSetting,
             order: defaultASROrder,
-            hasKey: hasKey
+            // Both Gemini recognition modes share one credential.
+            hasKey: { candidate in
+                if primary == "gemini-transcribe" && candidate == "gemini" { return false }
+                return hasKey(candidate)
+            }
         )
     }
 }

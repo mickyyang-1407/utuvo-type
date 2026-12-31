@@ -131,11 +131,11 @@ final class ChunkedASRTests: XCTestCase {
         XCTAssertEqual(ChunkedASR.pauseMark(previous: "這次預算總共三百", next: "五十萬元"), "")
         XCTAssertEqual(ChunkedASR.pauseMark(previous: "這張專輯要付三百五十", next: "元"), "")
         XCTAssertEqual(ChunkedASR.pauseMark(previous: "我們約明天下午三點", next: "半在錄音室"), "")
-        XCTAssertEqual(ChunkedASR.pauseMark(previous: "我們這次的預算是三百萬", next: "記得先跟老闆確認"), "，")
+        XCTAssertEqual(ChunkedASR.pauseMark(previous: "我們這次的書費是三百萬", next: "記得先跟老闆確認"), "，")
         // 第二輪審查：「一點」＝一些、「公司」「一起」不是數字的後半。
         XCTAssertEqual(ChunkedASR.pauseMark(previous: "我今天會晚一點", next: "公司還有事情要處理"), "，")
-        XCTAssertEqual(ChunkedASR.pauseMark(previous: "這次預算是三百萬", next: "公司下週付款"), "，")
-        XCTAssertEqual(ChunkedASR.pauseMark(previous: "這次預算是三百萬", next: "一起去吃飯慶祝"), "，")
+        XCTAssertEqual(ChunkedASR.pauseMark(previous: "這次書費是三百萬", next: "公司下週付款"), "，")
+        XCTAssertEqual(ChunkedASR.pauseMark(previous: "這次書費是三百萬", next: "一起去吃飯慶祝"), "，")
         XCTAssertEqual(ChunkedASR.pauseMark(previous: "這次預算總共三百萬", next: "一千元要另外算"), "")
         // 第三輪審查：「一點」接「半」／數字是時間或小數；「分鐘」「次」「公里」是單位，「分別」不是。
         XCTAssertEqual(ChunkedASR.pauseMark(previous: "我們約明天下午一點", next: "半在錄音室"), "")
@@ -257,11 +257,13 @@ final class ChunkedASRTests: XCTestCase {
         return String(decoding: multipartField("prompt", in: body), as: UTF8.self)
     }
 
-    /// audio/wav 那一段的位元組數（整段送 vs 分段送的大小比較用）。
+    /// WAV 或 M4A 那一段的位元組數（整段送 vs 分段送的大小比較用）。
     private static func audioLength(of request: URLRequest) -> Int {
         guard let body = request.httpBody,
-              let marker = body.range(of: Data("Content-Type: audio/wav\r\n\r\n".utf8)) else { return -1 }
-        return body.distance(from: marker.upperBound, to: body.endIndex)
+              let marker = body.range(of: Data("Content-Type: audio/mp4\r\n\r\n".utf8))
+                ?? body.range(of: Data("Content-Type: audio/wav\r\n\r\n".utf8)),
+              let end = body[marker.upperBound...].range(of: Data("\r\n--".utf8)) else { return -1 }
+        return body.distance(from: marker.upperBound, to: end.lowerBound)
     }
 
     private static func multipartField(_ name: String, in body: Data) -> Data {
@@ -300,7 +302,7 @@ final class ChunkedASRTests: XCTestCase {
         XCTAssertTrue(fake.prompts[0].contains("UTUVO"), "每一段都帶同一份熱詞")
         XCTAssertTrue(fake.prompts[1].contains("今天天氣很好"), "第二段帶第一段的結果")
         XCTAssertTrue(fake.prompts[2].contains("我們去公園"))
-        XCTAssertTrue(fake.audioBytes.allSatisfy { $0 < 1_000_000 }, "每段都比整段小")
+        XCTAssertTrue(fake.audioBytes.allSatisfy { $0 > 0 && $0 < 1_000_000 }, "每段都比整段小")
     }
 
     /// T11：任一段失敗 → 整段用舊做法重送一次。
@@ -391,9 +393,10 @@ final class ChunkedASRTests: XCTestCase {
         await live.submit(fourSeconds(), sequence: 0)   // 429 → 降級
         await live.submit(fourSeconds(), sequence: 1)   // 這段已經排隊了，不該再送
         await live.submit(fourSeconds(), sequence: 2)
+        // submit only enqueues work. finish waits for the 429 and queued segments.
+        let text = try? await live.finish(last: nil, whole: fourSeconds(), log: noLog).get()
         let fellBack = await live.fellBack
         XCTAssertTrue(fellBack, "429 之後要降級")
-        let text = try? await live.finish(last: nil, whole: fourSeconds(), log: noLog).get()
         XCTAssertEqual(text, "整段重送")
         XCTAssertEqual(fake.index, 2, "只有第一段（429）＋整段重送；後面兩段沒送出來")
     }
@@ -410,5 +413,42 @@ final class ChunkedASRTests: XCTestCase {
         let text = try? await live.finish(last: nil, whole: fourSeconds(), log: noLog).get()
         XCTAssertEqual(text, "甲乙", "發號器保證依序送出")
         XCTAssertEqual(fake.prompts.count, 2)
+    }
+}
+extension ChunkedASRTests {
+    func testLiveSegmentCompressionAndShortTail() async {
+        for seconds in [4.0, 0.4] {
+            let samples = script([(seconds, true)])
+            let outcome = await ChunkedASR.transcribeSegment(samples, language: "zh-TW", hotwords: ["Pro Tools"],
+                provider: .groq, key: "fake", context: "第一段") { request in
+                let data = try XCTUnwrap(request.httpBody)
+                let type = seconds > 2 ? "audio/mp4" : "audio/wav"
+                XCTAssertNotNil(data.range(of: Data("Content-Type: \(type)".utf8)))
+                let size = ChunkedASRTests.audioLength(of: request)
+                XCTAssertGreaterThan(size, 0)
+                if seconds > 2 {
+                    XCTAssertNotNil(data.range(of: Data("ftyp".utf8)))
+                    XCTAssertLessThan(size, samples.count)
+                } else {
+                    XCTAssertEqual(size, 44 + samples.count * 2)
+                }
+                print("ASR segment \(seconds)s payload \(size) bytes, WAV \(44 + samples.count * 2)")
+                return (Data(#"{"text":"好的"}"#.utf8),
+                        HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+            }
+            guard case .ok("好的") = outcome else { return XCTFail("segment failed") }
+        }
+    }
+}
+
+extension ChunkedASRTests {
+    func testLiveWholeFallbackUsesExplicitBackupOnThrottle() async throws {
+        let fake = Fake(texts:["","","今天很開心"],status:[429,429,200])
+        let live = LiveCloudASR(provider: provider, key:"fixture",language:"zh-TW",hotwords:[],
+                                backups:[(.openai,"fixture-backup")],transport:responder(fake))
+        await live.submit(fourSeconds(),sequence:0)
+        let result = try await live.finish(last:nil, whole:fourSeconds(),log:noLog).get()
+        XCTAssertEqual(result,"今天很開心")
+        XCTAssertEqual(fake.index,3)
     }
 }

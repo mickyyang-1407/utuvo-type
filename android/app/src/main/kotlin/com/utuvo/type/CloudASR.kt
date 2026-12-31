@@ -17,8 +17,8 @@ import java.util.concurrent.TimeoutException
 /**
  * 雲端語音辨識（選配，使用者自備 key；對應 iOS `ios/App/CloudASR.swift`，2026-09-29 移植）。
  *
- * 鍵盤錄完音後，如果使用者自己開了「雲端辨識」而且在「智慧整理」頁存了 key，
- * 就把整段錄音（16 kHz 單聲道）用同一把 key 送到那家服務重新辨識，拿回來的文字取代系統的結果；
+ * 使用者開啟雲端辨識且有可用金鑰時，錄音中可能分段送出，也可能送整段（16 kHz單聲道）。
+ * 只用開始錄音時允許的服務，送出前再次檢查。
  * 任何失敗、逾時、太長、太短都用原本系統 SpeechRecognizer 的結果。
  *
  * 設計重點跟 iOS 一樣：所有請求建構集中在 `makeRequest`／`parse`，純函式、不打真網路，方便 JVM 測試。
@@ -40,46 +40,91 @@ object CloudASR {
 
     /** 使用者的開關。沒設過＝false（雲端辨識不預設開）。 */
     fun enabled(c: Context) = prefs(c).getBoolean(ENABLED_KEY, false)
-    fun setEnabled(c: Context, on: Boolean) = prefs(c).edit().putBoolean(ENABLED_KEY, on).apply()
+    fun setEnabled(c: Context, on: Boolean) {
+        if (enabled(c) != on) CloudConsent.change { prefs(c).edit().putBoolean(ENABLED_KEY, on).apply() }
+    }
+
+    /** 用 Gemini 辨識時改用專門聽寫的 Gemini Transcribe 1（2026-12-14 使用者：Google 首選預設開啟）。 */
+    const val GEMINI_TRANSCRIBE_KEY = "geminiTranscribe"
+    const val GEMINI_TRANSCRIBE_MODEL = "gemini-transcribe-1"
+    fun usesGeminiTranscribe(c: Context) = prefs(c).getBoolean(GEMINI_TRANSCRIBE_KEY, true)
+    fun setUsesGeminiTranscribe(c: Context, on: Boolean) {
+        if (usesGeminiTranscribe(c) != on) CloudConsent.change {
+            prefs(c).edit().putBoolean(GEMINI_TRANSCRIBE_KEY, on).apply()
+            geminiTranscribe = on
+        }
+    }
+    /** 上面那個設定的快取（送請求的地方拿不到 Context）；每次辨識前 [route] 都會更新。 */
+    @Volatile internal var geminiTranscribe = true
 
     /** 自訂 OpenAI 相容端點暫不支援雲端辨識。 */
     fun supports(p: SmartCleanup.Provider) = p != SmartCleanup.Provider.CUSTOM && p != SmartCleanup.Provider.CLAUDE
 
-    /** 雲端辨識用哪一家：整理選的能辨識就用它；不能（Claude、自訂）就找任何一把已存、能辨識的 key（同 iOS CloudASR.route）。 */
+    /** 能辨識語音的服務，照自動備援的順序。 */
+    private val speechOrder = listOf(SmartCleanup.Provider.GEMINI, SmartCleanup.Provider.GROQ,
+        SmartCleanup.Provider.OPENAI, SmartCleanup.Provider.DASHSCOPE)
+
     fun route(c: Context): Pair<SmartCleanup.Provider, String>? {
-        val selected = SmartCleanup.provider(c)
-        val order = listOf(selected) + listOf(SmartCleanup.Provider.GROQ, SmartCleanup.Provider.GEMINI,
-            SmartCleanup.Provider.DASHSCOPE, SmartCleanup.Provider.OPENAI).filter { it != selected }
-        for (p in order) {
-            if (!supports(p)) continue
-            val key = SmartCleanup.key(c, p)
-            if (!key.isNullOrEmpty()) return p to key
-        }
-        return null
+        geminiTranscribe = usesGeminiTranscribe(c)
+        return pickRoute(SmartCleanup.provider(c), SmartCleanup.fallbackProvider(c)) { SmartCleanup.key(c, it) }
+    }
+
+    /**
+     * 雲端辨識用哪一家（不碰 Context，測試直接驗）。
+     *
+     * 只送使用者選的那家。它沒有 key 或不能辨識（Claude、自訂）時，才看「自動備援切換」：關著就是 null，
+     * 停在手機端辨識；指定一家就只看那家；自動才照順序找（同 iOS `CloudASR.route`）。
+     */
+    internal fun pickRoute(selected: SmartCleanup.Provider, setting: String,
+                           keyOf: (SmartCleanup.Provider) -> String?): Pair<SmartCleanup.Provider, String>? {
+        if (supports(selected)) keyOf(selected)?.takeIf { it.isNotEmpty() }?.let { return selected to it }
+        return pickBackups(selected, selected, setting, keyOf).firstOrNull()
     }
 
     /** Returns backup ASR `(provider, key)` pairs according to `SmartCleanup.fallbackProvider(c)`. */
-    fun configuredBackups(c: Context, primary: SmartCleanup.Provider): List<Pair<SmartCleanup.Provider, String>> {
-        val setting = SmartCleanup.fallbackProvider(c)
-        if (setting == "off") return emptyList()
-        val order = listOf(
-            SmartCleanup.Provider.GROQ,
-            SmartCleanup.Provider.OPENAI,
-            SmartCleanup.Provider.GEMINI,
-            SmartCleanup.Provider.DASHSCOPE
-        )
-        return if (setting == "auto") {
-            order.filter { it != primary && supports(it) }
-                .mapNotNull { candidate ->
-                    val key = SmartCleanup.key(c, candidate)
-                    if (key.isNullOrEmpty()) null else candidate to key
-                }
-        } else {
-            val match = order.firstOrNull { it.id == setting && it != primary && supports(it) } ?: return emptyList()
-            val key = SmartCleanup.key(c, match)
-            if (key.isNullOrEmpty()) emptyList() else listOf(match to key)
-        }
+    fun configuredBackups(c: Context, primary: SmartCleanup.Provider): List<Pair<SmartCleanup.Provider, String>> =
+        pickBackups(SmartCleanup.provider(c), primary, SmartCleanup.fallbackProvider(c)) { SmartCleanup.key(c, it) }
+
+    /** 頂上來的備援（primary 不是使用者選的那家）就是最後一家，不再往下找第三家（同 iOS `configuredBackups`）。 */
+    internal fun pickBackups(selected: SmartCleanup.Provider, primary: SmartCleanup.Provider, setting: String,
+                             keyOf: (SmartCleanup.Provider) -> String?): List<Pair<SmartCleanup.Provider, String>> {
+        if (setting == "off" || primary != selected) return emptyList()
+        return speechOrder.filter { it != primary && (setting == "auto" || it.id == setting) }
+            .mapNotNull { candidate -> keyOf(candidate)?.takeIf { it.isNotEmpty() }?.let { candidate to it } }
+            .take(1)   // 自動也只多試一家（同 iOS orderedCandidates）
     }
+
+    /** 照現在的設定，錄音可不可以送這一家：雲端辨識開著，而且是使用者選的那家，或他允許的那一家備援。 */
+    fun permits(c: Context, target: SmartCleanup.Provider): Boolean =
+        enabled(c) && permits(SmartCleanup.provider(c), SmartCleanup.fallbackProvider(c), target) { SmartCleanup.key(c, it) }
+
+    internal fun permits(selected: SmartCleanup.Provider, setting: String, target: SmartCleanup.Provider,
+                         keyOf: (SmartCleanup.Provider) -> String?): Boolean =
+        supports(target) && if (target == selected) !keyOf(target).isNullOrEmpty()
+            else pickBackups(selected, selected, setting, keyOf).any { it.first == target }
+
+    /** 這個回應碼代表「這家現在不能用」（金鑰、限流、壞掉），換一家才有意義。400 是請求本身的問題，不換家（同 iOS）。 */
+    internal fun refuses(code: Int) = code in setOf(401, 403, 408, 429) || code in 500..599
+
+    /** 雲端辨識開著、卻哪一家都不能送的原因。 */
+    enum class Blocked { CANNOT_HEAR, NO_KEY, NO_BACKUP_KEY }
+
+    internal fun blocked(selected: SmartCleanup.Provider, setting: String,
+                         keyOf: (SmartCleanup.Provider) -> String?): Blocked? = when {
+        pickRoute(selected, setting, keyOf) != null -> null
+        setting != "off" -> Blocked.NO_BACKUP_KEY
+        supports(selected) -> Blocked.NO_KEY
+        else -> Blocked.CANNOT_HEAR
+    }
+
+    fun blocked(c: Context): Blocked? =
+        blocked(SmartCleanup.provider(c), SmartCleanup.fallbackProvider(c)) { SmartCleanup.key(c, it) }
+
+    /** 句子裡用的服務名：不帶選單上的「（推薦）」。 */
+    fun chosenServiceName(c: Context): String = serviceName(c, SmartCleanup.provider(c))
+
+    internal fun serviceName(c: Context, provider: SmartCleanup.Provider): String =
+        RecordingHint({ id, args -> c.getString(id, *args) }, { "" }).serviceName(provider)
 
     /** 兩段語音指示（zh 與 en）共用這個語言代碼；其他語言回 null＝不用雲端。 */
     fun languageCode(language: String): String? {
@@ -146,17 +191,20 @@ object CloudASR {
     fun makeRequest(provider: SmartCleanup.Provider, key: String, wav: ByteArray,
                     language: String, hotwords: List<String>, boundary: String = defaultBoundary(),
                     context: String? = null,
-                    filename: String = "audio.wav", mimeType: String = "audio/wav"): Request {
+                    filename: String = "audio.wav", mimeType: String = "audio/wav",
+                    geminiTranscribe: Boolean = CloudASR.geminiTranscribe): Request {
         return when (provider) {
             SmartCleanup.Provider.GROQ -> groqRequest(key, wav, language, hotwords, boundary, context,
                 filename = filename, mimeType = mimeType)
             // OpenAI 跟 Groq 同一種 multipart 格式（Groq 本來就照 OpenAI 做），只換端點和模型（同 iOS／Mac）。
             SmartCleanup.Provider.OPENAI -> groqRequest(key, wav, language, hotwords, boundary, context,
                 OPENAI_ASR_ENDPOINT, OPENAI_ASR_MODEL, filename = filename, mimeType = mimeType)
-            SmartCleanup.Provider.GEMINI -> geminiRequest(key, wav, language, hotwords, true, provider, context, mimeType)
+            SmartCleanup.Provider.GEMINI ->
+                if (geminiTranscribe) geminiTranscribeRequest(key, wav, language, hotwords, mimeType)
+                else geminiRequest(key, wav, language, hotwords, true, provider, context, mimeType)
             SmartCleanup.Provider.DASHSCOPE -> dashscopeRequest(key, wav, language, hotwords, provider, context)
             SmartCleanup.Provider.CLAUDE, SmartCleanup.Provider.CUSTOM -> throw Unsupported()
-        }
+        }.copy(provider = provider)
     }
 
     private fun defaultBoundary() = "----UTUVOCloudASR${UUID.randomUUID()}"
@@ -227,6 +275,40 @@ object CloudASR {
         if (!lower.startsWith("zh")) return false
         if (lower.contains("hant") || lower.contains("tw") || lower.contains("hk")) return false
         return true
+    }
+
+    /** 官方支援清單只有普通話（簡體）與粵語（繁體），台灣繁體由後面的簡轉繁處理；中文一律加英文（同 `GeminiTranscribe.swift`）。 */
+    internal fun geminiTranscribeLanguages(language: String): List<String> {
+        val lower = language.lowercase()
+        return when {
+            lower.startsWith("yue") -> listOf("yue-Hant-HK", "en-US")
+            lower.startsWith("zh") -> listOf("cmn-Hans-CN", "en-US")
+            lower.startsWith("en") -> listOf("en-US")
+            else -> emptyList()
+        }
+    }
+
+    /**
+     * Gemini Transcribe 1：不給文字指示，語言和專有名詞走 audioTranscriptionConfig；回應格式跟 generateContent 一樣。
+     * https://aistudio.google.com/docs/transcribe?generate-content=true
+     */
+    private fun geminiTranscribeRequest(key: String, wav: ByteArray, language: String, hotwords: List<String>,
+                                        mimeType: String): Request {
+        val config = JSONObject().put("languageCodes", JSONArray(geminiTranscribeLanguages(language)))
+        val words = hotwords.filter { it.isNotEmpty() }.take(1_000)
+        if (words.isNotEmpty()) config.put("customVocabulary", JSONArray(words))
+        val audio = JSONObject()
+            // 官方清單收 audio/m4a，沒有 audio/mp4（同一種檔案的另一個名字）。
+            .put("mimeType", if (mimeType == "audio/mp4") "audio/m4a" else mimeType)
+            .put("data", java.util.Base64.getEncoder().encodeToString(wav))
+        val body = JSONObject()
+            .put("contents", JSONArray().put(JSONObject().put("role", "user")
+                .put("parts", JSONArray().put(JSONObject().put("inlineData", audio)))))
+            .put("generationConfig", JSONObject().put("audioTranscriptionConfig", config))
+        return Request(
+            "https://generativelanguage.googleapis.com/v1beta/models/$GEMINI_TRANSCRIBE_MODEL:generateContent", "POST",
+            mapOf("x-goog-api-key" to key, "Content-Type" to "application/json"),
+            body.toString().toByteArray(Charsets.UTF_8))
     }
 
     private fun geminiRequest(key: String, wav: ByteArray, language: String, hotwords: List<String>,
@@ -362,7 +444,9 @@ object CloudASR {
 
     // MARK: - 傳輸（可注入；正式環境走 HttpURLConnection，測試用假網路）
 
-    data class Request(val url: String, val method: String, val headers: Map<String, String>, val body: ByteArray)
+    data class Request(val url: String, val method: String, val headers: Map<String, String>, val body: ByteArray,
+                       val canWrite: () -> Boolean = { true },
+                       val provider: SmartCleanup.Provider? = null)
     data class Response(val code: Int, val body: ByteArray)
 
     fun interface Transport {
@@ -371,10 +455,36 @@ object CloudASR {
         fun send(request: Request, remainingMs: Long): Response
     }
 
+    /**
+     * 開始錄音時建立，記住當時選的服務；分段、整段、重試、備援都用同一個，實際寫入前再核對一次。
+     * 錄音後換了服務、關掉雲端辨識、收回備援或刪了金鑰，還沒寫出去的錄音就不送（備援開著也一樣）。
+     */
+    internal fun checkedTransport(c: Context): Transport {
+        val app = c.applicationContext
+        val selected = SmartCleanup.provider(app)
+        val wasOn = enabled(app)   // 設定頁可以在打開開關前先試錄，那次不算關掉
+        return Transport { request, timeout ->
+            val target = request.provider ?: throw SmartCleanup.NotConfigured()
+            HttpTransport.send(request, timeout) {
+                (enabled(app) || !wasOn) && SmartCleanup.provider(app) == selected &&
+                    SmartCleanup.permits(app, target) && !SmartCleanup.key(app, target).isNullOrBlank()
+            }
+        }
+    }
+
     /** 正式傳輸：HttpURLConnection，connect/read timeout 都被整段預算綁住。 */
     object HttpTransport : Transport {
-        override fun send(request: Request, remainingMs: Long): Response {
-            val connection = (URL(request.url).openConnection() as HttpURLConnection).apply {
+        override fun send(request: Request, remainingMs: Long): Response =
+            send(request, remainingMs, openCloudConnection(URL(request.url)))
+
+        internal fun send(request: Request, remainingMs: Long, allowed: () -> Boolean): Response =
+            send(request.copy(canWrite = {
+                if (!allowed()) throw SmartCleanup.NotConfigured()
+                request.canWrite()
+            }), remainingMs)
+
+        internal fun send(request: Request, remainingMs: Long, connection: HttpURLConnection): Response {
+            connection.apply {
                 instanceFollowRedirects = false
                 requestMethod = request.method
                 connectTimeout = minOf(3000L, remainingMs).toInt().coerceAtLeast(1)
@@ -385,7 +495,17 @@ object CloudASR {
                 request.headers.forEach { (k, v) -> setRequestProperty(k, v) }
             }
             return try {
-                connection.outputStream.use { it.write(request.body) }
+                fun checkUpload() {
+                    if (Thread.currentThread().isInterrupted || !request.canWrite()) throw InterruptedException("recording cancelled")
+                }
+                checkUpload()
+                connection.outputStream.use { output ->
+                    // 取得串流可能要等DNS或TLS。等待期間已關閉、換服務或取消就不寫錄音。
+                    checkUpload()
+                    output.write(request.body)
+                }
+                // 讀取回應可能才會送出暫存的錄音。
+                checkUpload()
                 val code = connection.responseCode
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
                 val body = stream?.use { input -> input.readBytes() } ?: ByteArray(0)
@@ -401,6 +521,8 @@ object CloudASR {
     /** 預算內每次嘗試的結果分類（給 log 與測試用）。 */
     sealed class Outcome {
         object Transport : Outcome()
+        /** 設定變了，錄音沒有寫出去。不是網路問題。 */
+        object Blocked : Outcome()
         data class Http(val code: Int) : Outcome()
         object Malformed : Outcome()
         object Error : Outcome()
@@ -434,7 +556,9 @@ object CloudASR {
                    log: Log = NO_LOG,
                    guard: Guard = Guard(::trimGuard),
                    maxBudgetMs: Long? = null,
-                   fallbackProviders: List<Pair<SmartCleanup.Provider, String>> = emptyList()): String? {
+                   fallbackProviders: List<Pair<SmartCleanup.Provider, String>> = emptyList(),
+                   /** 每一個請求送出前那一刻都問：這一次可能已經取消，或使用者剛改了設定。不准就不送，也不再試下一家。 */
+                   allowed: (SmartCleanup.Provider) -> Boolean = { true }): String? {
         val seconds = samples.size / 16_000.0
         // 太短（< 0.25 秒）不打網路。
         if (seconds < 0.25) return null
@@ -444,6 +568,7 @@ object CloudASR {
         if (key.isEmpty()) return null
 
         val start = System.currentTimeMillis()
+        val transcribeModel = geminiTranscribe   // 整次用同一個設定
         if (maxBudgetMs != null && maxBudgetMs <= 0) {
             log.record(start, 0, provider.id, "timeout", seconds, 0)
             return null
@@ -452,7 +577,7 @@ object CloudASR {
         val deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(budgetMs)
         val trimmed = trimSilence(samples)
         val wavAudio by lazy { wav(trimmed) }
-        val encodedAudio by lazy { CloudAudioEncoder.encode(trimmed) }
+        val encodedAudio by lazy { CloudAudioEncoder.encode(trimmed, deadlineNanos = deadlineNanos) }
 
         fun audioFor(target: SmartCleanup.Provider): CloudAudioEncoder.EncodedAudio =
             if (target == SmartCleanup.Provider.DASHSCOPE) {
@@ -462,7 +587,7 @@ object CloudASR {
             }
 
         fun shouldFailover(outcome: Outcome): Boolean = when (outcome) {
-            is Outcome.Http -> outcome.code in setOf(401, 403, 408, 429) || outcome.code in 500..599
+            is Outcome.Http -> refuses(outcome.code)
             Outcome.Transport -> true
             else -> false
         }
@@ -478,41 +603,51 @@ object CloudASR {
 
         // 回傳型別：Pair<SmartCleanup.Provider, Any>（String＝成功文字；Outcome＝失敗分類）；null＝被取消（預算用完）。
         val future = budgetExecutor.submit<Pair<SmartCleanup.Provider, Any>?> {
+            /** 取消（✕、換輸入框）會中斷這條執行緒：主服務剛回錯誤也不准再送下一家。 */
+            fun send(target: SmartCleanup.Provider, request: Request): Response {
+                val canWrite = { allowed(target) && System.nanoTime() < deadlineNanos }
+                if (Thread.currentThread().isInterrupted || !canWrite()) throw InterruptedException("not allowed any more")
+                return transport.send(request.copy(canWrite = canWrite), remainingMs(deadlineNanos))
+            }
             for ((index, candidate) in candidates.withIndex()) {
                 val candProvider = candidate.first
                 val candKey = candidate.second
                 val candAudio = audioFor(candProvider)
                 var response: Response
                 try {
-                    response = transport.send(
+                    response = send(candProvider,
                         makeRequest(
                             candProvider, candKey, candAudio.bytes, language, hotwords,
-                            filename = candAudio.filename, mimeType = candAudio.mimeType
-                        ),
-                        remainingMs(deadlineNanos)
+                            filename = candAudio.filename, mimeType = candAudio.mimeType,
+                            geminiTranscribe = transcribeModel
+                        )
                     )
                 } catch (e: Exception) {
                     if (e is InterruptedException) return@submit null
+                    val failure = sendFailure(e)
                     if (index + 1 < candidates.size && remainingMs(deadlineNanos) >= 1500L) {
-                        log.record(start, System.currentTimeMillis() - start, candProvider.id, "transport", seconds, 0)
+                        log.record(start, System.currentTimeMillis() - start, candProvider.id, label(failure), seconds, 0)
                         continue
                     }
-                    return@submit candProvider to Outcome.Transport
+                    return@submit candProvider to failure
                 }
                 // Gemini 思考預算不被接受時拿掉重送一次（同一預算）。
-                if (response.code == 400 && candProvider == SmartCleanup.Provider.GEMINI) {
+                // Transcribe 沒有思考預算可拿掉，也不偷換成別的模型：照實失敗，走系統辨識或備援。
+                if (response.code == 400 && candProvider == SmartCleanup.Provider.GEMINI && !transcribeModel) {
                     val retry = runCatching {
                         geminiRequest(candKey, candAudio.bytes, language, hotwords, false, candProvider, mimeType = candAudio.mimeType)
+                            .copy(provider = candProvider)
                     }.getOrNull() ?: return@submit candProvider to Outcome.Http(400)
                     try {
-                        response = transport.send(retry, remainingMs(deadlineNanos))
+                        response = send(candProvider, retry)
                     } catch (e: Exception) {
                         if (e is InterruptedException) return@submit null
+                        val failure = sendFailure(e)
                         if (index + 1 < candidates.size && remainingMs(deadlineNanos) >= 1500L) {
-                            log.record(start, System.currentTimeMillis() - start, candProvider.id, "transport", seconds, 0)
+                            log.record(start, System.currentTimeMillis() - start, candProvider.id, label(failure), seconds, 0)
                             continue
                         }
-                        return@submit candProvider to Outcome.Transport
+                        return@submit candProvider to failure
                     }
                 }
                 if (response.code != 200) {
@@ -540,6 +675,8 @@ object CloudASR {
             log.record(start, System.currentTimeMillis() - start, provider.id, "timeout", seconds, 0)
             return null
         } catch (e: Exception) {
+            future.cancel(true)   // 等的人被取消了：背景那一份也停，不然它還會接著送備援
+            if (e is InterruptedException) Thread.currentThread().interrupt()
             log.record(start, System.currentTimeMillis() - start, provider.id, "error", seconds, 0)
             return null
         }
@@ -553,13 +690,7 @@ object CloudASR {
         val resolvedId = resolvedProvider.id
         val outcome = outcomePair.second
         if (outcome !is String) {
-            val label = when (outcome) {
-                is Outcome.Http -> "http:${outcome.code}"
-                Outcome.Transport -> "transport"
-                Outcome.Malformed -> "malformed"
-                else -> "error"
-            }
-            log.record(start, elapsedMs, resolvedId, label, seconds, 0)
+            log.record(start, elapsedMs, resolvedId, label(outcome as? Outcome ?: Outcome.Error), seconds, 0)
             return null
         }
         val cleaned = if (resolvedProvider == SmartCleanup.Provider.GEMINI) stripCodeFence(outcome) else outcome
@@ -576,6 +707,17 @@ object CloudASR {
         return accepted
     }
 
+
+    private fun sendFailure(e: Exception): Outcome =
+        if (e is SmartCleanup.NotConfigured) Outcome.Blocked else Outcome.Transport
+
+    private fun label(outcome: Outcome) = when (outcome) {
+        is Outcome.Http -> "http:${outcome.code}"
+        Outcome.Transport -> "transport"
+        Outcome.Blocked -> "blocked"
+        Outcome.Malformed -> "malformed"
+        Outcome.Error -> "error"
+    }
 
     private fun remainingMs(deadlineNanos: Long) =
         TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime()).coerceAtLeast(1)
@@ -703,6 +845,8 @@ object CloudFallback {
         SLOW_NETWORK,
         /** 服務回錯誤、被限流、或回來的文字不能用。 */
         FAILED,
+        /** 錄音後換了服務、關掉雲端辨識或刪了金鑰，沒有送出。 */
+        SETTINGS_CHANGED,
     }
 
     /**
@@ -716,6 +860,7 @@ object CloudFallback {
         deviceText.isEmpty() -> Notice.NONE
         outcome == null || outcome == "ok" -> Notice.NONE
         outcome == "timeout" || outcome == "transport" -> Notice.SLOW_NETWORK
+        outcome == "blocked" -> Notice.SETTINGS_CHANGED
         else -> Notice.FAILED
     }
 }

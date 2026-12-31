@@ -3,14 +3,14 @@ package com.utuvo.type.core
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** 與 Swift LatinNameFixerTests 同一批語料（Micky 手機實機錯字）；行為以 Swift 為準。 */
+/** 與 Swift LatinNameFixerTests 同一批語料（專有名詞錯字）；行為以 Swift 為準。 */
 class LatinNameFixerTest {
     private val terms = listOf(
         "Gemini", "ChatGPT", "OpenAI", "GPT", "Claude", "Claude Code", "Anthropic", "Perplexity", "Copilot",
         "GitHub", "Cursor", "Codex", "Midjourney", "DeepSeek", "Qwen", "Llama", "Grok", "Kimi", "MiniMax", "GLM",
         "Typeless", "Chatterfly", "Notion", "Figma", "Slack", "Telegram", "LINE", "Threads", "Instagram",
         "NVIDIA", "TSMC", "Apple", "Tesla", "Android", "Pixel", "prompt", "session", "Tonmeister", "Dolby Atmos",
-        "Dominik", "Tsubasa", "Schmalfuss",
+        "Kelviro", "Nasuko", "Branvell",
     )
 
     private fun fix(s: String) = LatinNameFixer.fix(s, terms)
@@ -51,8 +51,8 @@ class LatinNameFixerTest {
     }
 
     @Test fun fullRealSentence() {
-        val input = "一樣測試看看 AI的公司名稱。AppleNVidia，Tesla OpenAIChatGPT。，grook。clote coate，clotecoateGLMKimi。minimax"
-        val expected = "一樣測試看看 AI的公司名稱。Apple NVIDIA，Tesla OpenAI ChatGPT。，Grok。Claude Code，Claude Code GLM Kimi。MiniMax"
+        val input = "請依序搜尋以下品牌。minimax。clote coate，clotecoateGLMKimi。grook。AppleNVidia，Tesla OpenAIChatGPT。"
+        val expected = "請依序搜尋以下品牌。MiniMax。Claude Code，Claude Code GLM Kimi。Grok。Apple NVIDIA，Tesla OpenAI ChatGPT。"
         assertEquals(expected, LatinNameFixer.fix(input, terms + listOf("Google", "Microsoft", "Meta")))
     }
 

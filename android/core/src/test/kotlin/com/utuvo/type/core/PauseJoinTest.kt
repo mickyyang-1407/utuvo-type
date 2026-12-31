@@ -34,11 +34,11 @@ class PauseJoinTest {
         assertEquals("", PauseJoin.mark("這張專輯要付三百五十", "元"))
         assertEquals("", PauseJoin.mark("我們約明天下午三點", "半在錄音室"))
         // 數字講完、下一段是別的話：照常補。
-        assertEquals("，", PauseJoin.mark("我們這次的預算是三百萬", "記得先跟老闆確認"))
+        assertEquals("，", PauseJoin.mark("我們這次的書費是三百萬", "記得先跟老闆確認"))
         // 第二輪審查：「一點」＝一些、「公司」「一起」不是數字的後半。
         assertEquals("，", PauseJoin.mark("我今天會晚一點", "公司還有事情要處理"))
-        assertEquals("，", PauseJoin.mark("這次預算是三百萬", "公司下週付款"))
-        assertEquals("，", PauseJoin.mark("這次預算是三百萬", "一起去吃飯慶祝"))
+        assertEquals("，", PauseJoin.mark("這次書費是三百萬", "公司下週付款"))
+        assertEquals("，", PauseJoin.mark("這次書費是三百萬", "一起去吃飯慶祝"))
         assertEquals("", PauseJoin.mark("這次預算總共三百萬", "一千元要另外算"))
         // 第三輪審查：「一點」接「半」／數字是時間或小數；「分鐘」「次」「公里」是單位，「分別」不是。
         assertEquals("", PauseJoin.mark("我們約明天下午一點", "半在錄音室"))

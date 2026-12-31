@@ -1,3 +1,5 @@
+import com.android.build.api.artifact.SingleArtifact
+
 plugins {
     id("com.android.application")
 }
@@ -11,8 +13,8 @@ android {
         applicationId = "com.utuvo.type"
         minSdk = 29
         targetSdk = 36
-        versionCode = 20
-        versionName = "0.3.14"
+        versionCode = 32
+        versionName = "0.3.22"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -58,6 +60,31 @@ android {
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         variant.packaging.jniLibs.excludes.addAll(listOf("lib/x86/**", "lib/x86_64/**"))
+
+        // 檢查實際要交給Play的DEX和原生庫，避免只驗到未經R8處理的測試包。
+        val bundle = variant.artifacts.get(SingleArtifact.BUNDLE)
+        val toolsVersion = android.buildToolsVersion
+        val dexdump = sdkComponents.sdkDirectory.map { it.file("build-tools/$toolsVersion/dexdump") }
+        val checker = layout.projectDirectory.file("../scripts/check-release-jni.py")
+        val checkJni = tasks.register<Exec>("checkReleaseJni") {
+            group = "verification"
+            description = "核對上架AAB內的JNI入口和回呼簽名"
+            inputs.files(bundle, checker, dexdump)
+            commandLine("python3", checker.asFile, bundle.get().asFile, "--dexdump", dexdump.get().asFile)
+        }
+        tasks.matching { it.name == "bundleRelease" }.configureEach { finalizedBy(checkJni) }
+
+        // APK沒有內嵌R8映射，跟同一個variant取得並檢查實際產出的每一包。
+        val apk = variant.artifacts.get(SingleArtifact.APK)
+        val mapping = variant.artifacts.get(SingleArtifact.OBFUSCATION_MAPPING_FILE)
+        val checkApkJni = tasks.register<Exec>("checkReleaseApkJni") {
+            group = "verification"
+            description = "核對Release APK內的JNI入口和回呼簽名"
+            inputs.files(apk, mapping, checker, dexdump)
+            commandLine("python3", checker.asFile, apk.get().asFile, "--mapping", mapping.get().asFile,
+                "--dexdump", dexdump.get().asFile)
+        }
+        tasks.matching { it.name == "assembleRelease" }.configureEach { finalizedBy(checkApkJni) }
     }
 }
 

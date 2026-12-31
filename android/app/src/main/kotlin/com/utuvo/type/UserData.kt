@@ -10,6 +10,9 @@ import com.utuvo.type.core.NormalizerOptions
 import com.utuvo.type.core.TaiwanPhrases
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
 
 /**
  * 個人字典（同 iOS DictionaryStore）：兩種用法共用同一份資料。
@@ -104,9 +107,26 @@ object DictionaryStore {
  */
 object HistoryStore {
     const val MAX = HistoryCodec.MAX
+    const val PRUNE_PENDING = -1
 
     /** durationSec：錄音秒數。**舊紀錄沒有這個欄位 → 0（未知）**，decode 不准因此失敗。 */
-    data class Record(val time: Long, val raw: String, val cleaned: String, val durationSec: Int = 0)
+    data class Record(val time: Long, val raw: String, val cleaned: String, val durationSec: Int = 0) {
+        // 時鐘校準資料不影響紀錄內容、匯出或相等判斷。
+        internal var stamp: HistoryCodec.Stamp? = null
+        // 只在讀取此版本的檔案時使用，不寫進逐字稿。
+        internal var expiryMarker: Long = time
+
+        internal fun sameEntry(other: Record): Boolean {
+            if (this != other) return false
+            val a = stamp ?: return other.stamp == null
+            val b = other.stamp ?: return false
+            // 同次開機的「已用時間減掉紀錄年齡」不受重新校正或回撥日期影響。
+            return a.boot == b.boot && a.elapsed - a.age == b.elapsed - b.age
+        }
+
+        internal fun keptAt(retention: HistoryRetention, now: HistoryTime): Boolean =
+            HistoryRetention.keeps(retention, -now.age(time, stamp), 0L)
+    }
 
     private fun file(c: Context) = File(c.filesDir, "history.json")
 
@@ -116,51 +136,324 @@ object HistoryStore {
      * 2026-10-13 修補：以前只有 append／remove／restore／applyRetention 標 `@Synchronized`
      * （各自鎖自己），`@Synchronized` 擋不住「A 的 load + B 的 save」交錯。
      */
-    private val lock = Any()
+    private val lock = HistoryRetentionSetting
 
-    fun load(c: Context): List<Record> = synchronized(lock) { loadLocked(c) }
+    // 只留一個身分物件。清除和換期限會讓之前發出去的許可全部失效，改回來也一樣。
+    internal class Permit
+    private var currentPermit = Permit()
+    internal fun invalidatePending() = synchronized(lock) { currentPermit = Permit() }
 
-    private fun loadLocked(c: Context): List<Record> =
-        HistoryCodec.decode(runCatching { file(c).readText() }.getOrNull())
-            .map { Record(it.time, it.raw, it.cleaned, it.durationSec) }
-
-    fun append(c: Context, raw: String, cleaned: String, durationSec: Int = 0) = synchronized(lock) {
-        // 「不保留」＝之後不寫歷史，但使用數據照算（UsageStore 是另一條路，不受這裡影響）。
-        if (!HistoryRetentionSetting.keepsNewRecords(HistoryRetentionSetting.setting(c))) return@synchronized
-        val all = (listOf(Record(System.currentTimeMillis(), raw, cleaned, durationSec.coerceAtLeast(0))) + loadLocked(c)).take(MAX)
-        saveLocked(c, all)
+    internal fun permit(c: Context): Permit? = synchronized(lock) {
+        currentPermit.takeIf { HistoryRetentionSetting.keepsNewRecords(HistoryRetentionSetting.setting(c)) }
     }
 
-    fun remove(c: Context, time: Long) = synchronized(lock) { saveLocked(c, loadLocked(c).filterNot { it.time == time }) }
+    /** 記住實際插入的時間，等排隊輪到自己時，在寫檔鎖內做最後一次核對。 */
+    internal fun appendIfAllowed(c: Context, permit: Permit, at: HistoryTime,
+                                 raw: String, cleaned: String, durationSec: Int = 0): Record? = synchronized(lock) {
+        if (permit === currentPermit) appendLocked(c, raw, cleaned, durationSec, at) else null
+    }
 
-    fun clear(c: Context) = synchronized(lock) { file(c).delete() }
+    /** 只補剛才確實存下的原話。刪除、過期、換過期限、時間重複或讀不到時都不能新增。 */
+    internal fun completeIfPresent(c: Context, permit: Permit, expected: Record, result: String) = synchronized(lock) {
+        if (permit !== currentPermit || expected.raw != expected.cleaned || result.isBlank()) return@synchronized false
+        val now = HistoryTime.now(c)
+        val records = load(c, now)
+        if (permit !== currentPermit) return@synchronized false
+        val item = records.singleOrNull { it.time == expected.time } ?: return@synchronized false
+        if (expected.stamp == null || !item.sameEntry(expected)) return@synchronized false
+        val replacement = item.copy(cleaned = result).also { it.stamp = item.stamp }
+        pruneLocked(c, records.map { if (it === item) replacement else it }, now)
+    }
+
+    private val stagingName = Regex("""history\.json\.\d+\.tmp""")
+
+    /** 只處理本功能的未完成寫入。跟寫檔共用同一把鎖，不刪正在使用的暫存。 */
+    private fun removeStagingLocked(c: Context) {
+        for (directory in listOf(c.filesDir, c.noBackupFilesDir)) {
+            directory.listFiles { _, name -> stagingName.matches(name) }?.forEach { if (it.isFile) it.delete() }
+        }
+    }
+
+    internal fun reconcile(c: Context) = synchronized(lock) {
+        HistoryRetentionSetting.prepare(c)
+        val retention = HistoryRetentionSetting.setting(c)
+        if (retention != HistoryRetention.NONE) removeStagingLocked(c)
+        load(c)
+    }
+
+
+    /** 檔案讀取失敗需稍後重試，跟讀成功但內容損壞分開處理。 */
+    private data class Disk(val records: List<Record>, val damaged: Boolean, val hidden: Set<Long>, val oversized: Boolean)
+
+    private fun readLocked(c: Context): Disk? {
+        val file = file(c)
+        val json: String?
+        val hidden: Set<Long>
+        try {
+            json = if (file.exists()) file.readText() else null
+            hidden = hidden(c)
+        } catch (_: IOException) {
+            return null
+        }
+        val decoded = HistoryCodec.decodeChecked(json)
+        val times = decoded.records.groupingBy { it.time }.eachCount()
+        val records = decoded.records.mapIndexed { index, item ->
+            Record(item.time, item.raw, item.cleaned, item.durationSec).also {
+                it.stamp = item.stamp
+                // 清理未能寫回時原檔順序不變。相同毫秒的多筆才用負數記號，低九位存原檔位置
+                // （最多 500 筆）。保留原有時間戳記號與 4 KiB 預留檔，兩者都不含口述內容。
+                if (times.getValue(item.time) > 1 && item.time in 0..(Long.MAX_VALUE ushr 9)) {
+                    it.expiryMarker = Long.MIN_VALUE or (item.time shl 9) or index.toLong()
+                }
+            }
+        }
+        return Disk(records, decoded.damaged, hidden, decoded.oversized)
+    }
+
+    private const val EXPIRED = "expiredPendingRemoval"
+    private fun preferences(c: Context) = c.getSharedPreferences("history", Context.MODE_PRIVATE)
+    // 每份歷史預留一頁，只在重寫和偏好儲存都失敗時原地記下過期時間戳。
+    // 這時磁碟可能已經滿了，不能等到清理時才要求建立新檔。檔案不含任何文字。
+    private fun reserve(c: Context) = File(c.filesDir, "history.expiry")
+    private const val RESERVED_BYTES = 4096
+
+    private fun hidden(c: Context): Set<Long> = buildSet {
+        preferences(c).getStringSet(EXPIRED, null)?.mapNotNullTo(this) { it.toLongOrNull() }
+        val marker = reserve(c)
+        if (marker.exists()) {
+            // 頁首是筆數，其後是Long時間戳。斷檔只讀完整項目，不能讓壞頁阻擋原檔的到期清理。
+            val data = ByteArray(minOf(marker.length(), RESERVED_BYTES.toLong()).toInt())
+            RandomAccessFile(marker, "r").use { it.readFully(data) }
+            if (data.size < RESERVED_BYTES && data.all { it == 0.toByte() }) {
+                resetReserve(c)
+            } else if (data.size >= Int.SIZE_BYTES) {
+                val bytes = ByteBuffer.wrap(data)
+                val count = bytes.int
+                val available = minOf(MAX, bytes.remaining() / Long.SIZE_BYTES)
+                repeat(if (count in 0..available) count else available) { add(bytes.long) }
+            }
+        }
+    }
+
+    private fun resetReserve(c: Context) {
+        val marker = reserve(c)
+        if (!file(c).exists()) {
+            marker.delete()
+            return
+        }
+        try {
+            // 一般讀寫不重寫已經備妥的空白頁。
+            RandomAccessFile(marker, "rw").use {
+                if (it.length() == RESERVED_BYTES.toLong() && it.readInt() == 0) return
+                it.seek(0)
+                it.write(ByteArray(RESERVED_BYTES))
+                if (it.length() > RESERVED_BYTES) it.setLength(RESERVED_BYTES.toLong())
+            }
+        } catch (_: IOException) {
+            // 沒能預留空間時仍可用偏好設定，不能讓半成品擋住有效歷史。
+            if (marker.length() != RESERVED_BYTES.toLong()) marker.delete()
+        }
+    }
+
+    /** 重寫失敗時只記錄過期的時間戳，不另存逐字稿。清除成功後才移除這份標記。 */
+    private fun rememberExpired(c: Context, expired: List<Record>) {
+        val prefs = preferences(c)
+        if (expired.isEmpty()) {
+            if (prefs.contains(EXPIRED)) prefs.edit().remove(EXPIRED).commit()
+            resetReserve(c)
+            return
+        }
+        val times = expired.mapTo(mutableSetOf()) { it.expiryMarker.toString() }
+        if (prefs.edit().putStringSet(EXPIRED, times).commit()) return
+        val bytes = ByteBuffer.allocate(RESERVED_BYTES).putInt(times.size)
+        times.forEach { bytes.putLong(it.toLong()) }
+        try {
+            RandomAccessFile(reserve(c), "rw").use {
+                it.write(bytes.array())
+                it.fd.sync()
+            }
+        } catch (_: IOException) {
+            // 連原地寫入也被系統拒絕。SharedPreferences仍保留程序內標記，原清理排程會再試。
+        }
+    }
+
+    private data class Pruned(val kept: List<Record>, val deleted: Int)
+
+    /** 切換期限時同時套用原期限，避免先把已過期的資料放回清單。 */
+    private fun prune(c: Context, disk: Disk, time: HistoryTime, previous: HistoryRetention,
+                      retention: HistoryRetention = previous): Pruned {
+        val (expired, keep) = disk.records.partition {
+            it.time in disk.hidden || it.expiryMarker in disk.hidden || !it.keptAt(previous, time) || !it.keptAt(retention, time)
+        }
+        val timed = previous != HistoryRetention.FOREVER || retention != HistoryRetention.FOREVER
+        val repair = disk.oversized || timed && (disk.damaged || keep.any { time.needsCalibration(it.stamp) })
+        val deleted = if (expired.isEmpty() && !repair) true else pruneLocked(c, keep, time)
+        if (repair && deleted) keep.forEach { it.stamp = time.calibrate(it.time, it.stamp) }
+        if (expired.isNotEmpty() || repair || disk.hidden.isNotEmpty()) {
+            rememberExpired(c, if (deleted) emptyList() else expired)
+        }
+        return Pruned(keep, if (deleted) expired.size else PRUNE_PENDING)
+    }
+
+    fun load(c: Context): List<Record> = load(c, HistoryTime.now(c))
+
+    internal fun load(c: Context, time: HistoryTime): List<Record> = synchronized(lock) {
+        val persisted = HistoryRetentionSetting.retry(c)
+        val retention = HistoryRetentionSetting.setting(c)
+        if (retention == HistoryRetention.NONE) {
+            if (HistoryRetentionSetting.readable(c)) {
+                clear(c)
+            } else {
+                // 備用檔讀不到時不展示、不加寫。仍按上次明確記下的期限刪除已逾期資料。
+                val limit = HistoryRetentionSetting.lastSaved(c)
+                if (limit != null) readLocked(c)?.let { prune(c, it, time, limit) }
+            }
+            if (!persisted) HistoryExpiry.schedule(c, emptyList(), retention, retry = true)
+            return@synchronized emptyList()
+        }
+        val disk = readLocked(c)
+        if (disk == null) {
+            HistoryExpiry.schedule(c, emptyList(), retention, retry = true)
+            return@synchronized emptyList()
+        }
+        val result = prune(c, disk, time, retention)
+        if (retention != HistoryRetention.FOREVER || result.deleted == PRUNE_PENDING || !persisted)
+            HistoryExpiry.schedule(c, result.kept, retention, retry = !persisted || result.deleted == PRUNE_PENDING, now = time)
+        result.kept
+    }
+
+    fun append(c: Context, raw: String, cleaned: String, durationSec: Int = 0) = synchronized(lock) {
+        appendLocked(c, raw, cleaned, durationSec, HistoryTime.now(c))
+        Unit
+    }
+
+    private fun appendLocked(c: Context, raw: String, cleaned: String, durationSec: Int, inserted: HistoryTime): Record? {
+        val retention = HistoryRetentionSetting.setting(c)
+        if (!HistoryRetentionSetting.keepsNewRecords(retention)) {
+            load(c)
+            return null
+        }
+        val now = HistoryTime.now(c)
+        val new = Record(inserted.wall, raw, cleaned, durationSec.coerceAtLeast(0)).also {
+            it.stamp = inserted.calibrate(inserted.wall, null)
+        }
+        if (!new.keptAt(retention, now)) return null
+        val disk = readLocked(c)
+        if (disk == null) {
+            HistoryExpiry.schedule(c, emptyList(), retention, retry = true)
+            return null
+        }
+        val (expired, current) = disk.records.partition {
+            it.time in disk.hidden || it.expiryMarker in disk.hidden || !it.keptAt(retention, now)
+        }
+        val records = (listOf(new) + current).take(MAX)
+        val saved = pruneLocked(c, records, now)
+        rememberExpired(c, if (saved) emptyList() else expired)
+        val persisted = HistoryRetentionSetting.retry(c)
+        if (retention != HistoryRetention.FOREVER || !persisted)
+            HistoryExpiry.schedule(c, if (saved) records else current, retention, retry = !saved || !persisted, now = now)
+        return new.takeIf { saved && current.none { it.time == new.time } }
+    }
+
+    /** 最後一筆直接刪檔。還有有效紀錄時，重寫失敗須保住原檔，稍後再清。 */
+    private fun pruneLocked(c: Context, keep: List<Record>, now: HistoryTime): Boolean {
+        if (keep.isEmpty()) {
+            val history = file(c)
+            return !history.exists() || history.delete()
+        }
+        return try {
+            saveLocked(c, keep, now)
+            true
+        } catch (_: java.io.IOException) {
+            false
+        }
+    }
+
+    fun remove(c: Context, time: Long): Boolean = remove(c, time, null)
+
+    internal fun remove(c: Context, expected: Record): Boolean = remove(c, expected.time, expected)
+
+    private fun remove(c: Context, time: Long, expected: Record?): Boolean = synchronized(lock) {
+        val retention = HistoryRetentionSetting.setting(c)
+        val now = HistoryTime.now(c)
+        val disk = readLocked(c) ?: return@synchronized false
+        val current = prune(c, disk, now, retention)
+        // 同毫秒可能有兩筆，或使用者滑動時這列已被新結果取代。只移除選中的一項。
+        val chosen = if (expected == null) current.kept.singleOrNull { it.time == time }
+            else current.kept.firstOrNull { it.sameEntry(expected) }
+        if (chosen == null) {
+            HistoryExpiry.schedule(c, current.kept, retention, retry = current.deleted == PRUNE_PENDING, now = now)
+            return@synchronized false
+        }
+        val keep = current.kept.filterNot { it === chosen }
+        val removed = pruneLocked(c, keep, now)
+        if (removed) rememberExpired(c, emptyList())
+        HistoryExpiry.schedule(c, if (removed) keep else current.kept, retention,
+            retry = !removed && current.deleted == PRUNE_PENDING, now = now)
+        removed
+    }
+
+    fun clear(c: Context): Boolean = synchronized(lock) {
+        invalidatePending()
+        removeStagingLocked(c)
+        val deleted = pruneLocked(c, emptyList(), HistoryTime.now(c))
+        if (deleted) rememberExpired(c, emptyList())
+        HistoryExpiry.schedule(c, emptyList(), HistoryRetention.NONE, retry = !deleted)
+        deleted
+    }
 
     /** 原樣寫回（含時間）；測試還原使用者紀錄用。 */
-    fun restore(c: Context, records: List<Record>) = synchronized(lock) { saveLocked(c, records.take(MAX)) }
+    fun restore(c: Context, records: List<Record>) = synchronized(lock) {
+        val saved = records.take(MAX)
+        val now = HistoryTime.now(c)
+        saveLocked(c, saved, now)
+        rememberExpired(c, emptyList())
+        HistoryExpiry.schedule(c, saved, HistoryRetentionSetting.setting(c), now = now)
+    }
 
-    /** 照保留期限砍掉過期的紀錄；回傳砍掉幾筆。每日計數不受影響。 */
-    fun applyRetention(c: Context, retention: HistoryRetention = HistoryRetentionSetting.setting(c), now: Long = System.currentTimeMillis()): Int =
+    /** 確認後才換期限。傳回實際清除筆數，仍有舊檔待清時傳回[PRUNE_PENDING]。 */
+    fun applyRetention(c: Context, retention: HistoryRetention = HistoryRetentionSetting.setting(c)): Int =
         synchronized(lock) {
-            val all = loadLocked(c)
-            val keep = all.filter { HistoryRetention.keeps(retention, it.time, now) }
-            if (keep.size == all.size) return@synchronized 0
-            saveLocked(c, keep)
-            all.size - keep.size
+            val now = HistoryTime.now(c)
+            val disk = readLocked(c)
+            val previous = HistoryRetentionSetting.setting(c)
+            if (retention == HistoryRetention.NONE || previous == HistoryRetention.NONE) {
+                if (!HistoryRetentionSetting.readable(c) && retention != HistoryRetention.NONE)
+                    return@synchronized PRUNE_PENDING
+                // 停止新增要先落盤，恢復保留則要先確認以前的紀錄都已清除。
+                val stopped = retention != HistoryRetention.NONE || HistoryRetentionSetting.set(c, retention)
+                val removed = clear(c)
+                val ok = removed && stopped && (retention == HistoryRetention.NONE || HistoryRetentionSetting.set(c, retention))
+                if (!ok) HistoryExpiry.schedule(c, emptyList(), HistoryRetention.NONE, retry = true)
+                return@synchronized if (ok) disk?.records.orEmpty().size else PRUNE_PENDING
+            }
+            val result = disk?.let { prune(c, it, now, previous, retention) } ?: Pruned(emptyList(), PRUNE_PENDING)
+            val pending = result.deleted == PRUNE_PENDING
+            fun cutoff(limit: HistoryRetention) = HistoryRetention.cutoffMillis(limit, 0L) ?: Long.MIN_VALUE
+            val applied = if (pending && cutoff(previous) > cutoff(retention)) previous else retention
+            val persisted = HistoryRetentionSetting.set(c, applied)
+            HistoryExpiry.schedule(c, result.kept, HistoryRetentionSetting.setting(c), retry = pending || !persisted, now = now)
+            if (persisted) result.deleted else PRUNE_PENDING
         }
 
-    /**
-     * 照**新選的**保留期限砍完之後會少幾筆（確認對話框用，不寫檔）。
-     * 2026-10-13 修補：以前用的是「還沒套用的舊設定」，所以換成較短的期限時確認框不出現。
-     */
-    fun expiredCount(c: Context, retention: HistoryRetention, now: Long = System.currentTimeMillis()): Int =
-        synchronized(lock) { HistoryRetention.expiredCount(loadLocked(c).map { it.time }, retention, now) }
+    /** 新期限會額外移除幾筆，供確認對話框使用。 */
+    fun expiredCount(c: Context, retention: HistoryRetention): Int = synchronized(lock) {
+        val now = HistoryTime.now(c)
+        load(c, now).count { !it.keptAt(retention, now) }
+    }
 
-    private fun saveLocked(c: Context, records: List<Record>) {
-        val json = HistoryCodec.encode(records.map { HistoryCodec.Record(it.time, it.raw, it.cleaned, it.durationSec) })
+    private fun saveLocked(c: Context, records: List<Record>, now: HistoryTime) {
+        val json = HistoryCodec.encode(records.map {
+            HistoryCodec.Record(it.time, it.raw, it.cleaned, it.durationSec, now.calibrate(it.time, it.stamp))
+        })
         // tmp 檔名帶 thread id：即使有漏網的並行寫，也不會搶同一個 tmp。
-        val tmp = File(c.filesDir, "history.json.${Thread.currentThread().id}.tmp")
-        tmp.writeText(json)
-        if (!tmp.renameTo(file(c))) { file(c).writeText(json); tmp.delete() }
+        val tmp = File(c.noBackupFilesDir, "history.json.${Thread.currentThread().id}.tmp")
+        try {
+            tmp.writeText(json)
+            if (!tmp.renameTo(file(c))) throw java.io.IOException("history replace failed")
+        } finally {
+            tmp.delete()
+        }
     }
 }
 
@@ -169,11 +462,80 @@ object HistoryRetentionSetting {
     private const val PREF = "history"
     private const val KEY = "retention"
 
-    fun setting(c: Context): HistoryRetention =
-        HistoryRetention.parse(c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY, null))
+    // 一個位元組，0 表示偏好已寫入。編號固定，不依賴 enum 順序，永遠不存口述文字。
+    private val codes = listOf(HistoryRetention.NONE, HistoryRetention.DAY, HistoryRetention.WEEK,
+        HistoryRetention.MONTH, HistoryRetention.YEAR, HistoryRetention.FOREVER)
+    private fun marker(c: Context) = File(c.filesDir, "history.retention")
+    private fun preferences(c: Context) = c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+    private fun saved(c: Context) = HistoryRetention.parse(preferences(c).getString(KEY, null))
+    private val blocked = mutableMapOf<File, HistoryRetention>()
 
-    fun set(c: Context, retention: HistoryRetention) {
-        c.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(KEY, retention.id).apply()
+    /** 舊版升級也先預留位置。絕不蓋過未完成的選擇或損壞的記號。 */
+    internal fun prepare(c: Context) {
+        val file = marker(c)
+        if (file !in blocked && !file.exists()) mark(c, null)
+    }
+
+    internal fun lastSaved(c: Context): HistoryRetention? {
+        val id = preferences(c).getString(KEY, null) ?: return null
+        return codes.firstOrNull { it.id == id }
+    }
+
+    private fun pending(c: Context): HistoryRetention? {
+        val file = marker(c)
+        blocked[file]?.let { return it }
+        if (!file.exists()) return null
+        val code = RandomAccessFile(file, "r").use { it.read() }
+        if (code == 0) return null
+        return codes.getOrNull(code - 1) ?: throw IOException("unknown retention marker")
+    }
+
+    private fun mark(c: Context, limit: HistoryRetention?): Boolean {
+        val file = marker(c)
+        return try {
+            RandomAccessFile(file, "rw").use {
+                it.write(if (limit == null) 0 else codes.indexOf(limit) + 1)
+                it.fd.sync()
+            }
+            blocked.remove(file)
+            true
+        } catch (_: IOException) {
+            if (limit != null) blocked[file] = limit
+            false
+        }
+    }
+
+    internal fun readable(c: Context) = try { pending(c); true } catch (_: IOException) { false }
+
+    /** 標記讀不出時暫停讀寫，不假設永久，也不因讀取失敗直接刪除。 */
+    @Synchronized fun setting(c: Context): HistoryRetention = try {
+        pending(c) ?: saved(c)
+    } catch (_: IOException) { HistoryRetention.NONE }
+
+    @Synchronized internal fun retry(c: Context): Boolean = try {
+        pending(c)?.let { set(c, it) } ?: true
+    } catch (_: IOException) { false }
+
+    @Synchronized fun set(c: Context, retention: HistoryRetention): Boolean {
+        val previous = setting(c)
+        if (previous == HistoryRetention.NONE && retention != previous) {
+            // 即使兩次設定之間完全沒有讀寫，也不能讓舊檔跟著重新開放。讀不到標記時維持關閉。
+            if (!readable(c) || !HistoryStore.clear(c)) return false
+        }
+        if (previous != retention) HistoryStore.invalidatePending()
+        val strict = minOf(previous, retention, compareBy { codes.indexOf(it) })
+        val marked = mark(c, strict)
+        val prefs = preferences(c)
+        // 每次都改一個旗標，以免前次 commit 失敗卻改了記憶體快取，相同值重試時略過磁碟。
+        val edit = prefs.edit()
+        edit.putString(KEY, retention.id)
+        edit.putBoolean("limitWrite", !prefs.getBoolean("limitWrite", false))
+        if (!edit.commit()) return false
+        if (!marked && !marker(c).exists()) {
+            blocked.remove(marker(c))
+            return true
+        }
+        return mark(c, null)
     }
 
     /** 「不保留」連新紀錄都不寫。 */
@@ -214,7 +576,7 @@ object Dictation {
         )).normalize(localized).cleaned
 
     /**
-     * 照聽寫語言／變體決定用字（10-18 Micky：Pixel 選簡體，出來還是繁體——原本不分語言一律轉台灣繁體）。
+     * 照聽寫語言／變體決定用字（10-18 使用者：Pixel 選簡體，出來還是繁體——原本不分語言一律轉台灣繁體）。
      * 台灣繁體：逐字硬轉修正＋站名＋台灣用語；簡體：繁轉簡；香港：只轉繁體字形、不套台灣用語；其他語言不碰。
      */
     fun localize(c: Context, raw: String, language: DictationLanguage, variant: LanguageVariant): String = when {
@@ -244,6 +606,19 @@ object FieldShape {
         (inputType and android.text.InputType.TYPE_MASK_CLASS) == android.text.InputType.TYPE_CLASS_TEXT &&
             (inputType and (android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_IME_MULTI_LINE)) != 0
 
+    /** 密碼與驗證碼欄位全面停用語音。普通數字與電話欄只限制脈絡，仍能口述。 */
+    fun isSecret(inputType: Int, hintText: CharSequence? = null): Boolean {
+        if (looksLikeSecret(hintText)) return true
+        val variation = inputType and android.text.InputType.TYPE_MASK_VARIATION
+        return when (inputType and android.text.InputType.TYPE_MASK_CLASS) {
+            android.text.InputType.TYPE_CLASS_TEXT -> variation == android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                variation == android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                variation == android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+            android.text.InputType.TYPE_CLASS_NUMBER -> variation == android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            else -> false
+        }
+    }
+
     /**
      * 這個欄位可不可以把脈絡（App 名稱／前文／後文／hint）送到雲端整理服務。
      *
@@ -257,19 +632,9 @@ object FieldShape {
      * 一般文字欄與 Email 欄照舊允許（Email 欄在 SmartCleanupTest 有既測試）。
      */
     fun allowsContext(inputType: Int, hintText: CharSequence? = null): Boolean {
-        if (looksLikeSecret(hintText)) return false
+        if (isSecret(inputType, hintText)) return false
         val fieldClass = inputType and android.text.InputType.TYPE_MASK_CLASS
-        val variation = inputType and android.text.InputType.TYPE_MASK_VARIATION
-        return when (fieldClass) {
-            android.text.InputType.TYPE_CLASS_TEXT -> variation !in setOf(
-                android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD,
-                android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
-                android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
-            )
-            android.text.InputType.TYPE_CLASS_NUMBER,
-            android.text.InputType.TYPE_CLASS_PHONE -> false
-            else -> true
-        }
+        return fieldClass != android.text.InputType.TYPE_CLASS_NUMBER && fieldClass != android.text.InputType.TYPE_CLASS_PHONE
     }
 
     /** hint 提到驗證碼／密碼／PIN，就當成敏感欄位（不分大小寫，中英文都看）。 */
@@ -311,7 +676,7 @@ internal object FieldToneHint {
     }
 
     /**
-     * 最後一句不加句號（2026-10-02 Micky：不要每句、最後都用句號，很 AI；同 iOS ToneHint.apply）。
+     * 最後一句不加句號（2026-10-02 使用者：不要每句、最後都用句號，很 AI；同 iOS ToneHint.apply）。
      * 以前只有聊天框的單句訊息；現在所有欄位，分段長文（有換行）照原樣。
      */
     fun apply(text: String, kind: Kind): String = com.utuvo.type.core.SentenceMood.dropFinalPeriod(text)

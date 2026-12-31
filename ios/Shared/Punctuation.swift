@@ -86,7 +86,24 @@ enum PausePunctuator {
         let tokens = dropMidWordPunctuation(rawTokens)
         var out = ""
         // 新引擎的片段幾乎是一個字一段：停頓落在詞中間（「然…後」）不能斷。先斷詞，只准在詞界補標點（2026-09-19 實機「然，後」）。
-        let wordStarts = wordStartOffsets(tokens.map(\.text).joined())
+        let joined = tokens.map(\.text).joined()
+        let wordStarts = wordStartOffsets(joined)
+        let characters = Array(joined)
+        // One silence belongs to one word boundary. The previous token's duration
+        // often covers the silence, so match its end, not every overlapping token.
+        var pauses: [Int: Double] = [:]
+        var next = 1
+        for silence in silences {
+            guard next < tokens.count else { break }
+            while next + 1 < tokens.count,
+                  abs(tokens[next + 1].start - silence.end) <= abs(tokens[next].start - silence.end) {
+                next += 1
+            }
+            let start = tokens[next].start
+            if start >= silence.start - boundaryTolerance && start <= silence.end + boundaryTolerance {
+                pauses[next] = max(pauses[next] ?? 0, silence.duration)
+            }
+        }
         var offset = 0
         /// 語助詞前的停頓先記著（「儲值…了今天」）：斷點挪到語助詞後面，不是丟掉（2026-09-19 實機「就除值了今天，又說」）。
         var deferredGap: TimeInterval?
@@ -98,10 +115,7 @@ enum PausePunctuator {
             if i > 0, let last = out.last {
                 let prev = tokens[i - 1]
                 let timestampGap = token.start - (prev.start + prev.duration)
-                let boundary = token.start
-                let silence = silences.first {
-                    $0.start <= boundary + boundaryTolerance && $0.end >= boundary - boundaryTolerance
-                }?.duration ?? 0
+                let silence = pauses[i] ?? 0
                 var gap = max(timestampGap, silence)
                 if let deferred = deferredGap, !isParticleOnly(piece) { gap = max(gap, deferred); deferredGap = nil }
                 if isParticleOnly(piece), gap >= commaGap { deferredGap = max(deferredGap ?? 0, gap) }
@@ -118,7 +132,14 @@ enum PausePunctuator {
                 // 數字中間不斷（「7:4…2」）；停在「到／再／換成…」這種後面一定還有話的字＝在想下一個詞（「搭到…中正紀念堂」）。
                 let inNumber = (last.isNumber || last == ":" || last == ".") && (piece.first?.isNumber ?? false)
                 let dangling = danglingEndings.contains(where: { out.hasSuffix($0) })
-                if !boundaryHasPunct && gap >= commaGap && !isParticleOnly(piece) && atWordBoundary && !hesitation && !inNumber && !dangling {
+                // Check syntax only for a real break, not on every character.
+                let following = gap >= commaGap ? String(characters.dropFirst(tokenOffset).prefix(6)) : ""
+                let clauseCue = gap >= commaGap && (particleEnded || ClauseRules.endsAsQuestion(subclause)
+                    || ClauseRules.connectors.contains(where: { following.hasPrefix($0) })
+                    || ["我", "你", "他", "她", "請", "把", "明天", "今天", "接著"].contains(where: { following.hasPrefix($0) }))
+                let midPhrase = gap >= commaGap && ClauseRules.continuesPhrase(before: subclause, after: following)
+                if !boundaryHasPunct && gap >= commaGap && (gap >= 0.33 || clauseCue)
+                    && !midPhrase && !isParticleOnly(piece) && atWordBoundary && !hesitation && !inNumber && !dangling {
                     // 英文標點只給純英文的句子；中文句尾剛好是英文字（「交 ADM」）照樣用全形（2026-09-19 新引擎實測「DMBWF,」）。
                     let latin = isLatinish(last) && !containsCJK(out)
                     if gap >= periodGap {
@@ -322,6 +343,22 @@ enum ClauseRules {
     /// 前一個字是這些就不斷（「就是因為」「的結果」「不只是」「並且而且」）。
     static let gluedBefore: Set<Character> = ["是", "就", "正", "都", "也", "只", "才", "並", "還", "的", "不", "，", "、", "并", "还"]
 
+    // 「結果」也可以是名詞。避免把動詞與受詞、量詞與名詞拆開。
+    static func continuesPhrase(before: String, after: String) -> Bool {
+        if after.hasPrefix("結果") || after.hasPrefix("结果") {
+            return ["辨識","識別","识别","辨识","測試","测试","檢查","检查","分析","搜尋","搜索","查詢","查询",
+                    "比對","比对","翻譯","翻译","計算","计算","輸出","输出","實驗","实验","處理","处理",
+                    "投票","比賽","比赛","調查","调查","最終","最终","查看","確認","确认","的"].contains { before.hasSuffix($0) }
+        }
+        if ["這","这","那","整個","整个","我的","你的","一下"].contains(where: { after.hasPrefix($0) }),
+           ["檢查","检查","確認","确认","處理","处理","修正","修改","更新","使用","調整","调整","查看","翻譯","翻译","完成"].contains(where: { before.hasSuffix($0) }) {
+            return true
+        }
+        if ["一段","這段","这段","這份","这份","一份","這個","这个","那個","那个"].contains(where: { before.hasSuffix($0) }),
+           ["文字","內容","内容","訊息","消息","錄音","录音","檔案","文件","報告","报告","問題","问题","句子"].contains(where: { after.hasPrefix($0) }) { return true }
+        return false
+    }
+
     static func connectorCommas(_ s: String) -> String {
         var chars = Array(s)
         var i = 0
@@ -334,6 +371,11 @@ enum ClauseRules {
                    let w = Array(word)
                    return i + w.count <= chars.count && Array(chars[i..<(i + w.count)]) == w
                }) {
+                if continuesPhrase(before: String(chars[max(0, i-4)..<i]), after: hit) {
+                    sinceBreak += hit.count
+                    i += hit.count
+                    continue
+                }
                 chars.insert("，", at: i)
                 i += 1 + hit.count
                 sinceBreak = hit.count

@@ -25,6 +25,7 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.text.InputType
 
 /**
  * UTUVO Type 鍵盤（Android）。行為對齊 iOS build 14：
@@ -122,6 +123,7 @@ class UTUVOImeService : InputMethodService() {
     private var activeIntent: Intent? = null
     private var restartPending = false
     private var restartRetries = 0
+    private var busyErrors = 0
     private val restartRunnable = Runnable { restartRecognizer() }
     /** 重開排程掛在服務自己的主執行緒 Handler：掛在鍵盤 view 上，view 在兩段之間被重建（例：轉向）就永遠不會跑（review 抓到）。 */
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -141,12 +143,44 @@ class UTUVOImeService : InputMethodService() {
      * （使用者的整理 key → [AssistantRoutes.pick]），提示詞在 [VoiceModes]。
      */
     private var voiceMode: VoiceMode = VoiceMode.DICTATE
-    /** 改寫模式沒有選取文字時，使用者選了「這一段」還是「全部文字」；null＝還沒選。 */
-    private var pendingScope: EditScope? = null
     /** 一次性的復原（[VoiceUndo]）：剛插入或剛改寫掉的文字。只留一次，再動一次就作廢。 */
     private var voiceUndo: VoiceUndo? = null
+    private var voiceUndoSlot: FieldExit.Slot? = null
+    private val fields = FieldTracker()
+    private val exit = FieldExit(fields, ::sendDownUpKeyEvents) {
+        currentInputConnection?.takeIf { inputStarted && lastStartedConnection === it }
+    }
+    private var inputStarted = false
+    private var sameConnection = false
+    private var inputViewStarted = false
+    private class WaitingCard(var text: String, var note: String?, val field: FieldTracker.Field)
+    private class DetachedAnswer(val card: WaitingCard, val consent: CloudConsent, val permit: HistoryStore.Permit?) {
+        // 寫入和補結果依序在同一條工作執行緒處理。
+        var saved: HistoryStore.Record? = null
+    }
+    // 有鍵但值為 null：還在等回覆，且沒有離開輸入框。
+    private val answersInProgress = mutableMapOf<Int, DetachedAnswer?>()
+    private val waitingCards = ArrayDeque<WaitingCard>()
+    private var shownCard: WaitingCard? = null
+    private var foldUntil = 0L
+    private var foldField: FieldTracker.Field? = null
+    private var awaitingFoldReconnect = false
+    private class DetachedCloud(val route: TurnSnapshot, var preserved: Boolean = false)
+    private val cloudDetached = mutableMapOf<Int, DetachedCloud>()
+    private val heldInsertions = sortedMapOf<Int, String>()
+    private val inFlightWords = mutableMapOf<Int, String>()
+    private class FoldedTranslation(val route: TurnSnapshot, val original: WaitingCard, var result: String? = null)
+    private val translating = mutableSetOf<Int>()
+    private val foldedPreviews = mutableMapOf<Int, FoldedTranslation>()
+    private fun slotOf(route: TurnSnapshot) = exit.at(route.field)
+    private fun mayTell(turn: Int): Boolean = turns.isLatest(turn) || !turns.cancellable
+
     /** 這一次語音的身分與狀態（mobile-keyboard-1）：✕ 只作廢這一次，不動上一段還在背景跑的整理。 */
-    private val turns = VoiceTurns()
+    private val turns = VoiceTurns { route ->
+        val editor = route.editor ?: readTarget(route.voiceMode, route.scope, route.phoneOnly)
+        route.copy(editor = editor, field = fields.here, history = HistoryStore.permit(this),
+            writingBefore = if (route.voiceMode == VoiceMode.HELP_WRITE) editor?.before else null)
+    }
     /** 翻譯前的智慧整理（modes-2）還在跑：哪一次語音的、怎麼取消。 */
     private var translateCleanup: Pair<Int, CleanupCancellation>? = null
     /** 游標前後各取多少字來算範圍（InputConnection 的 n 是 UTF-16 偏移）。 */
@@ -163,19 +197,54 @@ class UTUVOImeService : InputMethodService() {
     private data class SpaceUndo(val keys: List<Char>, val inserted: String)
     private var spaceUndo: SpaceUndo? = null
     /** 按下就刪掉的那一個字；滑開＝其實是要切換鍵盤，把它補回去。 */
-    private var lastDeleted: Char? = null
+    private var lastDeleted: FieldExit.KeyChange? = null
+    private var lastInserted: FieldExit.KeyChange? = null
+
+    private fun forgetKey() {
+        lastInserted = null
+        lastDeleted = null
+        spaceUndo = null
+    }
     /** 自動學字典：語音貼上後，刪掉重打的同音字記進個人字典。 */
     private val learner = CorrectionLearner()
     /** 智慧整理（選配）：先貼手機結果，背景整理好再換；連講多段也對得上。 */
     private val chain = CorrectionChain()
     private var refining = 0
-    private val pendingCleanupRequests = mutableSetOf<CleanupCancellation>()
+    private val pendingCleanupRequests = mutableMapOf<CleanupCancellation, CleanupAnchor>()
+
+    private data class CleanupAnchor(val consent: CloudConsent, val target: VoiceTarget, val inserted: String)
+    /** 撤回雲端傳送後，手機已聽到的話仍屬於使用者。這份狀態沒有網路授權。 */
+    private data class OriginalOnly(val afterChange: CloudConsent, val reason: String, val missing: Boolean)
+    private val originals = mutableMapOf<Int, OriginalOnly>()
+    private val cloudChanged: () -> Unit = {
+        val afterChange = CloudConsent.capture()
+        val discard = Runnable {
+            turns.pending().forEach { (turn, route) ->
+                if (!route.consent.valid) keepOriginalAfterChange(turn, route, afterChange)
+            }
+            cancelPendingCleanups { !it.consent.valid }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) discard.run() else mainHandler.post(discard)
+    }
     /** 雲端語音辨識（選配）：有開關、有 key、語言支援時才錄一份給雲端；失敗照用系統結果。 */
     private val cloudRecorder = CloudRecorder()
     /** 每次離開輸入框就加一：非同步結果回來時用它判斷還是不是同一個欄位。 */
     private var inputGeneration = 0
-    /** onStartInputView 看到的 fieldId：同 App 內換欄位時用它分辨「換欄位」與「同一欄重開鍵盤」。 */
+    private var lastStartedConnection: android.view.inputmethod.InputConnection? = null
     private var lastStartedFieldId = -1
+    private var lastStartedPackage: String? = null
+    private var blockedEditor = true
+
+    private fun blocksVoice(info: EditorInfo?) =
+        info == null || FieldShape.isSecret(info.inputType, info.hintText)
+
+    private fun sensitiveEditor() = blockedEditor || blocksVoice(currentInputEditorInfo)
+
+    private fun blockSensitiveVoice(): Boolean {
+        if (!sensitiveEditor()) return false
+        keyboard?.setHint(getString(R.string.hint_private_field), error = false)
+        return true
+    }
     private val cloudWorker = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
         Thread(r, "cloud-asr-worker").apply { isDaemon = true }
     }
@@ -186,7 +255,10 @@ class UTUVOImeService : InputMethodService() {
     private var liveCloudLastChunk: FloatArray? = null
     private var cloudKey: String? = null
     private var cloudProvider: SmartCleanup.Provider? = null
+    // 分段、整段與重送都只能用開始錄音時告知的服務和金鑰。
+    private var cloudBackups = emptyList<Pair<SmartCleanup.Provider, String>>()
     private var cloudAsrRunning = false
+    private var cloudAsrJobs = 0
     /** 取回雲端錄音（按停）的時間：有裝置端文字可退時，雲端重辨識的總時限從這一刻算（capture-latency-v1）。 */
     private var cloudStoppedAtNanos = 0L
     /** 這一次按停的時間（量「按停到辨識完成」，見 [StopLatencyLog]）；early＝按停當下就送了雲端最後一段。 */
@@ -211,6 +283,8 @@ class UTUVOImeService : InputMethodService() {
     /** 短暫提示與它的到期時間（[showNotice]）：送出文字後宿主會回呼 onUpdateSelection，不能馬上被待機提示蓋掉。 */
     private var notice: String? = null
     private var noticeUntil = 0L
+    private var noticeError = false
+    private var noticeSettings = false
 
     // ── 候選列的預測（對齊 iOS `KeyboardViewController`）──
 
@@ -228,7 +302,7 @@ class UTUVOImeService : InputMethodService() {
     private fun suggester(): EnglishSuggester = englishSuggester ?: EnglishSuggester(this) { word, items ->
         val generation = inputGeneration
         keyboard?.post {
-            if (generation != inputGeneration) return@post          // 換了輸入框
+            if (generation != inputGeneration || !allowsSuggestions()) return@post
             if (ime != null) return@post                            // 換回中文
             if (com.utuvo.type.core.EnglishSuggestions.currentWord(englishWord) != word) return@post  // 字早被改掉
             suggestions = if (items.isEmpty()) Suggestions.None else Suggestions.English(items)
@@ -272,6 +346,7 @@ class UTUVOImeService : InputMethodService() {
                 refreshContext()
             }
             override fun onTranslatePick(target: Translation.Target) {
+                if (blockSensitiveVoice()) return
                 translateTarget = target
                 mode = KeyboardMode.Translate(target)
                 keyboard?.setEditMode(false)
@@ -285,6 +360,26 @@ class UTUVOImeService : InputMethodService() {
             override fun onSurfaceChanged(surface: KeyboardView.Surface) = switchSurface(surface)
             override fun onCompose(key: Char) { compose(key) }
             override fun onInsert(text: String) = insert(text)
+            override fun markTarget() = currentMark()
+            override fun replaceMark(target: MarkTarget, symbol: String) {
+                if (currentMark() != target) return
+                if (exit.here().replace(1, 0, symbol, target.mark.toString())) {
+                    dropInsertUndo()
+                    syncAutoCapitalization()
+                }
+            }
+            override fun onPhoneDictation() {
+                if (!listening && !turns.cancellable && !blockSensitiveVoice() &&
+                    voiceMode == VoiceMode.DICTATE && translateTarget == null) {
+                    startListening(null, phoneOnly = true)
+                }
+            }
+            override fun onOpenSettings() {
+                cancelVisibleWork()
+                startActivity(Intent(this@UTUVOImeService, MainActivity::class.java)
+                    .setAction(MainActivity.SHOW_SMART_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            }
             override fun onDelete() = delete()
             override fun onSpace() = space()
             override fun onEnter() = enter()
@@ -310,12 +405,111 @@ class UTUVOImeService : InputMethodService() {
             override fun onUndoCompose() = undoCompose()
             override fun onUndoDelete() = undoDelete()
             override fun onUndoSpace() = undoSpace()
+            override fun onKeyReleased() = forgetKey()
         })
         keyboard = v
         return v
     }
 
+    override fun onCreate() {
+        super.onCreate()
+        CloudConsent.observe(cloudChanged)
+        HistoryExpiry.onOpen(this)
+    }
+
+    /** 宿主可以在重啟時替換編輯器，即使編號、文字和選取都相同也不能沿用。 */
+    private fun enterEditor(info: EditorInfo?, restarting: Boolean, newInput: Boolean = false) {
+        val blocked = blocksVoice(info)
+        val connection = currentInputConnection
+        val app = info?.packageName.orEmpty()
+        val key = info?.takeIf { it.inputType != android.text.InputType.TYPE_NULL || it.fieldId > 0 }?.let {
+            FieldKey(app, it.fieldId, it.inputType, it.fieldName, it.hintText?.toString())
+        }
+        if (newInput || !restarting || blocked || connection == null || lastStartedConnection !== connection ||
+            lastStartedFieldId != info?.fieldId || lastStartedPackage != app || fields.here.key != key) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            val previousField = fields.here
+            val idleMode = voiceMode.takeIf {
+                newInput && restarting && !blocked && !blockedEditor && !turns.cancellable &&
+                    !listening && inputViewStarted && it != VoiceMode.DICTATE
+            }
+            val folding = !blocked && foldField != null && now <= foldUntil && key != null && foldField?.key == key
+            leaveEditor(allowPreview = folding)
+            if (newInput) {
+                awaitingFoldReconnect = false
+                fields.start(app, key, restarting, secret = blocked, now = now, passing = !screenInUse())
+                // 只留同一欄尚未開錄的模式。leaveEditor 已經撤回舊請求，範圍也必須重選。
+                if (idleMode != null && fields.here === previousField) voiceMode = idleMode
+                if (!folding) {
+                    foldedPreviews.clear()
+                    foldField = null
+                }
+            }
+            waitingCards.removeAll { !fields.mayReturn(it.field) || it.field.secret }
+            ime?.reset()
+            composedKeys.clear()
+            composeContext = ""
+            rerankGeneration++
+        }
+        blockedEditor = blocked
+        lastStartedConnection = connection
+        lastStartedFieldId = info?.fieldId ?: -1
+        lastStartedPackage = info?.packageName
+    }
+
+    private fun screenInUse(): Boolean = getSystemService(android.os.PowerManager::class.java)?.isInteractive != false &&
+        getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked != true
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        fields.rebuilding(now)
+        foldField = fields.here
+        foldUntil = now + 3000
+        awaitingFoldReconnect = foldField != null
+        val hint = keyboard?.recordingHintText()
+        val layout = keyboard?.activeSurface
+        sameConnection = true
+        try {
+            super.onConfigurationChanged(newConfig)
+        } finally {
+            sameConnection = false
+        }
+        if (listening && turns.cancellable) restoreRecording(hint)
+        else if (inputViewStarted && layout != null && layout != KeyboardView.Surface.VOICE) {
+            // 只換畫面，不重打、送出或清空正在組的字。
+            keyboard?.show(layout, hantUsesPinyin)
+            val moving = newConfig.screenWidthDp != composingWidth && newConfig.screenWidthDp > 0
+            if (moving && ime?.isEmpty == false && screenInUse() &&
+                composingUntil > android.os.SystemClock.uptimeMillis()) {
+                keepComposing(true, newConfig.screenWidthDp)
+            } else keyboard?.holdCompositionUntil(composingUntil)
+            ime?.let { keyboard?.showCandidates(it.conversion, it.candidates) }
+            syncAutoCapitalization()
+        } else if (inputViewStarted) showWaitingCard()
+    }
+
+    private fun restoreRecording(hint: String?) {
+        keyboard?.apply {
+            show(KeyboardView.Surface.VOICE, hantUsesPinyin)
+            setVoiceMode(voiceMode)
+            setListening(true)
+            setCancelVisible(true)
+            if (!hint.isNullOrBlank()) setHint(hint, error = false)
+            showTranscript(session?.preview(lastPartial) ?: lastPartial)
+        }
+    }
+
+    override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        super.onStartInput(attribute, restarting)
+        if (sameConnection) return
+        // restartInput 可以重用連線，甚至把它改指另一欄。新的輸入事件一律收回舊欄的傳送與寫入權。
+        enterEditor(attribute, restarting, newInput = true)
+        inputStarted = true
+    }
+
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        if (!sameConnection) enterEditor(info, restarting)
+        inputViewStarted = true
         // App 內（或系統設定）換了介面語言：鍵盤畫面還是舊語言的，重建再用。
         if (keyboard != null && keyboardLocale != null && keyboardLocale != localeTag()) {
             val v = createKeyboardView()
@@ -323,32 +517,31 @@ class UTUVOImeService : InputMethodService() {
             setInputView(v)
         }
         super.onStartInputView(info, restarting)
+        keyboard?.closeSymbols()
         // 打字鍵盤增刪排序：每次叫出鍵盤讀一次設定；目前那個被關掉就回語音。
         keyboard?.let { kb -> if (!kb.setEnabledTyping(TypingSurfaces.enabled(this))) switchSurface(KeyboardView.Surface.VOICE) }
-        // 2026-10-14（Q3-repair1 review-agy ⑤）：同一個 App 內換欄位不會走 onFinishInputView，
-        // 只會再走一次 onStartInputView。雲端辨識／英文建議還在路上時這裡要作廢，
-        // 否則回來貼進的是新欄位（同 onFinishInputView 的理由，只是換了觸發點）。
-        // 只在 fieldId 真的換了才加：restarting（同一個欄位重開鍵盤，例如轉向）不該作廢等中的結果。
-        val fieldId = info?.fieldId ?: -1
-        if (fieldId != lastStartedFieldId) {
-            lastStartedFieldId = fieldId
-            inputGeneration++
-            dropInsertUndo()   // 換了欄位：剛才那一段不在這裡
-        }
         preloadFixers()
         // 每次叫出鍵盤從語音開始（打字是修正用的）。錄音中不切。
         // 提示也重設：錄音被中斷（鍵盤收起又叫出）時，否則會一直卡在「整理中…」（真機實測）。
         if (!listening) {
-            switchSurface(KeyboardView.Surface.VOICE)
+            if (!sameConnection) switchSurface(KeyboardView.Surface.VOICE)
+            keyboard?.setVoiceMode(voiceMode)
             keyboard?.setCancelVisible(turns.cancellable)
             keyboard?.showTranscript("")
             keyboard?.showModeRow(true)
             keyboard?.setHint(getString(R.string.hint_idle), error = false)
             // 別處（主 app）改過聽寫語言或翻譯語言：叫出鍵盤時同步回徽章與弧。
             keyboard?.setDictationLanguage(dictation())
+            if (voiceMode == VoiceMode.SPEAK_TO_EDIT && canReadContext() && selectedText().isNullOrBlank())
+                keyboard?.showScopePicker(allTextAvailable())
         }
         refreshContext()
         // 個人字典／詞庫包可能在別處改過：重新抓使用者詞，英文建議才不會用到舊的。
+        if (!listening) {
+            putCardAway()
+            showFoldedTranslations()
+            showWaitingCard()
+        }
         EnglishUserTerms.reload()
         clearSuggestions()
         englishWord = ""
@@ -360,12 +553,17 @@ class UTUVOImeService : InputMethodService() {
     /** 游標在別的地方（或換了一個輸入框）→ 重新判斷句首要不要大寫（同 iOS `textDidChange` 路徑）。 */
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStartIndex: Int, candidatesEndIndex: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStartIndex, candidatesEndIndex)
+        // 連中途移開再移回也不接受。不要只在結果回來時比對最後的位置。
+        turns.pending().forEach { (turn, route) ->
+            if (route.editor?.at(newSelStart, newSelEnd) != true || !sameEditor(route)) targetChanged(turn)
+        }
+        cancelPendingCleanups { !it.target.at(newSelStart, newSelEnd) || !cleanupMatches(it) }
         syncAutoCapitalization()
         // 使用者自己選了一段字（或取消選取）→ 提示與光球顏色要立刻跟上（同 iOS `refreshContext`）。
         // 組字中不算：Android 在輸入期間會把組字區報成選取，那會讓光球一直顯示「說出要怎麼改」。
         if (!listening && ime == null) refreshContext()
         // 宿主那邊的文字或游標變了（不是我們插的）：英文模式重讀游標前的字。
-        if (ime == null) {
+        if (ime == null && allowsSuggestions()) {
             val word = com.utuvo.type.core.EnglishSuggestions.currentWord(textBeforeCursor())
             if (word != englishWord) {
                 englishWord = word
@@ -374,33 +572,82 @@ class UTUVOImeService : InputMethodService() {
         }
     }
 
-    override fun onFinishInputView(finishingInput: Boolean) {
-        inputGeneration++   // 雲端辨識／英文建議還在路上：回來時已經不是這個輸入框了，丟掉（同 iOS 的 commandID 比對）
+    /** 先讓所有回呼和送出前檢查失效，再釋放錄音。換欄位絕不能走「按停送出」。 */
+    private fun leaveEditor(allowPreview: Boolean = false) {
+        keepComposing(false)
+        putCardAway()
+        // 只有旋轉或摺疊時抵達的結果能交回本人確認，原本的送出權一律失效。
+        for ((id, route) in turns.pending()) preserveDetached(id, route, allowPreview)
+        translating.clear()
+        heldInsertions.clear()
+        originals.clear()
+        inFlightWords.clear()
+        englishSuggester?.destroy()
+        englishSuggester = null
+        voiceUndoSlot = null
+        lastStartedConnection = null
+        blockedEditor = true
+        inputGeneration++
+        turns.leaveEditor()
         cancelPendingCleanups()
-        commitComposition()
+        translateCleanup?.second?.cancel()
+        translateCleanup = null
+        earlyJobs.cancelAll()
+        if (session != null || listening) stopCapture()
+        else dropCloudRecording()
+        activeCleanupContext = SmartCleanup.CleanupContext()
+        lastDictation = null
+        learner.dictationInserted("")
+        forgetKey()
         clearSuggestions()
         englishWord = ""
         chain.clear()
         translateTarget = null
-        mode = KeyboardMode.Dictate
-        if (listening) stopListening()
-        dropCloudRecording()
-        // 鍵盤收起：這一次的 ✕ 收掉（結果照舊走 inputGeneration 的作廢規則，這裡不改）；剛才的復原也不在了。
-        endTurn(turns.current)
+        resetVoiceModeState()
+        voiceUndo = null
         dropInsertUndo()
+        keyboard?.hideAnswerCard()
+        keyboard?.showTranscript("")
+        keyboard?.setCancelVisible(false)
         notice = null
+    }
+
+    override fun onFinishInputView(finishingInput: Boolean) {
+        if (!sameConnection) {
+            if (!screenInUse()) fields.screenOff()
+            inputViewStarted = false
+            commitComposition()
+            leaveEditor()
+            keyboard?.closeSymbols()
+        }
         super.onFinishInputView(finishingInput)
     }
 
+    override fun onWindowHidden() {
+        if (!sameConnection) {
+            inputViewStarted = false
+            leaveEditor()
+        }
+        super.onWindowHidden()
+    }
+
+    override fun onFinishInput() {
+        if (!sameConnection) {
+            if (!screenInUse()) fields.screenOff()
+            inputStarted = false
+            leaveEditor()
+        }
+        super.onFinishInput()
+    }
+
     override fun onDestroy() {
+        CloudConsent.remove(cloudChanged)
+        leaveEditor()
         mainHandler.removeCallbacks(restartRunnable)
-        cancelPendingCleanups()
-        earlyJobs.cancelAll()
         onDeviceRecognizer?.destroy()
         cloudRecognizer?.destroy()
         recognizer = null
-        dropCloudRecording()
-        cloudWorker.shutdownNow()
+        cloudWorker.shutdown()
         englishSuggester?.destroy()
         englishSuggester = null
         rerankGeneration++
@@ -419,9 +666,19 @@ class UTUVOImeService : InputMethodService() {
 
     // ── 打字 ──
 
+    private fun cancelVisibleWork() {
+        turns.pending().forEach { (id, _) -> discardTurn(id) }
+        cancelPendingCleanups()
+        foldedPreviews.clear()
+    }
+
     private fun switchSurface(surface: KeyboardView.Surface) {
         // 換去打字＝要自己改字了：剛才那段聽寫／翻譯的一鍵復原作廢（回來不會再出現過期的「復原」）。
-        if (surface != KeyboardView.Surface.VOICE) dropInsertUndo()
+        if (surface != KeyboardView.Surface.VOICE) {
+            cancelVisibleWork()
+            dropInsertUndo()
+            putCardAway()
+        }
         commitComposition()
         ime = when (surface) {
             KeyboardView.Surface.HANT -> session(if (hantUsesPinyin) ImeSession.Kind.PINYIN_HANT else ImeSession.Kind.ZHUYIN)
@@ -431,7 +688,8 @@ class UTUVOImeService : InputMethodService() {
         clearSuggestions()
         englishWord = ""
         keyboard?.show(surface, hantUsesPinyin)
-        if (surface == KeyboardView.Surface.EN) {
+        if (surface == KeyboardView.Surface.EN && allowsSuggestions()) {
+            EnglishWords.preload(this)
             englishWord = com.utuvo.type.core.EnglishSuggestions.currentWord(textBeforeCursor())
             scheduleEnglishSuggestions()
         }
@@ -441,17 +699,28 @@ class UTUVOImeService : InputMethodService() {
     private fun session(kind: ImeSession.Kind) = sessions.getOrPut(kind) { ImeSession(this, kind) }
 
     /** 游標前的文字（英文建議、英文選字都要以宿主當下的文字為準，不靠累加的 englishWord）。 */
-    private fun textBeforeCursor(n: Int = 64): String? = currentInputConnection?.getTextBeforeCursor(n, 0)?.toString()
+    private fun textBeforeCursor(n: Int = 64): String? =
+        if (sensitiveEditor()) null else currentInputConnection?.getTextBeforeCursor(n, 0)?.toString()
+
+    // 只有按鍵或正在組字時切換螢幕寬度才續計。候選重排不續計，已經閒置或鎖定也不能喚醒。
+    private var composingUntil = 0L
+    private var composingWidth = 0
+    private fun keepComposing(active: Boolean, width: Int = resources.configuration.screenWidthDp) {
+        composingWidth = if (active) width else 0
+        composingUntil = if (active) android.os.SystemClock.uptimeMillis() + 12_000L else 0L
+        keyboard?.holdCompositionUntil(composingUntil)
+    }
 
     private fun refreshComposition() {
         // 組字一變（打字、選字、刪字）整頁候選就過期了：收起來，候選列回到一般的前 20 個。
         keyboard?.hideCandidatePanel()
         val s = ime
         if (s == null || s.isEmpty) {
+            keepComposing(false)
             keyboard?.showCandidates("", emptyList())
             return
         }
-        currentInputConnection?.setComposingText(s.preedit, 1)
+        exit.here().compose(s.preedit)
         if (!s.isEmpty) suggestions = Suggestions.None
         // 第 0 格＝整串送出會得到的字（注音簡拼時輸入框顯示 ㄋㄏ、第 0 格顯示 你好）。
         keyboard?.showCandidates(s.conversion, s.candidates)
@@ -465,10 +734,11 @@ class UTUVOImeService : InputMethodService() {
      */
     private fun scheduleRerank() {
         val s = ime ?: return
-        if (!HantInput.aiRerank(this)) return
+        if (sensitiveEditor() || !HantInput.aiRerank(this)) return
         val readings = s.rerankInput() ?: return
         val generation = ++rerankGeneration
         val contextText = composeContext
+        val slot = exit.here()
         val handler = Handler(Looper.getMainLooper())
         handler.postDelayed({
             if (generation != rerankGeneration) return@postDelayed
@@ -484,7 +754,7 @@ class UTUVOImeService : InputMethodService() {
                         val before = now.conversion
                         now.applyRerank(readings, text)
                         if (now.conversion == before) return@post   // 選到的就是第 0 名，不用動畫面
-                        currentInputConnection?.setComposingText(now.preedit, 1)
+                        if (!slot.compose(now.preedit)) return@post   // 已經換到別的輸入框
                         keyboard?.showCandidates(now.conversion, now.candidates)
                     }
                 }
@@ -498,26 +768,46 @@ class UTUVOImeService : InputMethodService() {
         // 否則上文會含組字本身）。
         if (ime?.isEmpty != false) { composedKeys.clear(); composeContext = textBeforeCursor(64).orEmpty() }
         ime?.type(key)
-        composedKeys.append(key)
+        keepComposing(ime?.isEmpty == false)
+        if (!sensitiveEditor()) composedKeys.append(key)
         refreshComposition()
     }
 
     /** 送出整段組字；回傳送出的文字（空白收回要知道剛剛送出去幾個字）。 */
-    private fun commitComposition(): String? {
+    private fun commitComposition(bySpace: Boolean = false): String? {
         val s = ime ?: return null
         if (s.isEmpty) { composedKeys.clear(); return null }
+        val preedit = if (bySpace) s.preedit else ""
+        keepComposing(false)
         val text = s.commitAll()
-        currentInputConnection?.commitText(text, 1)
+        val slot = exit.here()
+        if (bySpace && !sensitiveEditor()) lastInserted = slot.rememberKey(text, preedit)
+        if (!slot.insert(text)) lastInserted = null
         learnTyped(text)
         keyboard?.showCandidates("", emptyList())
         return text
     }
 
+    private fun currentMark(): MarkTarget? {
+        if (sensitiveEditor()) return null
+        val ic = currentInputConnection ?: return null
+        val (start, end) = selectionOffsets(ic) ?: return null
+        if (start <= 0 || start != end) return null
+        val mark = ic.getTextBeforeCursor(1, 0)?.lastOrNull() ?: return null
+        if (mark.category !in setOf(CharCategory.CONNECTOR_PUNCTUATION, CharCategory.DASH_PUNCTUATION,
+                CharCategory.START_PUNCTUATION, CharCategory.END_PUNCTUATION, CharCategory.OTHER_PUNCTUATION,
+                CharCategory.INITIAL_QUOTE_PUNCTUATION, CharCategory.FINAL_QUOTE_PUNCTUATION)) return null
+        return MarkTarget(start, mark)
+    }
+
     private fun insert(text: String) {
+        forgetKey()
         chain.clear()
         dropInsertUndo()
         commitComposition()
-        currentInputConnection?.commitText(text, 1)
+        val slot = exit.here()
+        if (!sensitiveEditor()) lastInserted = slot.rememberKey(text)
+        if (!slot.insert(text)) { lastInserted = null; return }
         learnTyped(text)
         syncAutoCapitalization()
         noteEnglishInserted(text)
@@ -525,38 +815,54 @@ class UTUVOImeService : InputMethodService() {
 
     /** 打回的字剛好修掉一個語音同音錯字 → 記進個人字典並提示（主 app 字典列表可刪）。 */
     private fun learnTyped(text: String) {
+        if (sensitiveEditor()) return
         val (wrong, right) = learner.didType(text) ?: return
         // 使用者已經在字典頁忽略過同一組修正：不要再學回來。
-        if (DictionaryStore.isIgnored(this, wrong, right)) return
+        if (DictionaryStore.isIgnored(this, wrong, right) || wrong in DictionaryStore.entries(this)) return
         DictionaryStore.add(this, wrong, right, DictionarySync.Source.AUTO)
         keyboard?.setHint(getString(R.string.hint_learned, wrong, right), error = false)
     }
 
     private fun delete() {
+        forgetKey()
         val s = ime
         if (s != null && s.backspace()) {
             // 組字引擎裡退掉的那一下不在文件裡，滑開也沒有東西要補回來（同 iOS）。
             lastDeleted = null
             if (composedKeys.isNotEmpty()) composedKeys.deleteCharAt(composedKeys.length - 1)
-            if (s.isEmpty) currentInputConnection?.setComposingText("", 1)
+            if (s.isEmpty) exit.here().compose("")
             refreshComposition()
             return
         }
         chain.clear()
         dropInsertUndo()
-        val before = currentInputConnection?.getTextBeforeCursor(1, 0)?.lastOrNull()
-        lastDeleted = before
-        learner.willDelete(before)
-        sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+        // Keep the entire grapheme for slide-off undo, including variation selectors and ZWJ.
+        val slot = exit.here()
+        if (sensitiveEditor()) {
+            lastDeleted = null
+            slot.press(KeyEvent.KEYCODE_DEL)
+            return
+        }
+        val before = slot.keyBefore(32).orEmpty()
+        val cluster = if (before.isEmpty()) null else {
+            val boundaries = android.icu.text.BreakIterator.getCharacterInstance()
+            boundaries.setText(before)
+            before.substring(boundaries.preceding(before.length))
+        }
+        lastDeleted = slot.rememberKey("", cluster.orEmpty())
+        if (!slot.open) return
+        learner.willDelete(cluster?.singleOrNull())
+        slot.backspace(lastDeleted)
         syncAutoCapitalization()
         // 刪字可能把整個字刪掉：從游標前的文字重算（不靠累加的 englishWord）。
-        if (ime == null) {
+        if (ime == null && allowsSuggestions()) {
             englishWord = com.utuvo.type.core.EnglishSuggestions.currentWord(textBeforeCursor())
             scheduleEnglishSuggestions()
         }
     }
 
     private fun space() {
+        forgetKey()
         val s = ime
         if (s != null && !s.isEmpty) {
             // 注音：空白＝一聲收尾（還有打到一半的音時）；space() 回 false（簡拼／沒打聲調／只有聲母）
@@ -566,7 +872,7 @@ class UTUVOImeService : InputMethodService() {
                 refreshComposition()
                 return
             }
-            val inserted = commitComposition().orEmpty()
+            val inserted = commitComposition(bySpace = true).orEmpty()
             spaceUndo = SpaceUndo(composedKeys.toList(), inserted)
             // 整串送出後接著給聯想詞（你好 → 嗎）：打字時空白最常用，聯想詞要跟著出現。
             if (inserted.isNotEmpty()) showAssociations(inserted)
@@ -574,8 +880,11 @@ class UTUVOImeService : InputMethodService() {
         }
         clearSuggestions()
         englishWord = ""
+        dropInsertUndo()
         spaceUndo = SpaceUndo(emptyList(), " ")
-        currentInputConnection?.commitText(" ", 1)
+        val slot = exit.here()
+        if (!sensitiveEditor()) lastInserted = slot.rememberKey(" ")
+        if (!slot.insert(" ")) lastInserted = null
         syncAutoCapitalization()
     }
 
@@ -590,9 +899,9 @@ class UTUVOImeService : InputMethodService() {
 
     /** 收回剛刪的字：補回去。 */
     private fun undoDelete() {
-        val text = lastDeleted ?: return
+        val change = lastDeleted ?: return
         lastDeleted = null
-        currentInputConnection?.commitText(text.toString(), 1)
+        if (!sensitiveEditor()) exit.here().undoKey(change)
         syncAutoCapitalization()
     }
 
@@ -602,8 +911,8 @@ class UTUVOImeService : InputMethodService() {
         if (s.isEmpty) return
         s.backspace()
         if (composedKeys.isNotEmpty()) composedKeys.deleteCharAt(composedKeys.length - 1)
-        // 退到空：走 setComposingText("") 而不是只 unmark，否則會留 ghost 字。
-        if (s.isEmpty) currentInputConnection?.setComposingText("", 1)
+        // 退到空：組字區要設成空字串而不是只 unmark，否則會留 ghost 字。
+        if (s.isEmpty) exit.here().compose("")
         refreshComposition()
     }
 
@@ -614,7 +923,7 @@ class UTUVOImeService : InputMethodService() {
     private fun undoSpace() {
         val undo = spaceUndo ?: return
         spaceUndo = null
-        if (undo.inserted.isNotEmpty()) deleteCharsBeforeCursor(undo.inserted)
+        if (undo.inserted.isNotEmpty() && !deleteCharsBeforeCursor(undo.inserted, undo.keys.isNotEmpty())) return
         if (undo.keys.isNotEmpty()) replayComposition(undo.keys)
         syncAutoCapitalization()
     }
@@ -631,13 +940,11 @@ class UTUVOImeService : InputMethodService() {
     }
 
     /** 刪掉游標前剛剛插進去的那幾個字；內容對不上就不動（不要誤刪文件裡既有的字）。 */
-    private fun deleteCharsBeforeCursor(expected: String) {
-        val n = expected.length
-        if (n == 0) return
-        val ic = currentInputConnection ?: return
-        val before = ic.getTextBeforeCursor(n + 8, 0)?.toString().orEmpty()
-        if (!before.endsWith(expected)) return
-        ic.deleteSurroundingText(n, 0)
+    private fun deleteCharsBeforeCursor(expected: String, replay: Boolean = false): Boolean {
+        val change = lastInserted ?: return false
+        lastInserted = null
+        if (sensitiveEditor() || expected.isEmpty() || expected != change.inserted) return false
+        return exit.here().undoKey(change, replay)
     }
 
     /** 句首自動大寫：游標前的文字變了就把英文鍵盤的 Shift 狀態更新（同 iOS `updateAutoCapitalization`）。 */
@@ -652,12 +959,11 @@ class UTUVOImeService : InputMethodService() {
         clearSuggestions()
         englishWord = ""
         val info = currentInputEditorInfo
-        val action = info?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
-        val noEnterAction = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
-        if (!noEnterAction && action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
-            currentInputConnection?.performEditorAction(action)
+        val action = effectiveAction(info)
+        if (action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
+            exit.here().action(action)
         } else {
-            sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+            exit.here().press(KeyEvent.KEYCODE_ENTER)
         }
     }
 
@@ -676,7 +982,7 @@ class UTUVOImeService : InputMethodService() {
     private fun pickCandidate(index: Int) {
         val s = ime ?: return
         val text = if (index < 0) s.commitAll() else s.select(index)
-        if (text.isNotEmpty()) { currentInputConnection?.commitText(text, 1); learnTyped(text) }
+        if (text.isNotEmpty()) { exit.here().insert(text); learnTyped(text) }
         // 選字送出之後、refreshComposition 重算之前，ime 若還有剩餘組字，上文已經多出剛送出的字——
         // 這時不更新，後面 0c 重排會用到過期的上文（少了選中的那一段）。
         if (ime?.isEmpty == false) composeContext = textBeforeCursor(64).orEmpty()
@@ -709,7 +1015,7 @@ class UTUVOImeService : InputMethodService() {
     }
 
     private fun pickAssociation(text: String, context: String) {
-        currentInputConnection?.commitText(text, 1)
+        exit.here().insert(text)
         learnTyped(text)
         showAssociations(context + text)
     }
@@ -721,8 +1027,14 @@ class UTUVOImeService : InputMethodService() {
     }
 
     /** 英文插了字之後更新目前的字：字母（與字中撇號）累加，其他字元（空白、標點、數字）結束這個字。 */
+    private fun allowsSuggestions(): Boolean = !sensitiveEditor() &&
+        currentInputEditorInfo?.let { info ->
+            (info.inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT &&
+                (info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0
+        } == true
+
     private fun noteEnglishInserted(text: String) {
-        if (ime != null) return
+        if (ime != null || !allowsSuggestions()) return
         if (text.length == 1 && com.utuvo.type.core.EnglishSuggestions.isWordCharacter(text[0])) englishWord += text
         else englishWord = ""
         scheduleEnglishSuggestions()
@@ -737,7 +1049,7 @@ class UTUVOImeService : InputMethodService() {
         englishRefreshScheduled = true
         keyboard?.post {
             englishRefreshScheduled = false
-            if (ime != null) return@post
+            if (ime != null || !allowsSuggestions()) return@post
             val word = com.utuvo.type.core.EnglishSuggestions.currentWord(englishWord)
             if (word.isEmpty()) {
                 if (suggestions is Suggestions.English) { suggestions = Suggestions.None }
@@ -755,13 +1067,18 @@ class UTUVOImeService : InputMethodService() {
         clearSuggestions()
         englishWord = ""
         if (word.isEmpty()) return
-        currentInputConnection?.deleteSurroundingText(word.length, 0)
         val inserted = suggestion + " "
-        currentInputConnection?.commitText(inserted, 1)
+        if (!allowsSuggestions() || !exit.here().replace(word.length, 0, inserted, word)) return
         keyboard?.updateAutoCapitalization(inserted)
     }
 
-    private fun enterLabel(info: EditorInfo?): String = when (info?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)) {
+    private fun effectiveAction(info: EditorInfo?): Int {
+        val options = info?.imeOptions ?: return EditorInfo.IME_ACTION_NONE
+        return if (options and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) EditorInfo.IME_ACTION_NONE
+            else options and EditorInfo.IME_MASK_ACTION
+    }
+
+    private fun enterLabel(info: EditorInfo?): String = when (effectiveAction(info)) {
         EditorInfo.IME_ACTION_SEND -> getString(R.string.key_send)
         EditorInfo.IME_ACTION_SEARCH -> getString(R.string.key_search)
         EditorInfo.IME_ACTION_GO -> getString(R.string.key_go)
@@ -775,16 +1092,26 @@ class UTUVOImeService : InputMethodService() {
     private fun toggleListening() = if (listening) stopListening() else startListening()
 
     /** 宿主目前選取中的文字（沒選取回 null）。Android 對應 iOS `textDocumentProxy.selectedText`。 */
-    private fun selectedText(): String? = currentInputConnection?.getSelectedText(0)?.toString()
+    private fun canReadContext(): Boolean = !sensitiveEditor() &&
+        currentInputEditorInfo?.let { FieldShape.allowsContext(it.inputType, it.hintText) } == true
+
+    private fun selectedText(): String? =
+        if (canReadContext()) currentInputConnection?.getSelectedText(0)?.toString() else null
 
     // ── 語音模式（聽寫／幫我寫／改寫／問問題）──
 
     /** 切換語音模式。改寫模式且沒有選取文字時，先請使用者選範圍再開始講。 */
     private fun selectVoiceMode(next: VoiceMode) {
+        if (blockSensitiveVoice()) return
+        if (!canReadContext() && next == VoiceMode.SPEAK_TO_EDIT) {
+            resetVoiceModeState()
+            keyboard?.setHint(getString(R.string.hint_private_field), error = true)
+            return
+        }
+        notice = null
         voiceMode = next
-        pendingScope = null
         dropInsertUndo()
-        keyboard?.hideAnswerCard()
+        closeCard()
         keyboard?.showModeRow(true)
         keyboard?.setVoiceMode(next)
         when (next) {
@@ -801,55 +1128,22 @@ class UTUVOImeService : InputMethodService() {
      * 「全部文字」拿不到完整文字就不給（UI 那邊已經藏起來，這裡再擋一次）。
      */
     private fun pickEditScope(scope: EditScope) {
+        if (blockSensitiveVoice() || !canReadContext()) {
+            resetVoiceModeState()
+            return
+        }
         if (scope == EditScope.ALL && !allTextAvailable()) {
             keyboard?.setHint(getString(R.string.assistant_all_unavailable), error = true)
             return
         }
-        pendingScope = scope
         keyboard?.hideScopePicker()
         refreshContext()
-        startListening()
+        startListening(scope)
     }
 
-    /**
-     * 能不能做「全部文字」。
-     *
-     * 兩個條件都要過：
-     *  1. [android.view.inputmethod.ExtractedText] 為 null、或被宿主截斷
-     *     （partialStartOffset／partialEndOffset 不為 0）→ 不做。
-     *  2. **游標前後讀到的文字加起來要等於 ExtractedText 的全文長度**。
-     *     只看 1 會被「ExtractedText 完整、但 getTextBeforeCursor 視窗被截斷」的宿主騙到，
-     *     那時去改「全部文字」會吃掉我們根本沒讀到的字（review 抓到）。
-     */
-    private fun allTextAvailable(): Boolean {
-        val ic = currentInputConnection ?: return false
-        return runCatching {
-            val extracted = ic.getExtractedText(null, 0) ?: return false
-            if (extracted.partialStartOffset > 0 || extracted.partialEndOffset > 0) return false
-            val w = readCursorWindow(ic) ?: return false
-            VoiceModes.canUseAll(w.before, w.after, extracted.text?.length ?: 0)
-        }.getOrDefault(false)
-    }
+    private fun allTextAvailable() = canReadContext() && editTarget(EditScope.ALL) != null
 
-    /** 游標前後各一段文字（相對游標的 UTF-16 偏移都從 0 起算）。 */
-    private data class CursorWindow(val before: String, val after: String)
-
-    private fun cursorWindow(): CursorWindow? = currentInputConnection?.let { readCursorWindow(it) }
-
-    private fun readCursorWindow(ic: android.view.inputmethod.InputConnection): CursorWindow? = runCatching {
-        CursorWindow(
-            before = ic.getTextBeforeCursor(cursorWindow, 0)?.toString().orEmpty(),
-            after = ic.getTextAfterCursor(cursorWindow, 0)?.toString().orEmpty()
-        )
-    }.getOrNull()
-
-    /**
-     * 游標的絕對位置（UTF-16 偏移）。
-     *
-     * 有完整 ExtractedText 就用 selectionStart。宿主截斷時 selectionStart 是**相對**偏移、
-     * 不能當絕對位置用，改用「游標前文字的長度」當代理：同一個位置就有同樣的長度，
-     * 使用者把游標移開就一定對不上。兩種算法在呼叫端與記錄時必須一致。
-     */
+    /** 拿不到絕對位置時不能用可能截短的前文長度代替。 */
     private fun cursorOffset(ic: android.view.inputmethod.InputConnection): Int? = selectionOffsets(ic)?.first
 
     /**
@@ -861,38 +1155,253 @@ class UTUVOImeService : InputMethodService() {
         // 拿不到 ExtractedText 就不給復原——「前文長度」當代理在兩處長度相同時會刪錯（luna-review B r2）。
         val extracted = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
             ?: return@runCatching null
-        if (extracted.selectionStart < 0) null
-        else (extracted.startOffset + extracted.selectionStart) to (extracted.startOffset + extracted.selectionEnd)
+        val offset = extracted.startOffset
+        if (offset < 0 || extracted.selectionStart !in 0..(Int.MAX_VALUE - offset) ||
+            extracted.selectionEnd !in 0..(Int.MAX_VALUE - offset)) null
+        else (offset + extracted.selectionStart) to (offset + extracted.selectionEnd)
     }.getOrNull()
 
-    /** 這一次要改寫的範圍（相對游標的偏移）與原文。 */
-    private data class EditTarget(val back: Int, val forward: Int, val original: String)
-
-    /** [scope]＝這一次語音開始時選好的範圍（[TurnSnapshot.scope]）。 */
-    private fun editTarget(scope: EditScope?): EditTarget? {
-        scope ?: return null
-        val w = cursorWindow() ?: return null
-        if (scope == EditScope.ALL && !allTextAvailable()) return null
-        val range = if (scope == EditScope.ALL) VoiceModes.allRange(w.before, w.after)
-        else VoiceModes.paragraphAt(w.before, w.after)
-        if (range.length <= 0) return null
-        return EditTarget(
-            back = w.before.length - range.start,
-            forward = range.end - w.before.length,
-            original = range.slice(w.before, w.after)
-        )
+    /** 主執行緒讀取焦點、選取原文和這次將使用的欄位內容。宿主不提供位置就停止。 */
+    private fun localCursor(ic: android.view.inputmethod.InputConnection): Int? {
+        if (Build.VERSION.SDK_INT < 31) return null
+        val window = ic.getSurroundingText(0, 0, 0) ?: return null
+        if (window.selectionStart != window.selectionEnd || window.offset < 0 ||
+            window.selectionStart !in 0..(Int.MAX_VALUE - window.offset)) return null
+        return window.offset + window.selectionStart
     }
+
+    private fun readTarget(voice: VoiceMode, scope: EditScope?, phoneOnly: Boolean = false): VoiceTarget? = runCatching {
+        if (sensitiveEditor()) return null
+        val input = fields.inputSession
+        val info = currentInputEditorInfo ?: return null
+        val ic = currentInputConnection ?: return null
+        val readable = canReadContext()
+        if (!readable && (voice != VoiceMode.DICTATE || scope != null)) return null
+        val offsets = selectionOffsets(ic)
+        if (offsets == null) {
+            if (!readable || voice != VoiceMode.DICTATE || scope != null || translateTarget != null ||
+                (!phoneOnly && (SmartCleanup.includeAppContext(this) || CloudASR.enabled(this) || SmartCleanup.isEnabled(this)))) return null
+            val at = localCursor(ic) ?: return null
+            if (input !== fields.inputSession || currentInputConnection !== ic) return null
+            return VoiceTarget(inputGeneration, info.packageName, info.fieldId, info.inputType, at, at, "",
+                null, null, null, null, localOnly = true)
+        }
+        val (start, end) = offsets
+        val raw = if (start == end) "" else {
+            if (!readable || scope != null) return null
+            ic.getSelectedText(0)?.toString() ?: return null
+        }
+        if (raw.length != kotlin.math.abs(start - end)) return null
+        val context = readable && !phoneOnly && SmartCleanup.includeAppContext(this)
+        val before = if (context || voice == VoiceMode.HELP_WRITE)
+            ic.getTextBeforeCursor(VoiceModes.CONTEXT_LIMIT, 0)?.toString() ?: return null else null
+        val after = if (context) ic.getTextAfterCursor(200, 0)?.toString() ?: return null else null
+        val edit = if (scope != null) editTarget(scope, start) ?: return null else null
+        // 欄位切換中，各個查詢可能一部分仍指向上一格。游標和字數一樣也不能當成同一份原稿。
+        if (raw.isNotEmpty() || before != null || after != null || edit != null) {
+            val window = FieldExit.extract(ic) ?: return null
+            val low = minOf(start, end)
+            val high = maxOf(start, end)
+            if (window.start != start || window.end != end || !window.matches(low, raw)) return null
+            if (before != null && (before.length > VoiceModes.CONTEXT_LIMIT ||
+                    !window.matches(low - before.length, before))) return null
+            if (after != null && (after.length > 200 || !window.matches(high, after))) return null
+            if (edit != null && !window.matches(start - edit.back, edit.original)) return null
+        } else if (selectionOffsets(ic) != offsets) return null
+        if (input !== fields.inputSession || currentInputConnection !== ic) return null
+        VoiceTarget(inputGeneration, info.packageName, info.fieldId, info.inputType, start, end, raw,
+            before, after, if (context) info.hintText?.take(120)?.toString() else null, edit)
+    }.getOrNull()
+
+    private fun targetMatches(route: TurnSnapshot) = route.consent.valid && sameEditor(route)
+
+    private fun sameEditor(route: TurnSnapshot): Boolean =
+        inputStarted && route.field === fields.here && currentInputConnection === lastStartedConnection &&
+            route.editor != null && (!route.editor.localOnly || route.dictating) &&
+            route.editor == readTarget(route.voiceMode, route.scope, route.phoneOnly)
+
+    /** 網路工作在寫出前要透過主執行緒核對正在編輯的位置，拿不到回覆一律拒絕。 */
+    private fun checkedOnMain(check: () -> Boolean): Boolean {
+        if (Looper.myLooper() == Looper.getMainLooper()) return check()
+        val task = java.util.concurrent.FutureTask { check() }
+        if (!mainHandler.post(task)) return false
+        return try {
+            task.get(1500, java.util.concurrent.TimeUnit.MILLISECONDS)
+        } catch (error: Exception) {
+            if (error is InterruptedException) Thread.currentThread().interrupt()
+            task.cancel(false)
+            false
+        }
+    }
+
+    private fun turnAllowed(turn: Int): Boolean {
+        if (!turns.isLive(turn) || turns.snapshot(turn)?.consent?.valid != true) return false
+        val ok = checkedOnMain {
+            turns.isLive(turn) && turns.snapshot(turn)?.let(::targetMatches) == true
+        }
+        if (!ok && turns.snapshot(turn)?.consent?.valid == true) {
+            if (Looper.myLooper() == Looper.getMainLooper()) targetChanged(turn)
+            else mainHandler.post { targetChanged(turn) }
+        }
+        return ok && turns.isLive(turn) && turns.snapshot(turn) != null
+    }
+
+    /** 先關傳送。連續修改、換欄與未顯示提示的請求都不能借用新設定。 */
+    private fun keepOriginalAfterChange(id: Int, route: TurnSnapshot, revision: CloudConsent) {
+        if (!revision.valid || originals.containsKey(id) || !sameEditor(route)) {
+            discardTurn(id)
+            return
+        }
+        val recording = turns.isLatest(id) && turns.phase == VoiceTurns.Phase.RECORDING
+        // 備援設為自動或只開啟整理時，開錄前的缺金鑰提示可能為空。撤掉最後一把後，
+        // 已啟動的手機辨識仍要能完成；原有的傳送許可已作廢，不能重新選路。
+        val lostLast = route.dictating && route.hadService && !SmartCleanup.anyKeySaved(this)
+        val missing = missingKeyHint(route.mode, route.voiceMode)
+            ?: if (lostLast) SmartCleanup.noRouteHint(this) else null
+        if (recording && (!route.audioAnnounced || missing == null)) {
+            discardTurn(id)
+            return
+        }
+        val spoken = heldInsertions[id] ?: inFlightWords[id]
+        val reason = missing ?: getString(if (route.dictating) R.string.hint_cloud_changed_fallback
+                                        else R.string.hint_settings_changed_unsent)
+        val original = OriginalOnly(revision, reason, missing != null)
+        originals[id] = original
+        earlyJobs.cancelTurn(id)
+        translateCleanup?.takeIf { it.first == id }?.let { it.second.cancel(); translateCleanup = null }
+        if (turns.isLatest(id)) {
+            // 原先的手機語音服務若正在讀取同一條收音管線，讓它讀完，關閉後續分段和整段上傳。
+            if (recording && micPipeQueue != null && CloudASR.enabled(this)) {
+                stopLiveCloud()
+                liveCloudLastChunk = null
+                cloudProvider = null
+                cloudKey = null
+                cloudSamples = null
+                cloudBackups = emptyList()
+            } else {
+                dropCloudRecording()
+            }
+            if (recording) {
+                val offline = recognizer != null && recognizer === onDeviceRecognizer
+                keyboard?.setHint(recordingHint.dictating(RecordingRoute.of(offline, null, emptyList()), null, null), false)
+            }
+        }
+        if (spoken != null) {
+            // 傳送中的改寫或譯文不能再替換原文。保留本人說的話，讓本人決定是否插入。
+            keepOriginal(id, route, spoken, original, mayPaste = route.dictating && missing != null)
+        }
+    }
+
+    private fun keepOriginal(id: Int, route: TurnSnapshot, spoken: String, original: OriginalOnly,
+                             mayPaste: Boolean = true) {
+        // 雲端授權失效正是進入這條本機路徑的原因。取消、再改設定、換連線仍一律擋下。
+        if (!turns.ownsOriginal(id) || !original.afterChange.valid || !sameEditor(route)) {
+            discardTurn(id)
+            return
+        }
+        val editor = requireNotNull(route.editor)
+        val plain = mayPaste && (route.dictating || route.translateTarget != null)
+        val paste = plain && editor.start == editor.end && editor.edit == null && spoken.isNotBlank()
+        endTurn(id)
+        resetVoiceModeStateFor(id)
+        if (turns.isLatest(id)) {
+            translateTarget = null
+            keyboard?.showTranscript("")
+        }
+        if (spoken.isBlank()) return
+        if (paste && slotOf(route).write(editor.start, editor.end, editor.start, "", spoken) {
+                original.afterChange.valid && !sensitiveEditor()
+            }) {
+            noteDictation(spoken, spoken, id, route)
+            advanceFollowing(id, route, spoken)
+            if (mayTell(id)) {
+                if (route.dictating && original.missing && SmartCleanup.takeNoKeyNotice(this))
+                    showNotice(getString(R.string.hint_refine_skipped_no_key), revert = true, settings = true)
+                else showNotice(original.reason, error = original.missing, settings = original.missing)
+            }
+        } else {
+            if (mayTell(id)) notice = null
+            writeHistory(route, spoken, spoken, turns.seconds(id) ?: 0)
+            showAnswerCard(spoken, original.reason, route.field)
+            if (mayTell(id)) keyboard?.setHint(original.reason, error = true)
+        }
+    }
+
+    private fun deliverOriginal(id: Int, spoken: String): Boolean {
+        val original = originals[id] ?: return false
+        val route = turns.snapshot(id) ?: return true
+        keepOriginal(id, route, spoken, original)
+        return true
+    }
+
+    /** 同一欄移動了游標。只交還使用者的聲音文字，不取用新選取、不寫入、不當成成功。 */
+    private fun targetChanged(turn: Int) {
+        val route = turns.snapshot(turn) ?: return
+        if (rebuilding(route) || (awaitingFoldReconnect && foldField === route.field)) {
+            // 宿主可能已銷毀欄位，晚一點才送 onFinishInput；先保住剛剛聽到的字。
+            preserveDetached(turn, route)
+        } else if (inputViewStarted && inputStarted && route.field === fields.here && !route.field.secret &&
+            route.consent.valid && currentInputConnection === lastStartedConnection &&
+            turns.ownsOriginal(turn) && !sensitiveEditor()) {
+            val spoken = spokenSoFar(turn)
+            if (!spoken.isNullOrBlank()) showAnswerCard(spoken, getString(R.string.assistant_text_changed), route.field)
+        }
+        discardTurn(turn)
+    }
+
+    private fun discardTurn(turn: Int) {
+        cloudDetached.remove(turn)
+        if (turns.snapshot(turn) == null) return
+        if (turns.isLatest(turn) && turns.cancellable) {
+            cancelVoiceTurn(byUser = false)
+            return
+        }
+        turns.invalidate(turn)
+        endTurn(turn)
+        earlyJobs.cancelTurn(turn)
+        translateCleanup?.takeIf { it.first == turn }?.let { it.second.cancel(); translateCleanup = null }
+    }
+
+    /** 宿主可以只回傳一小段。兩端必須能對上換行或文件邊界，不能把缺少的半段當成空字串。 */
+    private fun editTarget(scope: EditScope, position: Int? = null): EditTarget? = runCatching {
+        val ic = currentInputConnection ?: return null
+        val extracted = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0) ?: return null
+        val text = extracted.text?.toString() ?: return null
+        val cursor = extracted.selectionStart
+        val offset = extracted.startOffset
+        if (cursor !in 0..text.length || cursor != extracted.selectionEnd || offset !in 0..(Int.MAX_VALUE - cursor) ||
+            (position != null && offset + cursor != position)) return null
+        val before = ic.getTextBeforeCursor(cursorWindow, 0)?.toString() ?: return null
+        val after = ic.getTextAfterCursor(cursorWindow, 0)?.toString() ?: return null
+        val full = offset == 0 && (extracted.partialStartOffset < 0 ||
+            (extracted.partialStartOffset == 0 && (extracted.partialEndOffset <= 0 || extracted.partialEndOffset == text.length)))
+        val range = if (scope == EditScope.ALL) {
+            if (!full || cursor != before.length || !VoiceModes.canUseAll(before, after, text.length)) return null
+            VoiceModes.allRange(before, after)
+        } else VoiceModes.paragraphAt(before, after)
+        if (range.length <= 0) return null
+        val back = before.length - range.start
+        val forward = range.end - before.length
+        val from = cursor - back
+        if (from < 0 || forward > text.length - cursor) return null
+        val until = cursor + forward
+        if (scope == EditScope.PARAGRAPH) {
+            if ((from == 0 && offset != 0) || (from > 0 && !VoiceModes.isParagraphBreak(text[from - 1]))) return null
+            if ((until == text.length && !full) || (until < text.length && !VoiceModes.isParagraphBreak(text[until]))) return null
+        }
+        val original = range.slice(before, after)
+        if (!text.regionMatches(from, original, 0, original.length)) return null
+        EditTarget(back, forward, original)
+    }.getOrNull()
 
     /**
      * 所有失敗路徑（取消錄音、辨識錯誤、網路失敗、沒有 key）共用的收尾。
      *
      * 漏掉任何一項都會留下「看起來還在錄音／還在問問題」的假狀態：
-     *  - [pendingScope] 沒清 → 下次按光球又跳回範圍選擇
      *  - 模式切換列沒回來 → 卡片收起後按不到模式
      *  - [voiceMode] 沒回聽寫 → 使用者還停在「幫我寫」，下一句講話被當成「要寫什麼」
      */
     private fun resetVoiceModeState() {
-        pendingScope = null
         keyboard?.hideScopePicker()
         keyboard?.showModeRow(true)
         if (voiceMode != VoiceMode.DICTATE) {
@@ -913,18 +1422,18 @@ class UTUVOImeService : InputMethodService() {
 
     /**
      * 第 [turn] 次語音開始時定下來的走向（[TurnSnapshot]）。交付一律照它走，不讀「現在」的 mode／voiceMode／
-     * translateTarget／pendingScope——那些會被下一次的開始、下一次的 ✕、中途切換模式改掉。
+     * translateTarget——那些會被下一次的開始、下一次的 ✕、中途切換模式改掉。
      * 太舊沒記到時（不會發生）才退回現在的狀態。
      */
     private fun snapshotOf(turn: Int): TurnSnapshot =
-        turns.snapshot(turn) ?: TurnSnapshot(mode, voiceMode, pendingScope, activeCleanupContext)
+        turns.snapshot(turn) ?: TurnSnapshot(mode, voiceMode, context = activeCleanupContext)
 
     /**
      * 選取狀態一變，提示與光球顏色跟著變（同 iOS `refreshContext`）。
      * 有選取＝「說出要怎麼改」（光球薰衣草）；其餘＝一般聽寫。
      */
     private fun refreshContext() {
-        if (listening) return
+        if (listening || blockSensitiveVoice()) return
         val current = updateMode()
         // 走字串資源（簡中介面才翻得到）；文字與 KeyboardMode.idleHint／iOS KeyboardMode.idleHint 相同。
         val hint = when (current) {
@@ -941,18 +1450,22 @@ class UTUVOImeService : InputMethodService() {
             is KeyboardMode.Translate -> getString(R.string.hint_translate_idle, getString(current.target.labelRes))
         }
         // 剛貼出文字時的短暫提示（雲端退回裝置端結果）：一般聽寫的待機提示先不要蓋掉它。
-        val plain = current == KeyboardMode.Dictate && voiceMode == VoiceMode.DICTATE
-        keyboard?.setHint((if (plain) activeNotice() else null) ?: hint, error = false)
+        val ongoing = activeNotice()
+        keyboard?.setHint(ongoing ?: hint, error = ongoing != null && noticeError,
+            offerSettings = ongoing != null && noticeSettings)
     }
 
     /**
      * 顯示一則短暫提示：[millis]（預設 [NOTICE_MILLIS]）內 [refreshContext] 不會把它換回待機提示。
      * [revert]：時間到自己換回待機提示（「不用按住」只顯示 3 秒）；其他提示照舊留到下一次更新。
      */
-    private fun showNotice(text: String, millis: Long = NOTICE_MILLIS, revert: Boolean = false) {
+    private fun showNotice(text: String, millis: Long = NOTICE_MILLIS, revert: Boolean = false,
+                           error: Boolean = false, settings: Boolean = false) {
         notice = text
+        noticeError = error
+        noticeSettings = settings
         noticeUntil = android.os.SystemClock.uptimeMillis() + millis
-        keyboard?.setHint(text, error = false)
+        keyboard?.setHint(text, error, offerSettings = settings)
         if (revert) mainHandler.postDelayed({
             if (notice == text && activeNotice() == null && !listening) { notice = null; refreshContext() }
         }, millis)
@@ -972,14 +1485,62 @@ class UTUVOImeService : InputMethodService() {
         return current
     }
 
-    private fun startListening() {
+    private fun missingKeyHint(requested: KeyboardMode, voice: VoiceMode): String? = when {
+        requested is KeyboardMode.Translate -> Translation.missingKeyHint(this)
+        // 幫我寫、改寫、問問題沒有雲端就做不了：備援開著、但一家都不能用也算缺，不要錄完才說。
+        requested is KeyboardMode.Edit || voice != VoiceMode.DICTATE ->
+            if (SmartCleanup.completionRoute(this) == null) SmartCleanup.noRouteHint(this) else null
+        (CloudASR.enabled(this) && cloudAsrAvailable()) ||
+            // 一把金鑰都沒有就沒有東西會送出去：照常聽寫，只是不整理。存了別家的金鑰才停下來提醒。
+            (SmartCleanup.enabled(this) && !SmartCleanup.usesOnDevice(this) && SmartCleanup.anyKeySaved(this)) ->
+            SmartCleanup.missingKeyHint(this)
+        else -> null
+    }
+
+    /** 開麥克風之前先確認這次要用的雲端服務。講完之後只有什麼都沒辨識到才用（帶[turn]）：有字就一定要留下。 */
+    private fun stopForMissingKey(requested: KeyboardMode, voice: VoiceMode, turn: Int? = null): Boolean {
+        val hint = missingKeyHint(requested, voice) ?: return false
+        if (turn != null) endTurn(turn)
+        if (turn == null || turns.isLatest(turn)) {
+            translateTarget = null
+            notice = null
+            resetVoiceModeState()
+            keyboard?.showTranscript("")
+            dropInsertUndo()
+            keyboard?.setHint(hint, error = true, offerSettings = true,
+                offerPhone = requested == KeyboardMode.Dictate && voice == VoiceMode.DICTATE && !turns.cancellable)
+        }
+        return true
+    }
+
+    private fun startListening() = startListening(null)
+
+    /** 範圍由選單直接傳給這一次錄音。啟動失敗或沒有辨識結果時，下次點光球仍須重新選。 */
+    private fun startListening(scope: EditScope?, phoneOnly: Boolean = false) {
+        if (blockSensitiveVoice() || listening) return
+        // 第二次開始得比系統的最後回呼快，先收起已聽到的第一段，不能覆寫 session。
+        val previous = session
+        if (previous?.stopRequested == true) {
+            val first = previous.finish(previous.segmentText(""))
+            runCatching { recognizer?.cancel() }
+            finishSession(first)
+        }
+        if (!canReadContext() && (voiceMode != VoiceMode.DICTATE || translateTarget != null)) {
+            resetVoiceModeState()
+            keyboard?.setHint(getString(R.string.hint_private_field), error = true)
+            return
+        }
+        val consent = CloudConsent.capture()
+        val requested = KeyboardMode.decide(selectedText(), translateTarget, voiceMode)
+        if (phoneOnly) {
+            if (requested != KeyboardMode.Dictate || scope != null || voiceMode != VoiceMode.DICTATE) return
+        } else if (stopForMissingKey(requested, voiceMode)) return
         // 改寫模式、沒有選取文字、又還沒選範圍：先請他選「這一段／全部文字」，不要盲錄。
         // 範圍選擇已經在畫面上時，光球是「取消」——不然模式切換列被蓋住就回不去了。
         if (voiceMode == VoiceMode.SPEAK_TO_EDIT &&
-            selectedText()?.trim().isNullOrEmpty() && pendingScope == null) {
+            selectedText()?.trim().isNullOrEmpty() && scope == null) {
             if (keyboard?.isScopePickerVisible() == true) {
                 // 取消錄音：光球在範圍選擇畫面上是「取消」。狀態要全部歸零，
-                // 否則 pendingScope 留著、模式列藏著，下次按光球還是卡在同一個畫面。
                 resetVoiceModeState()
                 refreshContext()
                 return
@@ -999,8 +1560,18 @@ class UTUVOImeService : InputMethodService() {
         notice = null
         // 選取／翻譯目標在按下光球的瞬間就定下來（開始錄音前 commitComposition 會動游標，重新判斷一次）。
         // 帶上 voiceMode：使用者選了「幫我寫／問問題／改寫」時，有選取也不走「說出要怎麼改」。
-        mode = KeyboardMode.decide(selectedText(), translateTarget, voiceMode)
+        val target = readTarget(voiceMode, scope, phoneOnly)
+        if (target == null || !consent.valid) {
+            // 讀不到段落，仍在等使用者重新選範圍。不能把下一句改寫指示當聽寫。
+            if (scope == null || voiceMode != VoiceMode.SPEAK_TO_EDIT || !canReadContext()) resetVoiceModeState()
+            keyboard?.setHint(getString(R.string.hint_position_unknown), error = true)
+            return
+        }
+        mode = KeyboardMode.decide(target.selection, translateTarget, voiceMode)
+        if (phoneOnly && (target.start != target.end || mode != KeyboardMode.Dictate)) return
+        if (!phoneOnly && mode != requested && stopForMissingKey(mode, voiceMode)) return
         keyboard?.setEditMode(mode.isEdit)
+        activeIntent = null
         dropInsertUndo()   // 再講一段：上一段的一鍵復原作廢（只留一次）
         listening = true
         lastPartial = ""
@@ -1008,20 +1579,22 @@ class UTUVOImeService : InputMethodService() {
         dictationSeconds = 0
         session = ContinuousDictation()
         restartRetries = 0
+        busyErrors = 0
         val editor = currentInputEditorInfo
         val dictLang = dictation()
         val variant = DictationLanguage.currentVariant(this, dictLang)
-        activeCleanupContext = if (editor != null) {
+        activeCleanupContext = if (!phoneOnly && editor != null) {
             val packageName = editor.packageName.orEmpty()
             val appName = runCatching {
                 packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
             }.getOrDefault("")
-            val before = currentInputConnection?.getTextBeforeCursor(500, 0)?.toString()
-            val after = currentInputConnection?.getTextAfterCursor(200, 0)?.toString()
             val hint = editor.hintText
-            val appProfile = SmartCleanup.rememberApp(this, packageName, appName)
+            val allowed = SmartCleanup.includeAppContext(this) && FieldShape.allowsContext(editor.inputType, hint)
+            val before = target.before
+            val after = target.after
+            val appProfile = if (allowed) SmartCleanup.rememberApp(this, packageName, appName) else null
             SmartCleanup.assembleContext(
-                enabled = SmartCleanup.includeAppContext(this),
+                enabled = allowed,
                 inputType = editor.inputType,
                 packageName = packageName,
                 appName = appName,
@@ -1034,16 +1607,20 @@ class UTUVOImeService : InputMethodService() {
             )
         } else SmartCleanup.CleanupContext(variant = variant)
         // 新的一次：這一次的走向（模式、範圍、整理上下文）現在就記下來，結果晚到時照它走（mobile-keyboard-1）。
-        turns.start(TurnSnapshot(mode, voiceMode, pendingScope, activeCleanupContext))
-        if (translateTarget == null) SmartCleanup.warmUp(this)   // 講話的時候先連上智慧整理服務
-        startCloudRecording()
+        val hadService = !phoneOnly && (SmartCleanup.enabled(this) || CloudASR.enabled(this)) &&
+            SmartCleanup.Provider.entries.any { SecretStore.hasKey(this, it.secretField) }
+        val turn = turns.start(TurnSnapshot(mode, voiceMode, scope, activeCleanupContext, consent, target,
+            phoneOnly = phoneOnly, hadService = hadService))
+        if (!consent.valid) { discardTurn(turn); return }
+        if (!phoneOnly && translateTarget == null) SmartCleanup.warmUp(this) { turns.isLive(turn) && turns.snapshot(turn) != null }
+        if (phoneOnly) dropCloudRecording() else startCloudRecording()
         keyboard?.setListening(true)
         keyboard?.setCancelVisible(true)
 
-        val intent = recognizeIntent()
+        val intent = if (phoneOnly) SpeechRequest.build(dictation().code, quietMode = QuietMode.isEnabled(this)) else recognizeIntent()
         if (attachDebugAudio(intent)) dropCloudRecording()   // 測試音檔取代麥克風：沒有雲端錄音可送
         else attachMicPipe(intent)
-        if (translateTarget == null && cloudAsrAvailable() && SmartCleanup.cloudRecognitionPreferred(this)) {
+        if (!phoneOnly && translateTarget == null && cloudAsrAvailable() && SmartCleanup.cloudRecognitionPreferred(this)) {
             // Explicitly permit network recognition. The selected Android speech service still controls its route.
             intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
             beginCloud(intent)
@@ -1055,10 +1632,12 @@ class UTUVOImeService : InputMethodService() {
         // 換成别的語言照系統辨識器送選好的 EXTRA_LANGUAGE，別讓它把語言改回繁中。
         if (dictation() == DictationLanguage.TRADITIONAL_CHINESE && Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
             val onDevice = onDeviceRecognizer ?: SpeechRecognizer.createOnDeviceSpeechRecognizer(this).also { onDeviceRecognizer = it }
-            onDevice.checkRecognitionSupport(intent, mainExecutor, object : RecognitionSupportCallback {
+            // 查詢與下載語言包時還沒顯示去向，不可把麥克風管線、音檔或字典提示詞一併送去。
+            val languageQuery = SpeechRequest.build(dictLang.code)
+            onDevice.checkRecognitionSupport(languageQuery, mainExecutor, object : RecognitionSupportCallback {
                 override fun onSupportResult(support: RecognitionSupport) {
                     Log.i(TAG, "on-device installed=${support.installedOnDeviceLanguages} pending=${support.pendingOnDeviceLanguages} supported=${support.supportedOnDeviceLanguages} online=${support.onlineLanguages.size}")
-                    if (!listening) return
+                    if (!listening || !turns.accepts(turn) || sensitiveEditor()) return
                     val installed = support.installedOnDeviceLanguages.firstOrNull(::isTraditionalChinese)
                     if (installed != null) {
                         // 要用引擎回報的語言代碼：已裝的包叫 cmn-Hant-TW，送 zh-TW 會找不到包（error 13，Pixel 7 實測）。
@@ -1066,12 +1645,13 @@ class UTUVOImeService : InputMethodService() {
                         begin(onDevice, intent, onDevice = true)
                     } else {
                         if (support.supportedOnDeviceLanguages.any(::isTraditionalChinese) && support.pendingOnDeviceLanguages.none(::isTraditionalChinese)) {
-                            onDevice.triggerModelDownload(intent)
+                            onDevice.triggerModelDownload(languageQuery)
                         }
                         beginCloud(intent)
                     }
                 }
                 override fun onError(error: Int) {
+                    if (!turns.accepts(turn) || sensitiveEditor()) return
                     Log.w(TAG, "checkRecognitionSupport error $error")
                     // 裝置端語音服務重啟過：這個辨識器作廢，下次重建；這次先走雲端。
                     if (error == ERROR_RECOGNIZER_DISCONNECTED) dropDeadRecognizer(onDevice)
@@ -1089,7 +1669,7 @@ class UTUVOImeService : InputMethodService() {
      */
     private fun fitField(text: String, tone: FieldToneHint.Kind = FieldToneHint.infer(currentInputEditorInfo),
                          inputType: Int? = currentInputEditorInfo?.inputType, mood: Boolean = true): String {
-        // 句尾語氣（2026-10-02 Micky：不要每句都句號）：SpeechPunctuation／智慧整理之後才做，它們都可能補回句號。
+        // 句尾語氣（2026-10-02 使用者：不要每句都句號）：SpeechPunctuation／智慧整理之後才做，它們都可能補回句號。
         // 翻譯輸出不做（日文也用「。」、也有「誰」這類字）。
         val toned = FieldToneHint.apply(if (mood) com.utuvo.type.core.SentenceMood.apply(text) else text, tone)
         val type = inputType ?: return toned
@@ -1097,7 +1677,7 @@ class UTUVOImeService : InputMethodService() {
     }
 
     private fun recognizeIntent() =
-        SpeechRequest.build(dictation().code, VocabularyPacks.biasing(this), quietMode = QuietMode.isEnabled(this))
+        SpeechRequest.build(dictation().code, VocabularyPacks.biasing(this, activeCleanupContext), quietMode = QuietMode.isEnabled(this))
 
     /**
      * 只在開發版：裝置測試把一段 16 kHz 單聲道 PCM 的路徑寫進偏好 `debugAudioFile`，鍵盤就「聽」這個檔、不開麥克風。
@@ -1163,30 +1743,67 @@ class UTUVOImeService : InputMethodService() {
     }
 
     private fun begin(r: SpeechRecognizer, intent: Intent, onDevice: Boolean) {
-        recognizer = r
-        activeIntent = intent
-        // 每一次語音一個門口：按 ✕ 之後系統補送的 onError(ERROR_CLIENT)／onResults 都擋在這裡（mobile-keyboard-1）。
-        r.setRecognitionListener(gatedListener(turns.current))
-        r.startListening(intent)
+        val turn = turns.current
+        if (!listening || sensitiveEditor()) return
+        // 看這次真的錄了要送誰的那一份（[startCloudRecording] 已經跑過），不看設定：錄不起來就不會送。
+        val sendingTo = cloudProvider
+        val route = RecordingRoute.of(onDevice, sendingTo, cloudBackups.map { it.first })
         when (val current = mode) {
-            is KeyboardMode.Edit -> {
-                val engine = engineLabel()
-                keyboard?.setHint(getString(R.string.hint_editing_engine, engine), error = false)
-            }
+            is KeyboardMode.Edit ->
+                keyboard?.setHint(recordingHint.dictating(route, cloudBlockedReason(), getString(R.string.hint_editing_engine, engineLabel())), error = false)
             is KeyboardMode.Translate -> {
                 val target = current.target
                 val name = getString(target.labelRes)
-                keyboard?.setHint(getString(R.string.hint_listening_translate, name), error = false)
+                keyboard?.setHint(recordingHint.with(getString(R.string.hint_listening_translate, name), route), error = false)
                 Translation.isReady(this@UTUVOImeService, target.code) { ready ->
                     // 沒有任何雲端路徑（A3：completionRoute）時翻譯只能等裝置端模型，才提示下載中。
-                    if (!ready && listening && translateTarget == target && SmartCleanup.completionRoute(this@UTUVOImeService) == null)
-                        keyboard?.setHint(getString(R.string.hint_translate_download, name), error = false)
+                    if (!ready && listening && turns.accepts(turn) && translateTarget == target && SmartCleanup.completionRoute(this@UTUVOImeService) == null)
+                        keyboard?.setHint(recordingHint.with(getString(R.string.hint_translate_download, name), route), error = false)
                 }
             }
-            KeyboardMode.Dictate -> keyboard?.setHint(
-                getString(if (onDevice) R.string.hint_listening_device else R.string.hint_listening_cloud), error = false)
+            KeyboardMode.Dictate -> {
+                val phoneOnly = turns.snapshot(turn)?.phoneOnly == true
+                val blocked = if (phoneOnly) null else cloudBlockedReason()
+                val hint = if (blocked != null && CloudASR.blocked(this) == CloudASR.Blocked.CANNOT_HEAR)
+                    getString(if (onDevice) R.string.hint_asr_unsupported_device else R.string.hint_asr_unsupported_system,
+                        CloudASR.chosenServiceName(this))
+                else recordingHint.dictating(route, blocked, rewriting = null)
+                keyboard?.setHint(hint, error = false)
+            }
+        }
+        // 先顯示此次錄音的實際去向。沒有有效工作，不能開系統辨識或允許錄音送出。
+        if (!turnAllowed(turn)) return
+        recognizer = r
+        activeIntent = intent
+        r.setRecognitionListener(gatedListener(turn))
+        val view = keyboard ?: return discardTurn(turn)
+        // 畫面更新前，系統辨識器也不能拿到錄音或提示詞。只交給當次要啟動的辨識器。
+        view.postOnAnimation {
+            view.post {
+                if (!listening || !turns.accepts(turn) || activeIntent !== intent) return@post
+                if (!view.recordingControlsVisible() || keyboard !== view || !turnAllowed(turn)) {
+                    discardTurn(turn)
+                    return@post
+                }
+                val snapshot = turns.snapshot(turn) ?: return@post
+                snapshot.audioAnnounced = true
+                r.startListening(intent)
+            }
         }
     }
+
+    /** 系統預設的語音服務是誰（使用者可以在系統設定裡換掉 Google）。 */
+    private fun systemSpeechName(): String {
+        val chosen = runCatching { android.provider.Settings.Secure.getString(contentResolver, "voice_recognition_service") }.getOrNull()
+            ?.let(android.content.ComponentName::unflattenFromString)?.packageName
+        return when {
+            chosen == null -> getString(R.string.hint_system_speech)
+            chosen.startsWith("com.google.") -> "Google"
+            else -> runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(chosen, 0)).toString() }.getOrDefault(getString(R.string.hint_system_speech))
+        }
+    }
+
+    private val recordingHint = RecordingHint({ id, args -> getString(id, *args) }, ::systemSpeechName)
 
     /** 目前改寫／翻譯的引擎標示（iPhone badge：裝置端／雲端（你的 key）／不可用）。 */
     private fun engineLabel(): String {
@@ -1201,6 +1818,10 @@ class UTUVOImeService : InputMethodService() {
     }
 
     private fun stopListening() {
+        if (activeIntent == null || turns.snapshot(turns.current)?.audioAnnounced != true) {
+            cancelVoiceTurn()
+            return
+        }
         val s = session
         s?.requestStop()
         stopMark = StopMark(turns.current, System.nanoTime(), early = false)
@@ -1226,7 +1847,23 @@ class UTUVOImeService : InputMethodService() {
     /** 這一次語音有結果了（貼出、出錯、沒聽到）：✕ 收起來。舊的那一次結束不影響現在這一次。 */
     private fun endTurn(turn: Int) {
         turns.finish(turn)
+        turns.release(turn)
+        heldInsertions.remove(turn)
+        originals.remove(turn)
+        inFlightWords.remove(turn)
+        translating.remove(turn)
         if (!turns.cancellable) keyboard?.setCancelVisible(false)
+        if (heldInsertions.isNotEmpty()) mainHandler.post { deliverWaiting() }
+        if (waitingCards.isNotEmpty()) mainHandler.post { showWaitingCard() }
+    }
+
+    /** 僅領取一次結果。地址與原文仍留在這次回呼中，提交前不從當下游標另找一段。 */
+    private fun finishForDelivery(turn: Int): TurnSnapshot? {
+        if (!turnAllowed(turn)) return null
+        val route = turns.snapshot(turn) ?: return null
+        endTurn(turn)
+        if (mayTell(turn)) keyboard?.showTranscript("")
+        return route
     }
 
     /**
@@ -1236,17 +1873,26 @@ class UTUVOImeService : InputMethodService() {
      * 是現在這一次的，舊的結果併進去或報錯收尾會把新的一次拆掉。其餘照舊交給 [listener]，行為跟以前一樣。
      */
     private fun gatedListener(turn: Int): RecognitionListener = object : RecognitionListener {
+        private val owner = session
+        private val engine = recognizer
+        private fun active(): Boolean {
+            if (owner == null || session !== owner || engine !== recognizer || !turns.isLatest(turn) || sensitiveEditor())
+                return false
+            if (turns.accepts(turn)) return true
+            return turns.ownsOriginal(turn) && originals[turn]?.afterChange?.valid == true
+        }
+
         override fun onPartialResults(partialResults: Bundle?) {
-            if (turns.accepts(turn)) listener.onPartialResults(partialResults)
+            if (active()) listener.onPartialResults(partialResults)
         }
         override fun onResults(results: Bundle?) {
-            if (turns.accepts(turn)) listener.onResults(results) else Log.i(TAG, "results after cancel or from an earlier turn ignored")
+            if (active()) listener.onResults(results) else Log.i(TAG, "results after cancel or from an earlier turn ignored")
         }
         override fun onError(error: Int) {
-            if (turns.accepts(turn)) listener.onError(error) else Log.i(TAG, "recognition error $error after cancel or from an earlier turn ignored")
+            if (active()) listener.onError(error) else Log.i(TAG, "recognition error $error after cancel or from an earlier turn ignored")
         }
         override fun onRmsChanged(rmsdB: Float) {
-            if (turns.accepts(turn)) listener.onRmsChanged(rmsdB)
+            if (active()) listener.onRmsChanged(rmsdB)
         }
         override fun onReadyForSpeech(params: Bundle?) {}
         override fun onBeginningOfSpeech() {}
@@ -1265,9 +1911,27 @@ class UTUVOImeService : InputMethodService() {
      * 第 1 次的雲端那一份不中斷（[TurnCloudJobs.cancelTurn]），它交付時照它開始時的走向（[snapshotOf]），
      * 這裡把模式歸零回聽寫也不會讓它的「幫我寫」指示被當成聽寫貼出去；秒數也是它自己的（[VoiceTurns.seconds]）。
      */
-    private fun cancelVoiceTurn() {
+    private fun cancelVoiceTurn() = cancelVoiceTurn(byUser = true)
+
+    private fun cancelVoiceTurn(byUser: Boolean) {
         val cancelled = turns.cancel()
         if (cancelled == null) { keyboard?.setCancelVisible(false); return }
+        cloudDetached.remove(cancelled)
+        endTurn(cancelled)
+        earlyJobs.cancelTurn(cancelled)
+        translateCleanup?.let { (turn, request) -> if (turn == cancelled) { request.cancel(); translateCleanup = null } }
+        stopCapture()
+        refreshContext()
+        // 按 ✕ 要先回應取消。若是游標移動，直接顯示同欄的口述預覽。
+        if (byUser || waitingCards.none { it.field === fields.here }) {
+            showNotice(getString(R.string.hint_voice_cancelled))
+        } else {
+            notice = null
+        }
+        showWaitingCard()
+    }
+
+    private fun stopCapture() {
         mainHandler.removeCallbacks(restartRunnable)
         restartPending = false
         session?.requestStop()
@@ -1275,8 +1939,7 @@ class UTUVOImeService : InputMethodService() {
         runCatching { recognizer?.cancel() }   // 之後補送的回呼由 gatedListener 擋掉
         runCatching { debugAudio?.close() }
         debugAudio = null
-        earlyJobs.cancelTurn(cancelled)
-        translateCleanup?.let { (turn, request) -> if (turn == cancelled) { request.cancel(); translateCleanup = null } }
+        activeIntent = null
         dropCloudRecording()
         listening = false
         lastPartial = ""
@@ -1287,8 +1950,6 @@ class UTUVOImeService : InputMethodService() {
         keyboard?.setListening(false)
         keyboard?.showTranscript("")
         keyboard?.setCancelVisible(false)
-        refreshContext()
-        showNotice(getString(R.string.hint_voice_cancelled))
     }
 
     // ── 雲端語音辨識（選配；失敗一律退回系統 SpeechRecognizer 的結果）──
@@ -1300,27 +1961,67 @@ class UTUVOImeService : InputMethodService() {
         cloudSamples = null
         cloudKey = null
         cloudProvider = null
+        cloudBackups = emptyList()
         cloudStoppedAtNanos = 0L
-        if (translateTarget != null) return
+        if (translateTarget != null || sensitiveEditor()) return
         if (!cloudAsrAvailable()) return
         val language = CLOUD_LANGUAGE
         if (!CloudASR.isReady(this, language)) return
         val (provider, routeKey) = CloudASR.route(this) ?: return
         // 錄音上限（capture-latency-3）：錄音執行緒只 post 回主執行緒，這裡再確認還是同一次錄音。
         val generation = ++cloudRecordingGeneration
+        val turn = turns.current
+        cloudRecorder.onEnergy = { energy ->
+            mainHandler.post {
+                if (generation == cloudRecordingGeneration && turns.accepts(turn) && listening && cloudRecorder.isActive) {
+                    keyboard?.setCloudLevel(energy)
+                }
+            }
+        }
         cloudRecorder.onLimitWarning = {
             mainHandler.post { if (generation == cloudRecordingGeneration) onCloudRecordingLimitWarning() }
         }
         cloudRecorder.onLimitReached = {
             mainHandler.post { if (generation == cloudRecordingGeneration) onCloudRecordingLimit() }
         }
+        cloudRecorder.onInterrupted = {
+            mainHandler.post {
+                if (generation != cloudRecordingGeneration || !turns.accepts(turn) || !listening) return@post
+                val active = session ?: return@post
+                if (!cloudRecorder.hasSamplesToClaim && micPipeQueue == null) {
+                    // 第二份錄音尚未啟動就失敗，系統辨識器仍能自行收音。
+                    dropCloudRecording()
+                    return@post
+                }
+                // 系統辨識器可能不再回呼。以已辨識的文字和中斷前的聲音收尾一次。
+                active.requestStop()
+                val partial = active.finish(active.segmentText(""))
+                finishSession(partial)
+                runCatching { recognizer?.cancel() }
+            }
+        }
         if (!cloudRecorder.start(QuietMode.isEnabled(this))) { Log.i(TAG, "cloud ASR recording unavailable, staying on system recognizer"); return }
         cloudKey = routeKey
         cloudProvider = provider
         // Q3 邊錄邊傳：錄音中偵測到停頓就先送那一段；講完只等最後一段。
-        val live = LiveCloudASR(provider, cloudKey.orEmpty(), language, VocabularyPacks.cloudHints(this))
+        cloudBackups = CloudASR.configuredBackups(this, provider)
+        val live = LiveCloudASR(provider, routeKey, language, VocabularyPacks.cloudHints(this, context = activeCleanupContext),
+            backups = cloudBackups, allowed = audioGate(turn, provider, routeKey, cloudBackups))
         liveCloud = live
         cloudRecorder.setChunkSink { chunk -> live.submit(chunk) }
+    }
+
+    /** 每一段錄音送出前那一刻都問（在背景執行緒上）：這一次沒被取消，而且照現在的設定可以送那一家。 */
+    private fun audioGate(turn: Int, primary: SmartCleanup.Provider, key: String,
+                          backups: List<Pair<SmartCleanup.Provider, String>>): (SmartCleanup.Provider) -> Boolean {
+        val app = applicationContext
+        val route = primary to key
+        return { target ->
+            turns.snapshot(turn)?.audioAnnounced == true && checkedOnMain { keyboard?.recordingControlsVisible() == true } &&
+                turnAllowed(turn) && CloudASR.permits(app, target) && CloudASR.route(app) == route &&
+                (target == primary || backups.any { it.first == target && SmartCleanup.key(app, target) == it.second }) &&
+                turns.isLive(turn)
+        }
     }
 
     /** 收掉背景分段工作（定稿、取消、換輸入框都會走到）；按停時先開跑、還沒人等的那一份一起取消。 */
@@ -1355,15 +2056,16 @@ class UTUVOImeService : InputMethodService() {
         liveCloud = null              // 分段工作交給這一份，之後由它收尾或取消
         liveCloudLastChunk = null
         val stoppedAt = cloudStoppedAtNanos.takeIf { it != 0L } ?: System.nanoTime()
-        val hotwords = VocabularyPacks.cloudHints(this)
+        val hotwords = if (live == null) VocabularyPacks.cloudHints(this, context = snapshotOf(turn).context)
+                       else emptyList()
         val outcomes = CloudASR.OutcomeTap(CloudASR.defaultLog(applicationContext))
         val guard = cloudGuard()
-        val backups = CloudASR.configuredBackups(applicationContext, provider)
+        val backups = cloudBackups
         val finish = EarlyCloudFinish(earlyExecutor) {
             if (live != null) live.finish(last = liveLast, whole = samples, log = outcomes, guard = guard, stoppedAtNanos = stoppedAt)
             else CloudASR.transcribe(samples, CLOUD_LANGUAGE, hotwords, provider, key, log = outcomes, guard = guard,
                 maxBudgetMs = CloudASR.remainingBudgetMs(stoppedAt, samples.size / 16_000.0),
-                fallbackProviders = backups)
+                fallbackProviders = backups, allowed = audioGate(turn, provider, key, backups))
         }
         earlyJobs.begin(turn, EarlyCloud(finish, outcomes, live))
         return true
@@ -1420,13 +2122,15 @@ class UTUVOImeService : InputMethodService() {
 
     /** 使用者放棄（鍵盤收起、換模式、辨識出錯）→ 丟掉錄音。 */
     private fun dropCloudRecording() {
+        cloudRecordingGeneration++
         stopLiveCloud()
         liveCloudLastChunk = null
         cloudSamples = null
         cloudKey = null
         cloudProvider = null
-        if (cloudRecorder.hasSamplesToClaim) cloudRecorder.cancel()
-        closeMicPipe()
+        cloudBackups = emptyList()
+        cloudRecorder.cancel()
+        closeMicPipe(discard = true)
     }
 
     // ── 麥克風只開一個：雲端錄音開著時，系統辨識器改聽我們經 pipe 轉給它的聲音 ──
@@ -1434,15 +2138,17 @@ class UTUVOImeService : InputMethodService() {
     // 後開麥克風的那一方拿到聲音、先開的被系統填 0（同時開：0 佔 100%；辨識器停頓後重開：後半段 100%）。
     // 雲端收到整段靜音，Whisper 就補出「MING PAO CANADA」「字幕由 Amara.org 社群提供」。
     // EXTRA_AUDIO_SOURCE（Android 13+）裝置端與雲端辨識器都吃（pipeProbe 實測即時結果正確）。
-    private var micPipeThread: Thread? = null
-    private val micPipeQueue = java.util.concurrent.LinkedBlockingQueue<ByteArray>(256)
+    @Volatile private var micPipeThread: Thread? = null
+    private var micPipeQueue: java.util.concurrent.LinkedBlockingQueue<ByteArray>? = null
 
     private fun attachMicPipe(intent: Intent) {
         closeMicPipe()
         if (!cloudRecorder.isActive || Build.VERSION.SDK_INT < 33) return
         val pipe = runCatching { android.os.ParcelFileDescriptor.createPipe() }.getOrNull() ?: return
         val out = android.os.ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])
-        val queue = micPipeQueue.also { it.clear() }
+        // 舊的寫入執行緒可能還在收尾，不能讓它讀到下一次錄音。
+        val queue = java.util.concurrent.LinkedBlockingQueue<ByteArray>(256)
+        micPipeQueue = queue
         // 讀的那端留在我們手上（同測試音檔：每段給辨識器一份複本，[restartRecognizer] 會再 dup）。
         debugAudio = pipe[0]
         intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, pipe[0].dup())
@@ -1471,11 +2177,13 @@ class UTUVOImeService : InputMethodService() {
     }
 
     /** 收掉 pipe：寫完佇列裡剩下的再關（辨識器讀到檔尾就收尾）。 */
-    private fun closeMicPipe() {
+    private fun closeMicPipe(discard: Boolean = false) {
         cloudRecorder.pcmTap = null
-        micPipeThread ?: return
+        val queue = micPipeQueue ?: return
+        micPipeQueue = null
         micPipeThread = null
-        if (!micPipeQueue.offer(ByteArray(0))) { micPipeQueue.clear(); micPipeQueue.offer(ByteArray(0)) }
+        if (discard) queue.clear()
+        if (!queue.offer(ByteArray(0))) { queue.clear(); queue.offer(ByteArray(0)) }
     }
 
     /**
@@ -1483,7 +2191,9 @@ class UTUVOImeService : InputMethodService() {
      * 有錄音就先問雲端，成功用雲端文字、失敗／逾時用系統原文；兩邊都走同一條輸出流程。
      */
     private fun deliverWithCloud(raw: String, turn: Int = turns.current, onNothing: () -> Unit = {}) {
-        // 系統什麼都沒交回、雲端也救不回來：這一次結束（✕ 收起），再講「沒有聽到聲音」之類的提示。
+        if (turns.isLatest(turn) && originals.containsKey(turn)) dropCloudRecording()
+        if (raw.isNotBlank() && turns.ownsOriginal(turn)) inFlightWords[turn] = raw
+        if (deliverOriginal(turn, raw) || !turnAllowed(turn)) return
         val nothing = { endTurn(turn); onNothing() }
         val route = snapshotOf(turn)
         // 這一次按停時開跑的那一份（別次的不拿：TurnCloudJobs.claim 會收掉）。
@@ -1491,22 +2201,26 @@ class UTUVOImeService : InputMethodService() {
         val samples = cloudSamples
         val key = cloudKey
         val provider = cloudProvider
+        val backups = cloudBackups
         val live = liveCloud
         val liveLast = liveCloudLastChunk
         liveCloud = null
         liveCloudLastChunk = null
         cloudSamples = null; cloudKey = null; cloudProvider = null
+        cloudBackups = emptyList()
         if (samples == null || samples.isEmpty() || key.isNullOrEmpty() || provider == null || route.translateTarget != null) {
             early?.cancel()
             live?.abandon()   // 用不到的背景分段要收掉，不然它的執行緒一直留著
             if (raw.isNotEmpty()) deliver(raw, turn) else nothing()
             return
         }
-        if (cloudAsrRunning) { early?.cancel(); live?.abandon(); if (raw.isNotEmpty()) deliver(raw, turn) else nothing(); return }
+        cloudAsrJobs++
         cloudAsrRunning = true
+        if (turns.ownsOriginal(turn) && route.history != null && !route.field.secret) cloudDetached[turn] = DetachedCloud(route)
         earlyJobs.running(turn, early)
         keyboard?.setHint(getString(R.string.hint_cloud_listening), error = false)
-        val hotwords = VocabularyPacks.cloudHints(this)
+        val hotwords = if (live == null || early != null) VocabularyPacks.cloudHints(this, context = route.context)
+                       else emptyList()
         val app = applicationContext
         val generation = inputGeneration
         // capture-latency-v1：手上有裝置端文字可退時，雲端重辨識從按停起算一個總時限（最多 6 秒），時間到就貼裝置端文字。
@@ -1516,7 +2230,6 @@ class UTUVOImeService : InputMethodService() {
         // 記下最後一筆雲端結果：退回裝置端文字時要講清楚是網路慢還是服務失敗。
         val outcomes = early?.outcomes ?: CloudASR.OutcomeTap(CloudASR.defaultLog(app))
         val cloudGuard = cloudGuard()
-        val backups = CloudASR.configuredBackups(app, provider)
         cloudWorker.execute {
             val text = when {
                 // capture-latency-1：按停時就開跑的那一份（通常這時已經回來了）。它在總時限內放棄、
@@ -1524,7 +2237,7 @@ class UTUVOImeService : InputMethodService() {
                 early != null -> early.finish.await(raw) {
                     CloudASR.transcribe(samples, CLOUD_LANGUAGE, hotwords, provider, key,
                         log = outcomes, guard = cloudGuard, maxBudgetMs = null,
-                        fallbackProviders = backups)
+                        fallbackProviders = backups, allowed = audioGate(turn, provider, key, backups))
                 }
                 // Q3：分段送（前面幾段錄音中就送完了）→ 只等最後一段；沒分段就整段一次送。
                 live != null -> live.finish(last = liveLast, whole = samples,
@@ -1532,19 +2245,30 @@ class UTUVOImeService : InputMethodService() {
                 else -> CloudASR.transcribe(samples, CLOUD_LANGUAGE, hotwords, provider, key,
                     log = outcomes, guard = cloudGuard,
                     maxBudgetMs = stoppedAt?.let { CloudASR.remainingBudgetMs(it, samples.size / 16_000.0) },
-                    fallbackProviders = backups)
+                    fallbackProviders = backups, allowed = audioGate(turn, provider, key, backups))
             }
-            keyboard?.post {
-                cloudAsrRunning = false
+            mainHandler.post {
+                cloudAsrRunning = --cloudAsrJobs > 0
                 earlyJobs.done(early)
-                // 使用者按了 ✕：這一次什麼都不貼（mobile-keyboard-1）。
-                if (!turns.isLive(turn)) return@post
-                // 使用者在等雲端的期間換了輸入框或收起鍵盤：不能貼到新的欄位去。
-                if (generation != inputGeneration) { endTurn(turn); return@post }
+                val detached = cloudDetached.remove(turn)
+                val kept = text?.let { CloudASR.dropOutroHallucination(it, reference = raw) }?.ifEmpty { null }
+                // 使用者在等雲端的期間換了輸入框、旋轉重建或收起鍵盤：不能貼到新的欄位去。
+                if (generation != inputGeneration) {
+                    endTurn(turn)
+                    if (kept != null && detached != null && detached.route.consent.valid && !detached.route.field.secret) {
+                        if (!detached.preserved) writeHistory(detached.route, kept, kept, turns.seconds(turn) ?: 0)
+                        enqueueCard(WaitingCard(kept, getString(R.string.assistant_field_left), detached.route.field))
+                    }
+                    return@post
+                }
+                // 使用者按了 ✕ 或同欄游標移動：這一次什麼都不貼（mobile-keyboard-1）。
+                if (!turnAllowed(turn)) return@post
                 // 兩邊都沒東西就不要貼一個空字串出去（系統出錯時會走這裡）。
                 // Whisper 補的「謝謝大家收看」：系統辨識沒聽到這句才去掉（說出要怎麼改時這句會被當成指示）。
-                val kept = text?.let { CloudASR.dropOutroHallucination(it, reference = raw) }?.ifEmpty { null }
-                if (kept != null) { deliver(kept, turn); return@post }
+                if (kept != null) {
+                    if (turns.ownsOriginal(turn)) inFlightWords[turn] = kept
+                    deliver(kept, turn); return@post
+                }
                 if (raw.isEmpty()) { nothing(); return@post }
                 // 改貼裝置端文字（delivery-learning-v3）：一般聽寫要講一聲，不然使用者不知道這次是比較弱的結果。
                 // 改寫／幫我寫／問問題各有自己的進度提示，不去蓋掉。
@@ -1555,10 +2279,24 @@ class UTUVOImeService : InputMethodService() {
                     when (CloudFallback.notice(outcomes.last, text, raw)) {
                         CloudFallback.Notice.SLOW_NETWORK -> showNotice(getString(R.string.hint_cloud_slow_fallback))
                         CloudFallback.Notice.FAILED -> showNotice(getString(R.string.hint_cloud_failed_fallback))
+                        CloudFallback.Notice.SETTINGS_CHANGED -> showNotice(getString(R.string.hint_cloud_changed_fallback))
                         CloudFallback.Notice.NONE -> Unit
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * 雲端辨識開著，但使用者選的那家不能用、也沒有備援可以接的原因。說話的時候就寫出來，
+     * 後面接這次改由誰聽（[RecordingHint.dictating]）。每次都寫，直到能送為止。
+     */
+    private fun cloudBlockedReason(): String? {
+        if (!cloudAsrAvailable() || !CloudASR.enabled(this)) return null
+        return when (CloudASR.blocked(this) ?: return null) {
+            CloudASR.Blocked.CANNOT_HEAR -> getString(R.string.hint_cloud_blocked_speech, CloudASR.chosenServiceName(this))
+            CloudASR.Blocked.NO_KEY -> getString(R.string.hint_cloud_blocked_key, CloudASR.chosenServiceName(this))
+            CloudASR.Blocked.NO_BACKUP_KEY -> getString(R.string.hint_cloud_blocked_backup)
         }
     }
 
@@ -1571,6 +2309,7 @@ class UTUVOImeService : InputMethodService() {
     private fun showRecognitionError(error: Int) {
         val msg = when (error) {
             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> getString(R.string.hint_no_speech)
+            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> getString(R.string.hint_speech_unavailable)
             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> getString(R.string.hint_need_mic)
             SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> getString(R.string.hint_network)
             SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE, SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> getString(R.string.hint_language_pack)
@@ -1583,15 +2322,24 @@ class UTUVOImeService : InputMethodService() {
      * 一次聽寫完成：寫歷史（**看保留期限**）＋記使用數據（**永遠記**，只有數字）。
      * 這是使用數據的唯一寫入點，App 內與鍵盤內都走這裡。
      */
-    private fun noteDictation(raw: String, output: String, turn: Int = turns.current) {
-        // 這一次按停時算好的秒數：交付晚到時，下一次的開始（秒數歸零重算）或 ✕ 不會把它改成別次的或 0。
-        val seconds = turns.seconds(turn) ?: sessionSeconds()
+    private fun writeHistory(route: TurnSnapshot, raw: String, output: String, seconds: Int = 0,
+                             pending: DetachedAnswer? = null) {
+        val permit = route.history ?: return
+        if (route.field.secret || raw.isBlank()) return
         val app = applicationContext
-        // 歷史寫檔是磁碟 IO，丟背景去，不要卡住輸入法（與語音功能的寫入同一條路）。
-        cloudWorker.execute {
-            runCatching { HistoryStore.append(app, raw, output, seconds) }
+        val at = HistoryTime.now(app)
+        val work = Runnable {
+            runCatching { HistoryStore.appendIfAllowed(app, permit, at, raw, output, seconds) }
+                .onSuccess { pending?.saved = it }
                 .onFailure { Log.w(TAG, "history append failed", it) }
         }
+        runCatching { cloudWorker.execute(work) }.onFailure { Thread(work, "history-append").start() }
+    }
+
+    private fun noteDictation(raw: String, output: String, turn: Int, route: TurnSnapshot) {
+        if (!turns.isLive(turn) || sensitiveEditor()) return
+        val seconds = turns.seconds(turn) ?: if (turns.isLatest(turn)) sessionSeconds() else 0
+        writeHistory(route, raw, output, seconds)
         UsageStore.record(this, output, seconds)
     }
 
@@ -1613,18 +2361,71 @@ class UTUVOImeService : InputMethodService() {
     }
 
     /** 系統或雲端拿到的逐字稿走同一條輸出流程（整理 → 貼上 → 背景智慧整理）。 */
+    // 翻譯（含失敗退回原話）及幫我寫也會在空游標插字。下一句不能搶先改掉它們的落點。
+    private fun hasEarlierInsertion(turn: Int) = turns.pending().any { (id, older) ->
+        id < turn && turns.isLive(id) && older.orderedInsertion
+    }
+
+    private fun deliverWaiting() {
+        while (heldInsertions.isNotEmpty()) {
+            val first = heldInsertions.firstKey()
+            if (hasEarlierInsertion(first)) return
+            val raw = heldInsertions.remove(first) ?: continue
+            deliver(raw, first)
+        }
+    }
+
+    /** 只接受緊接在本次插入後的位移，不把使用者手動移動、改選、或其他欄位當成同一次。 */
+    private fun advanceFollowing(turn: Int, route: TurnSnapshot, added: String) {
+        val previous = route.editor ?: return
+        if (previous.start != previous.end || previous.selection.isNotEmpty()) return
+        val expected = previous.start + added.length
+        for ((id, next) in turns.pending()) {
+            val old = next.editor ?: continue
+            if (id <= turn || !next.orderedInsertion || next.field !== route.field || old.generation != previous.generation ||
+                !old.at(previous.start, previous.end) || !turns.isLive(id)) continue
+            val here = readTarget(next.voiceMode, next.scope, next.phoneOnly) ?: continue
+            val shifted = old.copy(start = expected, end = expected,
+                before = old.before?.let { (it + added).takeLast(VoiceModes.CONTEXT_LIMIT) })
+            if (here == shifted) turns.advance(id, next, shifted)
+        }
+    }
+
+    private fun submit(route: TurnSnapshot, text: String): Boolean {
+        val target = route.editor ?: return false
+        val slot = slotOf(route)
+        if (text.isEmpty() || !targetMatches(route)) return false
+        if (target.localOnly) return route.dictating && slot.localInsert(target.start, text)
+        val from = target.edit?.let { target.start - it.back } ?: minOf(target.start, target.end)
+        return slot.write(target.start, target.end, from, target.edit?.original ?: target.selection, text) {
+            route.consent.valid && !sensitiveEditor()
+        }
+    }
+
     private fun deliver(raw: String, turn: Int = turns.current) {
+        if (deliverOriginal(turn, raw) || !turnAllowed(turn)) return
         // 照這一次按下光球時定下來的走向（[TurnSnapshot]）：結果晚到時，下一次的開始／✕／切換模式都改不到它。
         val route = snapshotOf(turn)
+        if (route.orderedInsertion && hasEarlierInsertion(turn)) {
+            heldInsertions.putIfAbsent(turn, raw)
+            return
+        }
+        inFlightWords[turn] = raw
         val routeMode = route.mode
-        // 說出要怎麼改：raw 是指示，不是要貼上的內容。改寫完取代選取。
+        if (!route.phoneOnly && !route.dictating) {
+            val missing = missingKeyHint(routeMode, route.voiceMode)
+            if (missing != null) {
+                keepOriginal(turn, route, raw, OriginalOnly(route.consent, missing, true))
+                return
+            }
+        }
         if (routeMode is KeyboardMode.Edit) { deliverEdit(raw, turn, routeMode.selection); return }
         // 鍵盤語音模式（幫我寫／改寫／問問題）都在聽寫之外，走各自那條路。
         // 翻譯優先：長按弧選了語言時 translateTarget 有值，不能被模式蓋掉。
         if (route.translateTarget == null) {
             when (route.voiceMode) {
                 VoiceMode.HELP_WRITE -> { deliverHelpWrite(raw, turn); return }
-                VoiceMode.SPEAK_TO_EDIT -> { deliverSpeakToEdit(raw, turn, route.scope); return }
+                VoiceMode.SPEAK_TO_EDIT -> { deliverSpeakToEdit(raw, turn); return }
                 VoiceMode.ASK_ANYTHING -> { deliverAskAnything(raw, turn); return }
                 VoiceMode.DICTATE -> Unit
             }
@@ -1655,37 +2456,58 @@ class UTUVOImeService : InputMethodService() {
         if (target == null) {
             // 緊接在上一段後面講（W2-7，同 Mac）：英數字接英數字補一個空白、上一段拿掉的「，」「、」補回；
             // 中文接中文什麼都不插，永遠不補「。」——辨識器在停頓處就交回一段，補句號會把一句話切成兩句。
-            val listed = SmartCleanup.listForDelivery(cleaned, SmartCleanup.isEnabled(this),
+            val listed = SmartCleanup.listForDelivery(cleaned, !route.phoneOnly && SmartCleanup.isEnabled(this),
                 SmartCleanup.autoList(this) && FieldShape.allowsNumberedLists(inputType) && tone != FieldToneHint.Kind.SEARCH)
             val presented = if (listed == cleaned) cleaned else fitField(listed, tone, inputType)
             val ic = currentInputConnection
             val previousDictation = lastDictation
             val prefix = DictationJoin.prefix(
                 ic?.getTextBeforeCursor(DictationJoin.beforeWindow(previousDictation), 0)?.toString(), previousDictation, presented)
-            if (prefix.isNotEmpty()) ic?.commitText(prefix, 1)
-            ic?.commitText(presented, 1)
+            if (!turnAllowed(turn) || ic == null || !submit(route, prefix + presented)) {
+                if (turns.snapshot(turn) != null) {
+                    if (route.consent.valid && !route.field.secret && turns.ownsOriginal(turn) &&
+                        (ic == null || (route.editor?.localOnly != true && FieldExit.extract(ic) == null))) {
+                        writeHistory(route, presented, presented, turns.seconds(turn) ?: 0)
+                    }
+                    endTurn(turn)
+                    rejected(route, presented)
+                }
+                return
+            }
             stopMark?.takeIf { it.turn == turn }?.let { mark ->
                 stopMark = null
                 StopLatencyLog.record(this, (System.nanoTime() - mark.atNanos) / 1_000_000, mark.early)
             }
             lastDictation = DictationJoin.remember(previousDictation, presented, droppedMark)
-            noteDictation(raw, presented, turn)
+            noteDictation(raw, presented, turn, route)
+            advanceFollowing(turn, route, prefix + presented)
             learner.dictationInserted(presented)
             endTurn(turn)
-            val chainId = refine(presented, raw, route.context, tone, inputType, prefix, validationSource = cleaned)
-            // delivery-learning-5：一般聽寫也給一鍵復原（連同接續補的空白／「，」「、」一起收回）。
-            if (ic != null) offerInsertUndo(VoiceUndoPlan.forDictation(prefix, presented, cursorOffset(ic) ?: -1, chainId, previousDictation))
+            deliverWaiting()
+            if (!turns.isLatest(turn)) return
+            val original = route.editor ?: return
+            if (original.localOnly) return
+            val expectedEnd = minOf(original.start, original.end) + prefix.length + presented.length
+            // 宿主可能在接收文字時自行移動游標，不能把別處的同一句認成剛插入的文字。
+            if (selectionOffsets(ic) != (expectedEnd to expectedEnd)) return
+            val chainId = if (route.phoneOnly) null else refine(slotOf(route), presented, raw, expectedEnd, route.consent, route.context, tone, inputType, prefix, validationSource = cleaned)
+            if (!route.phoneOnly && mayTell(turn) && activeNotice() != getString(R.string.hint_refine_skipped_no_key)) {
+                missingKeyHint(route.mode, route.voiceMode)?.let { showNotice(it, error = true, settings = true) }
+            }
+            offerInsertUndo(VoiceUndoPlan.forDictation(prefix, presented, expectedEnd, chainId, previousDictation), route)
             return
         }
-        keyboard?.setHint(getString(R.string.hint_translating), error = false)
-        keyboard?.showTranscript(cleaned)
+        if (mayTell(turn)) {
+            keyboard?.setHint(getString(R.string.hint_translating), error = false)
+            keyboard?.showTranscript(cleaned)
+        }
         // modes-2：有開智慧整理又有雲端 key → 先用同一套整理（改口、口頭禪）再翻；整理失敗／逾時就翻原本這份。
         TranslateSource.run(
             cleanFirst = TranslateSource.cleansFirst(SmartCleanup.isEnabled(this), SmartCleanup.usesOnDevice(this)),
             deterministic = cleaned,
             clean = { done ->
                 val request = SmartCleanup.clean(this, raw, { result -> done(result?.let { fitField(it, tone, inputType) }) },
-                    context = route.context, validationSource = cleaned)
+                    context = route.context, validationSource = cleaned, allowBackup = false, allowed = { turnAllowed(turn) })   // 翻譯的文字只送使用者選的那家
                 if (!request.isCancelled && turns.isLive(turn)) translateCleanup = turn to request
             },
             translate = { source -> translateAndInsert(raw, source, target, tone, inputType, turn) }
@@ -1693,50 +2515,90 @@ class UTUVOImeService : InputMethodService() {
     }
 
     /**
-     * 翻譯並插入。翻譯是非同步的：翻好時鍵盤可能已經換到別的輸入框，要插進當下那一個（跟使用者看到的一致）。
+     * 翻譯只交回原輸入框。等候時切換欄位、換了選取或收起鍵盤就作廢。
      * 按了 ✕ 的那一次什麼都不翻、不貼。插入之後留一次復原（delivery-learning-5）。
      */
     private fun translateAndInsert(raw: String, source: String, target: Translation.Target,
                                    tone: FieldToneHint.Kind, inputType: Int?, turn: Int) {
         if (translateCleanup?.first == turn) translateCleanup = null
-        if (!turns.isLive(turn)) return
+        if (!turnAllowed(turn)) return
         keyboard?.showTranscript(source)
-        Translation.translate(this, source, target) { result ->
-            if (!turns.isLive(turn)) return@translate
-            endTurn(turn)
-            keyboard?.showTranscript("")
-            result.onSuccess { translated ->
-                keyboard?.setHint(getString(R.string.hint_idle), error = false)
-                val output = fitField(translated.trim(), tone, inputType, mood = false)
-                insertWithUndo(output)
-                noteDictation(raw, output, turn)
-            }.onFailure {
-                Log.w(TAG, "translate to ${target.code} failed", it)
-                keyboard?.setHint(getString(R.string.assistant_translate_failed, AssistantErrors.detail(it)), error = true)
-                insertWithUndo(source)
-                noteDictation(raw, source, turn)
+        Translation.translate(this, source, target, allowed = { turnAllowed(turn) },
+            done = translationDelivery(raw, source, target, tone, inputType, turn))
+    }
+
+    /** 成功時貼譯文、失敗時貼原文，兩者要遵守相同的欄位與選取檢查。 */
+    internal fun translationDelivery(raw: String, source: String, target: Translation.Target,
+                                     tone: FieldToneHint.Kind, inputType: Int?, turn: Int): (Result<String>) -> Unit {
+        val generation = inputGeneration
+        if (turns.ownsOriginal(turn)) {
+            translating += turn
+            inFlightWords.putIfAbsent(turn, raw)
+        }
+        return deliver@{ result ->
+            translating.remove(turn)
+            val preview = foldedPreviews[turn]
+            if (preview != null) {
+                preview.result = result.getOrNull()?.trim()?.takeIf { it.isNotEmpty() } ?: source
+                showFoldedTranslations()
+                return@deliver
+            }
+            if (generation != inputGeneration) return@deliver
+            val route = finishForDelivery(turn) ?: return@deliver
+            val output = result.getOrNull()?.let { fitField(it.trim(), tone, inputType, mood = false) }
+                ?.takeIf { it.isNotBlank() } ?: source
+            if (!insertWithUndo(output, route)) {
+                rejected(route, output)
+                return@deliver
+            }
+            noteDictation(raw, output, turn, route)
+            advanceFollowing(turn, route, output)
+            deliverWaiting()
+            if (!mayTell(turn)) return@deliver
+            val error = result.exceptionOrNull()
+            val incomplete = Translation.customIncompleteHint(this)
+            when {
+                incomplete != null -> showNotice(incomplete, error = true, settings = true)
+                error != null -> showNotice(getString(R.string.assistant_translate_failed, AssistantErrors.detail(this, error)), error = true)
+                else -> keyboard?.setHint(getString(R.string.hint_idle), error = false)
             }
         }
     }
 
+    /** 翻譯和重新連線誰先到都可以。只換掉同一份預覽，不能恢復自動插入或送出權限。 */
+    private fun showFoldedTranslations() {
+        if (!inputViewStarted || !inputStarted || sensitiveEditor() || currentInputConnection == null) return
+        for ((id, pending) in foldedPreviews.toMap()) {
+            val output = pending.result ?: continue
+            foldedPreviews.remove(id)
+            val route = pending.route
+            val editor = route.editor ?: continue
+            if (!route.consent.valid || foldField !== route.field || fields.here.key != route.field.key ||
+                editor.copy(generation = inputGeneration) != readTarget(route.voiceMode, route.scope)) continue
+            if (shownCard === pending.original) closeCard() else waitingCards.remove(pending.original)
+            showAnswerCard(output, getString(R.string.assistant_field_left), fields.here)
+        }
+    }
+
     /** 翻譯結果插入游標處（有選取就取代它），並留一次「復原」：刪掉插入的、放回原本選取的。 */
-    private fun insertWithUndo(text: String) {
-        val ic = currentInputConnection ?: return
-        val replaced = selectedText().orEmpty()
-        ic.commitText(text, 1)
-        offerInsertUndo(VoiceUndoPlan.forTranslation(text, replaced, cursorOffset(ic) ?: -1))
+    private fun insertWithUndo(text: String, route: TurnSnapshot): Boolean {
+        val ic = currentInputConnection ?: return false
+        val replaced = route.editor?.selection ?: return false
+        if (!submit(route, text)) return false
+        offerInsertUndo(VoiceUndoPlan.forTranslation(text, replaced, cursorOffset(ic) ?: -1), route)
+        return true
     }
 
     /** 一般聽寫／翻譯剛貼上：記下復原、頂列出現「復原」。 */
-    private fun offerInsertUndo(record: VoiceUndo?) {
+    private fun offerInsertUndo(record: VoiceUndo?, route: TurnSnapshot) {
         record ?: return
-        rememberVoiceUndo(record)
+        rememberVoiceUndo(record, slotOf(route))
         keyboard?.showInsertUndo(true)
     }
 
     /** 一般聽寫／翻譯的一鍵復原作廢（幫我寫／改寫的復原卡不受影響，那是卡片自己的生命週期）。 */
     private fun dropInsertUndo() {
-        if (voiceUndo?.chip == true) voiceUndo = null
+        if (voiceUndo?.chip == true) { voiceUndo = null; voiceUndoSlot = null }
         keyboard?.showInsertUndo(false)
     }
 
@@ -1753,49 +2615,46 @@ class UTUVOImeService : InputMethodService() {
         if (SmartCleanup.completionRoute(this) == null) {
             endTurn(turn)
             resetVoiceModeStateFor(turn)
-            keyboard?.setHint(getString(R.string.assistant_no_key), error = true)
+            keyboard?.setHint(SmartCleanup.noRouteHint(this), error = true, offerSettings = true)
             return
         }
         keyboard?.setHint(getString(R.string.hint_editing, engineLabel()), error = false)
         val generation = inputGeneration
-        SmartCleanup.completeAsync(this, Assistant.EDIT_SYSTEM, Assistant.editUser(selection, instruction)) { result ->
-            if (!turns.isLive(turn)) return@completeAsync   // 按了 ✕：不改他的文字
-            endTurn(turn)
-            keyboard?.showTranscript("")
+        answersInProgress[turn] = null
+        SmartCleanup.completeAsync(this, Assistant.EDIT_SYSTEM, Assistant.editUser(selection, instruction), allowed = { turnAllowed(turn) }) { result ->
+            val route = finishAssistant(turn, result) ?: return@completeAsync
             // 使用者在等的期間換了輸入框或收起鍵盤：不能貼到新的欄位去。
-            if (generation != inputGeneration) return@completeAsync
+            if (generation != inputGeneration || sensitiveEditor()) return@completeAsync
             result.onSuccess { rewritten ->
                 // 選取還是原本那一段才取代；使用者中途取消或改選別段就不動他的文字
                 // （以前只檢查「還有選取」：等待時改選別段，改寫結果會蓋到新選的那段——review 抓到）。
                 // 規則跟「問問題」取代選取同一條（VoiceModes.canReplace）。
-                val rawNow = selectedText()
-                if (!VoiceUndoPlan.selectionUnchanged(selection, rawNow)) {   // Edit 存的是 trim 過的選取
+                val rawNow = route.editor?.selection ?: return@onSuccess
+                if (!targetMatches(route) || !VoiceUndoPlan.selectionUnchanged(selection, rawNow)) {   // Edit 存的是 trim 過的選取
                     resetVoiceModeStateFor(turn)
                     keyboard?.setHint(getString(R.string.assistant_selection_gone), error = true)
                     return@onSuccess
                 }
-                val ic = currentInputConnection
-                ic?.commitText(rewritten, 1)
-                logVoiceResult(instruction, rewritten)
+                val ic = currentInputConnection ?: return@onSuccess
+                if (!submit(route, rewritten)) { rejected(route, rewritten); return@onSuccess }
+                writeHistory(route, instruction, rewritten)
                 // modes-5：選取改寫是最常用的改寫路徑，以前是唯一不能復原的。復原放回**原樣**的選取（含前後空白）。
-                val record = ic?.let { VoiceUndoPlan.forSelectionEdit(rewritten, rawNow.orEmpty(), cursorOffset(it) ?: -1) }
+                val record = VoiceUndoPlan.forSelectionEdit(rewritten, rawNow, cursorOffset(ic) ?: -1)
                 if (record == null) { refreshContext(); return@onSuccess }
                 updateMode()   // 選取已經換掉了：光球回到聽寫的顏色
-                rememberVoiceUndo(record)
+                rememberVoiceUndo(record, slotOf(route))
                 showVoiceUndoCard(rewritten)
             }.onFailure {
-                Log.w(TAG, "edit failed", it)
-                resetVoiceModeStateFor(turn)
-                keyboard?.setHint(editFailureMessage(it), error = true)
+                keepSpoken(turn, route, instruction, it)
             }
         }
     }
 
     /** 改寫失敗的短句（含補救方法），不丟系統訊息。 */
     private fun editFailureMessage(error: Throwable): String = when (error) {
-        is SmartCleanup.NotConfigured -> getString(R.string.assistant_no_key)
+        is SmartCleanup.NotConfigured -> getString(R.string.assistant_no_key, CloudASR.chosenServiceName(this))
         is SmartCleanup.EmptyOutput -> getString(R.string.assistant_empty)
-        else -> AssistantErrors.detail(error)
+        else -> AssistantErrors.detail(this, error)
     }
 
     // ── 幫我寫（Help me write）──
@@ -1810,39 +2669,41 @@ class UTUVOImeService : InputMethodService() {
      * 產出插在選取**之後**，不取代——取代掉使用者自己選的東西不是他要的。
      */
     private fun deliverHelpWrite(instruction: String, turn: Int) {
+        if (!turnAllowed(turn)) return
         val ic = currentInputConnection
         keyboard?.showTranscript("")
         if (instruction.isBlank() || ic == null) { endTurn(turn); refreshContext(); return }
-        val selection = selectedText()?.trim().orEmpty()
+        val originalTurn = turns.snapshot(turn) ?: return
+        val target = originalTurn.editor ?: return
+        val selection = target.selection.trim()
         if (!ensureCompletionRoute(turn)) { endTurn(turn); return }
-        val before = ic.getTextBeforeCursor(VoiceModes.CONTEXT_LIMIT, 0)?.toString().orEmpty()
+        val before = originalTurn.writingBefore.orEmpty()
         keyboard?.setHint(getString(R.string.hint_writing, engineLabel()), error = false)
         val generation = inputGeneration
+        answersInProgress[turn] = null
         SmartCleanup.completeAsync(
             this, VoiceModes.HELP_WRITE_SYSTEM,
-            VoiceModes.helpWriteUser(before, instruction, if (selection.isNotEmpty()) selection else "")
+            VoiceModes.helpWriteUser(before, instruction, if (selection.isNotEmpty()) selection else ""),
+            allowed = { turnAllowed(turn) }
         ) { result ->
-            if (!turns.isLive(turn)) return@completeAsync   // 按了 ✕：什麼都不貼
-            endTurn(turn)
-            keyboard?.showTranscript("")
-            if (generation != inputGeneration) return@completeAsync
+            val route = finishAssistant(turn, result) ?: return@completeAsync
+            if (generation != inputGeneration || sensitiveEditor()) return@completeAsync
             result.onSuccess { reply ->
                 val text = VoiceModes.cleanAnswer(reply).trim()
                 if (text.isEmpty()) {
-                    resetVoiceModeStateFor(turn); keyboard?.setHint(getString(R.string.assistant_empty), error = true); return@onSuccess
+                    keepSpoken(turn, route, instruction, SmartCleanup.EmptyOutput()); return@onSuccess
                 }
-                // 等待期間的選取還在 → 插在選取之後；選取不見了 → 照游標處插入（別去改他的文字）。
-                // 用目前選取的「原樣」文字（含前後空白）放回去，復原只刪產出的字，選取原文一字不少（luna-review B r2）。
-                val rawNow = selectedText().orEmpty()
-                val stillSelected = selection.isNotEmpty() && rawNow.trim() == selection
-                ic.commitText(if (stillSelected) VoiceModes.insertAfterSelection(rawNow, text) else text, 1)
-                rememberVoiceUndo(VoiceUndo(rewritten = text, original = "", insertEnd = cursorOffset(ic) ?: -1))
-                logVoiceResult(instruction, text)
+                // 保留選取原樣，復原只刪新字。選取或游標改變就不再插入。
+                val original = target.selection
+                val output = if (original.isNotEmpty()) VoiceModes.insertAfterSelection(original, text) else text
+                if (!submit(route, output)) { rejected(route, text); return@onSuccess }
+                rememberVoiceUndo(VoiceUndo(rewritten = text, original = "", insertEnd = cursorOffset(ic) ?: -1), slotOf(route))
+                writeHistory(route, instruction, text)
+                advanceFollowing(turn, route, output)
+                resetVoiceModeStateFor(turn)
                 showVoiceUndoCard(text)
             }.onFailure {
-                Log.w(TAG, "help me write failed", it)
-                resetVoiceModeStateFor(turn)
-                keyboard?.setHint(editFailureMessage(it), error = true)
+                keepSpoken(turn, route, instruction, it)
             }
         }
     }
@@ -1852,16 +2713,12 @@ class UTUVOImeService : InputMethodService() {
     /**
      * 沒有選取文字的改寫：使用者先選了「這一段」或「全部文字」，再講指令。
      *
-     * 取代用 [android.view.inputmethod.InputConnection.deleteSurroundingText]（往前 back、往後 forward）
-     * 而不是 setSelection——setSelection 要的是整份文件的絕對偏移，而我們只拿得到游標前後的相對文字，
-     * 宿主截斷時那個絕對值根本推不出來。刪掉前後再插入，游標正好停在段落開頭。
+     * 用按下錄音時的絕對位置選取原文，核對後一次取代。若宿主拒絕插入，保留原文。
      */
-    private fun deliverSpeakToEdit(instruction: String, turn: Int, scope: EditScope?) {
+    private fun deliverSpeakToEdit(instruction: String, turn: Int) {
         val ic = currentInputConnection
         keyboard?.showTranscript("")
-        // [scope]＝這一次開始錄音時選好的範圍；現在的 pendingScope 若已是新的一次的，不能清掉。
-        val target = editTarget(scope)
-        if (turns.isLatest(turn)) pendingScope = null
+        val target = turns.snapshot(turn)?.editor?.edit
         if (instruction.isBlank() || ic == null || target == null) {
             endTurn(turn)
             if (target == null && instruction.isNotBlank()) {
@@ -1872,37 +2729,26 @@ class UTUVOImeService : InputMethodService() {
         if (!ensureCompletionRoute(turn)) { endTurn(turn); return }
         keyboard?.setHint(getString(R.string.hint_editing_scope, engineLabel()), error = false)
         val generation = inputGeneration
+        answersInProgress[turn] = null
         SmartCleanup.completeAsync(
             this, VoiceModes.SPEAK_TO_EDIT_SYSTEM,
-            VoiceModes.speakToEditUser(target.original, instruction)
+            VoiceModes.speakToEditUser(target.original, instruction),
+            allowed = { turnAllowed(turn) }
         ) { result ->
-            if (!turns.isLive(turn)) return@completeAsync   // 按了 ✕：什麼都不貼
-            endTurn(turn)
-            keyboard?.showTranscript("")
-            if (generation != inputGeneration) return@completeAsync
+            val route = finishAssistant(turn, result) ?: return@completeAsync
+            if (generation != inputGeneration || sensitiveEditor()) return@completeAsync
             result.onSuccess { reply ->
                 val rewritten = VoiceModes.cleanAnswer(reply).trim()
                 if (rewritten.isEmpty()) {
-                    resetVoiceModeStateFor(turn); keyboard?.setHint(getString(R.string.assistant_empty), error = true); return@onSuccess
+                    keepSpoken(turn, route, instruction, SmartCleanup.EmptyOutput()); return@onSuccess
                 }
-                // 送去改寫的這一段還在原處才取代；使用者中途動過（移動游標、刪字）就不動他的文字。
-                // 長度先驗（VoiceModes.targetStillThere 內做）：舊版 drop(負數) 會讓整個鍵盤崩掉。
-                val w = cursorWindow()
-                if (w == null || !VoiceModes.targetStillThere(w.before, w.after, target.back, target.forward, target.original)) {
-                    // 文字變動就不取代，但別把使用者等的結果弄丟：改成回答卡把改好的內容顯示出來。
-                    showAnswerCard(rewritten)
-                    keyboard?.setHint(getString(R.string.assistant_text_changed), error = true)
-                    return@onSuccess
-                }
-                ic.deleteSurroundingText(target.back, target.forward)
-                ic.commitText(rewritten, 1)
-                rememberVoiceUndo(VoiceUndo(rewritten, target.original, cursorOffset(ic) ?: -1))
-                logVoiceResult(instruction, rewritten)
+                if (!submit(route, rewritten)) { rejected(route, rewritten); return@onSuccess }
+                rememberVoiceUndo(VoiceUndo(rewritten, target.original, cursorOffset(ic) ?: -1), slotOf(route))
+                writeHistory(route, instruction, rewritten)
+                resetVoiceModeStateFor(turn)
                 showVoiceUndoCard(rewritten)
             }.onFailure {
-                Log.w(TAG, "speak to edit failed", it)
-                resetVoiceModeStateFor(turn)
-                keyboard?.setHint(editFailureMessage(it), error = true)
+                keepSpoken(turn, route, instruction, it)
             }
         }
     }
@@ -1920,7 +2766,8 @@ class UTUVOImeService : InputMethodService() {
         val ic = currentInputConnection
         keyboard?.showTranscript("")
         if (question.isBlank() || ic == null) { endTurn(turn); refreshContext(); return }
-        val selection = selectedText()?.trim().orEmpty()
+        val original = turns.snapshot(turn)?.editor?.selection ?: return
+        val selection = original.trim()
         val hasSelection = selection.isNotEmpty()
         if (hasSelection && !VoiceModes.selectionWithinLimit(selection)) {
             endTurn(turn); resetVoiceModeStateFor(turn); keyboard?.setHint(getString(R.string.assistant_selection_too_long), error = true); return
@@ -1933,31 +2780,30 @@ class UTUVOImeService : InputMethodService() {
         } else {
             VoiceModes.ASK_ANYTHING_SYSTEM to VoiceModes.askAnythingUser(question)
         }
-        SmartCleanup.completeAsync(this, system, user) { result ->
-            if (!turns.isLive(turn)) return@completeAsync   // 按了 ✕：什麼都不貼
-            endTurn(turn)
-            keyboard?.showTranscript("")
-            if (generation != inputGeneration) return@completeAsync
+        answersInProgress[turn] = null
+        SmartCleanup.completeAsync(this, system, user, allowed = { turnAllowed(turn) }) { result ->
+            val route = finishAssistant(turn, result, hasSelection) ?: return@completeAsync
+            if (generation != inputGeneration || sensitiveEditor()) return@completeAsync
             result.onSuccess { reply ->
                 val parsed = VoiceModes.parseAskReply(reply, hasSelection)
                 if (parsed.isReplace) {
-                    // 選取沒變才取代；變了就是使用者在我們送去改寫時動過手，改成回答卡。
-                    if (VoiceModes.canReplace(selection, selectedText()?.trim().orEmpty())) {
-                        ic.commitText(parsed.text, 1)
-                        rememberVoiceUndo(VoiceUndo(parsed.text, selection, cursorOffset(ic) ?: -1))
-                        logVoiceResult(question, parsed.text)
+                    if (!targetMatches(route)) return@onSuccess
+                    if (VoiceModes.canReplace(selection, original.trim())) {
+                        if (!submit(route, parsed.text)) { rejected(route, parsed.text); return@onSuccess }
+                        rememberVoiceUndo(VoiceUndo(parsed.text, original, cursorOffset(ic) ?: -1), slotOf(route))
+                        writeHistory(route, question, parsed.text)
+                        resetVoiceModeStateFor(turn)
                         showVoiceUndoCard(parsed.text)
                         return@onSuccess
                     }
                 }
                 if (parsed.text.isBlank()) {
-                    resetVoiceModeStateFor(turn); keyboard?.setHint(getString(R.string.assistant_empty), error = true); return@onSuccess
+                    keepSpoken(turn, route, question, SmartCleanup.EmptyOutput()); return@onSuccess
                 }
-                showAnswerCard(parsed.text)
-            }.onFailure {
-                Log.w(TAG, "ask anything failed", it)
                 resetVoiceModeStateFor(turn)
-                keyboard?.setHint(editFailureMessage(it), error = true)
+                showAnswerCard(parsed.text, null, route.field)
+            }.onFailure {
+                keepSpoken(turn, route, question, it)
             }
         }
     }
@@ -1966,7 +2812,7 @@ class UTUVOImeService : InputMethodService() {
     private fun ensureCompletionRoute(turn: Int): Boolean {
         if (SmartCleanup.completionRoute(this) != null) return true
         resetVoiceModeStateFor(turn)
-        keyboard?.setHint(getString(R.string.assistant_no_key), error = true)
+        keyboard?.setHint(SmartCleanup.noRouteHint(this), error = true, offerSettings = true)
         return false
     }
 
@@ -1974,49 +2820,154 @@ class UTUVOImeService : InputMethodService() {
      * 寫語音功能的歷史。**丟到背景執行緒**——HistoryStore 會讀檔、加鎖、寫檔，
      * 在主執行緒做會卡住輸入法（review 抓到 :1147／:1203／:1249）。
      */
-    private fun logVoiceResult(instruction: String, output: String) {
-        val app = applicationContext
-        cloudWorker.execute {
-            runCatching { HistoryStore.append(app, instruction, output) }
-                .onFailure { Log.w(TAG, "history append failed", it) }
-        }
+    private fun showAnswerCard(text: String, note: String?, field: FieldTracker.Field) {
+        enqueueCard(WaitingCard(text, note, field))
     }
 
-    // ── 回答卡與復原 ──
+    private fun enqueueCard(card: WaitingCard) {
+        if (card.text.isBlank() || card.field.secret || !fields.mayReturn(card.field)) return
+        if (shownCard == null && !turns.cancellable) waitingCards.addFirst(card) else waitingCards.addLast(card)
+        showWaitingCard()
+    }
 
-    private fun showAnswerCard(text: String) {
+    /** 宿主拒絕插入時，保留手動取回的文字，不記為插入成功。 */
+    private fun rejected(route: TurnSnapshot, output: String) {
+        val warning = getString(R.string.assistant_text_changed)
+        if (sensitiveEditor() || route.field !== fields.here) return
+        showAnswerCard(output, warning, route.field)
+        if (!turns.cancellable) keyboard?.setHint(warning, error = true)
+    }
+
+    private fun spokenSoFar(turn: Int) = heldInsertions[turn] ?: inFlightWords[turn] ?:
+        session?.takeIf { turns.isLatest(turn) }?.preview(lastPartial)
+
+    private fun rebuilding(route: TurnSnapshot) = route.field === foldField &&
+        android.os.SystemClock.elapsedRealtime() <= foldUntil
+
+    private fun preserveDetached(turn: Int, route: TurnSnapshot, allowPreview: Boolean = false) {
+        if (route.field.secret || !turns.ownsOriginal(turn)) return
+        val spoken = spokenSoFar(turn) ?: return
+        if (spoken.isBlank()) return
+        val card = WaitingCard(spoken, getString(R.string.assistant_field_left), route.field)
+        if (route.translateTarget != null && (turn in translating || turn in inFlightWords || turn in heldInsertions)) {
+            // 換欄、收鍵盤不能把等待中的翻譯當成一次成功插入。原話只留給原欄的手動預覽。
+            if (turn in translating && route.consent.valid && (allowPreview || rebuilding(route))) {
+                foldedPreviews[turn] = FoldedTranslation(route, card)
+            }
+            enqueueCard(card)
+            return
+        }
+        val pending = if (turn in answersInProgress) DetachedAnswer(card, route.consent, route.history) else null
+        if (pending != null) answersInProgress[turn] = pending
+        cloudDetached[turn]?.preserved = true
+        writeHistory(route, spoken, spoken, turns.seconds(turn) ?: 0, pending)
+        enqueueCard(card)
+    }
+
+    /** 關掉鍵盤前已送出的回覆，只能更新原本那張卡片，不能重新送出或自動貼上。 */
+    private fun finishAssistant(turn: Int, result: Result<String>, askWithSelection: Boolean? = null): TurnSnapshot? {
+        val detached = answersInProgress.remove(turn) ?: return finishForDelivery(turn)
+        val card = detached.card
+        if (!detached.consent.valid) return null
+        val made = result.getOrNull()?.takeUnless(SmartCleanup::saysNothing)?.let {
+            if (askWithSelection == null) VoiceModes.cleanAnswer(it).trim()
+            else VoiceModes.parseAskReply(it, askWithSelection).text.trim()
+        }.orEmpty()
+        if (made.isNotBlank() && detached.permit != null) {
+            val app = applicationContext
+            val work = Runnable {
+                val saved = detached.saved ?: return@Runnable
+                if (detached.consent.valid)
+                    HistoryStore.completeIfPresent(app, detached.permit, saved, made)
+            }
+            runCatching { cloudWorker.execute(work) }.onFailure { Thread(work, "history-complete").start() }
+        }
+        if (card !in waitingCards || !fields.mayReturn(card.field)) return null
+        if (made.isNotBlank()) card.text = made
+        else card.note = editFailureMessage(result.exceptionOrNull() ?: SmartCleanup.EmptyOutput())
+        if (shownCard === card && card.field === fields.here && inputViewStarted && !turns.cancellable &&
+            !sensitiveEditor() && keyboard?.isAnswerCardVisible() == true) {
+            keyboard?.showAnswerCard(card.text, card.note)
+            card.note?.let { keyboard?.setHint(it, error = true) }
+        } else showWaitingCard()
+        return null
+    }
+
+    private fun keepSpoken(turn: Int, route: TurnSnapshot, spoken: String, error: Throwable) {
+        resetVoiceModeStateFor(turn)
+        writeHistory(route, spoken, spoken)
+        showAnswerCard(spoken, editFailureMessage(error), route.field)
+    }
+
+    private fun showWaitingCard() {
+        val card = waitingCards.firstOrNull { it.field === fields.here } ?: return
+        if (!inputViewStarted || turns.cancellable || keyboard?.isAnswerCardVisible() != false) return
+        if (activeNotice() != null) {   // 剛貼上的那段還有話要說，看得到之後再換卡片
+            mainHandler.postDelayed({ showWaitingCard() }, noticeUntil - android.os.SystemClock.uptimeMillis() + 50)
+            return
+        }
+        shownCard = card
         keyboard?.hideScopePicker()
-        keyboard?.showAnswerCard(text)
+        keyboard?.showAnswerCard(card.text, card.note)
         keyboard?.showModeRow(false)
-        keyboard?.setHint(getString(R.string.hint_idle), error = false)
+        keyboard?.setHint(card.note ?: getString(R.string.hint_idle), error = card.note != null)
+    }
+
+    private fun closeCard() {
+        shownCard?.let { card ->
+            foldedPreviews.entries.removeAll { it.value.original === card }
+            waitingCards.remove(card)
+        }
+        shownCard = null
+        keyboard?.hideAnswerCard()
+    }
+
+    private fun putCardAway() {
+        if (keyboard?.isAnswerCardVisible() == true) { keyboard?.hideAnswerCard(); keyboard?.showModeRow(true) }
+        val card = shownCard ?: return
+        shownCard = null
+        if (card.note == null || !fields.mayReturn(card.field)) waitingCards.remove(card)
     }
 
     /** 幫我寫／改寫已經把文字插進欄位了，卡片唯一的用途是復原。 */
     private fun showVoiceUndoCard(text: String) {
+        if (turns.cancellable) return   // 已經在講下一段：字插好了，不用卡片蓋住花朵
         keyboard?.hideScopePicker()
         keyboard?.showUndoCard(text)
         keyboard?.showModeRow(false)
         keyboard?.setHint(getString(R.string.hint_idle), error = false)
     }
 
-    private fun rememberVoiceUndo(record: VoiceUndo) { voiceUndo = record }
+    private fun rememberVoiceUndo(record: VoiceUndo, slot: FieldExit.Slot) {
+        voiceUndo = record
+        voiceUndoSlot = slot
+    }
 
     private fun dismissAnswer() {
-        keyboard?.hideAnswerCard()
+        closeCard()
         keyboard?.showModeRow(true)   // 卡片收起後模式切換列要回來
         voiceUndo = null
         refreshContext()
+        showWaitingCard()
     }
 
     /** 插入回答卡的文字到游標處。 */
     private fun insertAnswerAtCursor(text: String) {
-        if (text.isBlank()) return
-        val ic = currentInputConnection ?: return
-        ic.commitText(text, 1)
-        rememberVoiceUndo(VoiceUndo(text, "", cursorOffset(ic) ?: -1))
-        keyboard?.hideAnswerCard()
+        if (text.isBlank() || sensitiveEditor() || keyboard?.isAnswerCardVisible() != true) return
+        val card = shownCard
+        if (card != null && (card.field !== fields.here || card.text != text)) return
+        val slot = exit.at(card?.field ?: fields.here)
+        val editor = readTarget(VoiceMode.DICTATE, null) ?: return
+        val from = minOf(editor.start, editor.end)
+        if (!slot.write(editor.start, editor.end, from, editor.selection, text)) {
+            keyboard?.showAnswerCard(text, getString(R.string.assistant_text_changed))
+            return
+        }
+        rememberVoiceUndo(VoiceUndo(text, editor.selection, from + text.length), slot)
+        closeCard()
         keyboard?.showModeRow(true)
         refreshContext()
+        showWaitingCard()
     }
 
     /** 複製回答卡的文字（不動輸入欄位）。 */
@@ -2024,11 +2975,11 @@ class UTUVOImeService : InputMethodService() {
         if (text.isBlank()) return
         val cm = getSystemService(android.content.ClipboardManager::class.java)
         cm?.setPrimaryClip(android.content.ClipData.newPlainText(getString(R.string.answer_card), text))
-        keyboard?.setHint(getString(R.string.answer_copied), error = false)
+        keyboard?.markAnswerCopied()
     }
 
     /**
-     * 復原剛插入／剛改寫的文字：刪掉剛寫的，再把原文補回去。
+     * 復原時一次取代剛插入／剛改寫的文字。
      *
      * 只留一次——使用者自己又動了欄位就作廢，不要復原到一個跟他現在看到的不一樣的狀態。
      *
@@ -2043,20 +2994,18 @@ class UTUVOImeService : InputMethodService() {
         keyboard?.hideAnswerCard()
         keyboard?.showModeRow(true)
         if (record == null) { refreshContext(); return }
+        val slot = voiceUndoSlot
+        voiceUndoSlot = null
         val ic = currentInputConnection ?: return
-        if (record.rewritten.isNotEmpty()) {
-            val before = ic.getTextBeforeCursor(record.rewritten.length, 0)?.toString().orEmpty()
-            // 使用者插入之後又選了一段（就算從插入結尾開始）就不復原：放回原文會蓋掉他新選的字（VoiceUndoPlan.canUndo）。
-            val (selStart, selEnd) = selectionOffsets(ic) ?: (-1 to -1)
-            if (!VoiceUndoPlan.canUndo(record, before, selStart, selEnd)) {
-                refreshContext()
-                keyboard?.setHint(getString(R.string.hint_undo_unavailable), error = true)
-                return
-            }
-            ic.deleteSurroundingText(record.rewritten.length, 0)
+        if (sensitiveEditor() || slot == null || !slot.open) return
+        val before = slot.before(record.rewritten.length).orEmpty()
+        val (selStart, selEnd) = selectionOffsets(ic) ?: (-1 to -1)
+        if (!VoiceUndoPlan.canUndo(record, before, selStart, selEnd) ||
+            !slot.write(selStart, selEnd, selStart - record.rewritten.length, record.rewritten, record.original)) {
+            refreshContext()
+            keyboard?.setHint(getString(R.string.hint_undo_unavailable), error = true)
+            return
         }
-        if (record.original.isNotEmpty()) ic.commitText(record.original, 1)
-        // 收回的是一般聽寫：那一段不在了——背景整理別再換它、下一段的接續照它之前的狀態判斷、自動學字典別再比對它。
         record.chainId?.let { id ->
             chain.remove(id)
             lastDictation = record.previousDictation
@@ -2071,11 +3020,21 @@ class UTUVOImeService : InputMethodService() {
      * 智慧整理：背景送出剛貼上的這段，回來時游標前還是原文才換（使用者動過就不換）。
      * 回傳這段在 [chain] 的 id（沒開智慧整理＝null）；一鍵復原靠它在換字之後跟著更新。
      */
-    private fun refine(inserted: String, raw: String, context: SmartCleanup.CleanupContext = SmartCleanup.CleanupContext(),
+    private fun refine(slot: FieldExit.Slot, inserted: String, raw: String, expectedEnd: Int, consent: CloudConsent, context: SmartCleanup.CleanupContext = SmartCleanup.CleanupContext(),
                        tone: FieldToneHint.Kind = FieldToneHint.infer(currentInputEditorInfo),
                        inputType: Int? = currentInputEditorInfo?.inputType, prefix: String = "",
                        validationSource: String = inserted): Long? {
-        if (!SmartCleanup.isEnabled(this)) return null
+        if (!consent.valid) return null
+        if (!SmartCleanup.isEnabled(this)) {
+            if (!turns.cancellable && SmartCleanup.takeNoKeyNotice(this))
+                showNotice(getString(R.string.hint_refine_skipped_no_key), revert = true)
+            return null
+        }
+        val target = readTarget(VoiceMode.DICTATE, null) ?: return null
+        if (!target.at(expectedEnd, expectedEnd)) return null
+        val anchor = CleanupAnchor(consent, target, prefix + inserted)
+        if (!cleanupMatches(anchor)) return null
+        val generation = inputGeneration
         val id = chain.add(inserted, prefix)
         refining++
         keyboard?.setHint(getString(R.string.hint_refining), error = false)
@@ -2083,13 +3042,14 @@ class UTUVOImeService : InputMethodService() {
         val cleanupRequest = SmartCleanup.clean(this, raw, { result ->
             request?.let(pendingCleanupRequests::remove)
             refining--
+            if (inputGeneration != generation || sensitiveEditor()) return@clean
             val corrected = result?.let { fitField(SmartCleanup.listForDelivery(it, true,
                 SmartCleanup.autoList(this) && FieldShape.allowsNumberedLists(inputType) && tone != FieldToneHint.Kind.SEARCH), tone, inputType) }
             // 整理版這次被 fitField 拿掉的句尾標點（同 Mac：拿掉之前先算），換字之後接著講時用。
             val correctedMark = result?.let { com.utuvo.type.core.SentenceMood.finishDroppedMark(it) }.orEmpty()
             var swapped = false
             val ic = currentInputConnection
-            if (corrected != null && corrected != inserted && ic != null && chain.swap(ic, id, corrected)) {
+            if (corrected != null && corrected != inserted && ic != null && cleanupMatches(anchor) && chain.swap(slot, id, corrected)) {
                 // 之後接著講要比對換過的文字、補回的標點也照整理版。
                 lastDictation = DictationJoin.afterRefine(lastDictation, inserted, corrected, correctedMark)
                 learner.dictationInserted(corrected)
@@ -2100,16 +3060,25 @@ class UTUVOImeService : InputMethodService() {
             if (!listening && refining == 0) {
                 keyboard?.setHint(getString(if (swapped) R.string.hint_refined else R.string.hint_idle), error = false)
             }
-        }, context = context, validationSource = validationSource)
+        }, context = context, validationSource = validationSource, allowed = { checkedOnMain { cleanupMatches(anchor) } })
         request = cleanupRequest
-        pendingCleanupRequests += cleanupRequest
+        if (!cleanupRequest.isCancelled && refining > 0) pendingCleanupRequests[cleanupRequest] = anchor
         return id
     }
 
-    private fun cancelPendingCleanups() {
-        val requests = pendingCleanupRequests.toList()
-        pendingCleanupRequests.clear()
-        requests.forEach(CleanupCancellation::cancel)
+    private fun cleanupMatches(anchor: CleanupAnchor): Boolean {
+        if (!anchor.consent.valid || anchor.target != readTarget(VoiceMode.DICTATE, null)) return false
+        val inserted = anchor.inserted
+        return currentInputConnection?.getTextBeforeCursor(inserted.length, 0)?.toString() == inserted
+    }
+
+    private fun cancelPendingCleanups(shouldCancel: (CleanupAnchor) -> Boolean = { true }) {
+        if (pendingCleanupRequests.isEmpty()) return
+        val requests = pendingCleanupRequests.filterValues(shouldCancel).keys
+        for (request in requests) {
+            pendingCleanupRequests.remove(request)
+            request.cancel()
+        }
     }
 
     /** 兩段之間重新開始聽（同一個辨識器、同一份請求）。要在回呼之外做：回呼裡直接 startListening 會 BUSY。 */
@@ -2125,13 +3094,22 @@ class UTUVOImeService : InputMethodService() {
         val r = recognizer
         val intent = activeIntent
         if (!listening || s.stopRequested || r == null || intent == null) return
+        val id = turns.current
+        if (originals[id] != null) {
+            val route = turns.snapshot(id) ?: return
+            if (originals[id]?.afterChange?.valid != true || !sameEditor(route)) return discardTurn(id)
+        } else if (!turnAllowed(id)) return
         // 測試音檔：每段給一份複本（dup 共用讀取位置）。系統讀完一段可能把它拿到的那份關掉，原檔要留在我們手上。
         debugAudio?.let { intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, it.dup()) }
         r.startListening(intent)
     }
 
     /** 整次聽寫收尾：段落接好的文字走原本的輸出流程（雲端重辨識 → 整理 → 貼上，只貼一次）。 */
+    private fun audioReady() = cloudProvider == null ||
+        (turns.snapshot(turns.current)?.audioAnnounced == true && keyboard?.recordingControlsVisible() == true)
+
     private fun finishSession(text: String) {
+        if (!audioReady()) { cancelVoiceTurn(); return }
         // 先記下是不是使用者自己按停的（下面就把 session 清掉了）。
         val stopRequested = session?.stopRequested == true
         turns.stopped()   // 60 秒自動收尾也一樣：錄音結束、等結果（✕ 還在）
@@ -2178,7 +3156,8 @@ class UTUVOImeService : InputMethodService() {
             val raw = s?.segmentText(final) ?: final.ifEmpty { lastPartial.trim() }
             lastPartial = ""
             restartRetries = 0
-            // 系統聽到停頓就送出一段：使用者還沒按停 → 收起這段、繼續聽（2026-10-01 Micky：停頓一下就自動結束）。
+            busyErrors = 0
+            // 系統聽到停頓就送出一段：使用者還沒按停 → 收起這段、繼續聽（2026-10-01 使用者：停頓一下就自動結束）。
             if (s != null && s.onSegment(raw) == ContinuousDictation.Next.RESTART) {
                 keyboard?.showTranscript(s.preview())
                 scheduleRestart()
@@ -2189,6 +3168,8 @@ class UTUVOImeService : InputMethodService() {
 
         override fun onError(error: Int) {
             Log.w(TAG, "recognition error $error")
+            val busy = error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+            busyErrors = if (busy) busyErrors + 1 else 0
             val s = session
             if (s != null) {
                 val pending = s.segmentText("")
@@ -2217,7 +3198,19 @@ class UTUVOImeService : InputMethodService() {
                         }
                     }
                     // 剛結束一段馬上重開，辨識器偶爾回「忙碌」：稍等再試，三次都不行才照錯誤處理。
-                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT ->
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
+                        if (busyErrors <= 2 && !s.stopRequested && listening) {
+                            val engine = recognizer
+                            val next = if (busyErrors == 1) engine else engine?.let(::replaceDeadRecognizer)
+                            if (next != null) {
+                                if (pending.isNotEmpty()) s.onSegment(pending)
+                                if (next !== engine) next.setRecognitionListener(gatedListener(turns.current))
+                                scheduleRestart(300L * busyErrors)
+                                return
+                            }
+                        }
+                    }
+                    SpeechRecognizer.ERROR_CLIENT ->
                         if (!s.stopRequested && listening && restartRetries < 3) {
                             // 剛取出的這段先收進 session 再重試，不然重試期間就丟了（review 指出）。
                             if (pending.isNotEmpty()) s.onSegment(pending)
@@ -2228,7 +3221,13 @@ class UTUVOImeService : InputMethodService() {
                 }
                 // 其他錯誤：前面已經聽到的字不能丟，照樣送出。
                 val text = s.finish(pending)
-                if (text.isNotEmpty()) { finishSession(text); return }
+                if (text.isNotEmpty()) {
+                    val id = turns.current
+                    finishSession(text)
+                    if (busy && turns.isLatest(id) && !turns.cancellable)
+                        showNotice(getString(R.string.hint_speech_unavailable), error = true)
+                    return
+                }
                 session = null
             }
             // 斷線卻沒能當場換新（按停了／重試用完）：至少別讓下一次又拿到同一個死掉的辨識器。
@@ -2253,7 +3252,9 @@ class UTUVOImeService : InputMethodService() {
             showRecognitionError(error)
         }
 
-        override fun onRmsChanged(rmsdB: Float) { keyboard?.setLevel(rmsdB) }
+        override fun onRmsChanged(rmsdB: Float) {
+            if (!cloudRecorder.isActive) keyboard?.setLevel(rmsdB)
+        }
         override fun onReadyForSpeech(params: Bundle?) {}
         override fun onBeginningOfSpeech() {}
         override fun onBufferReceived(buffer: ByteArray?) {}

@@ -342,6 +342,11 @@ object VoiceModes {
         return stripFence(trimmed).ifEmpty { trimmed }
     }
 
+    /** 整段或 JSON 內的文字只剩空框、空白或不可見的格式字元，都要保留原來的口述。 */
+    fun saysNothing(reply: String): Boolean = stripFence(cleanAnswer(reply)).all {
+        it == '`' || it.isWhitespace() || it.category == CharCategory.FORMAT || it.isISOControl()
+    }
+
     // ── Ask anything 的 JSON 判定 ──
 
     /** 回應分類。 */
@@ -371,25 +376,19 @@ object VoiceModes {
      * 規則：
      *  - 沒有選取文字 → 一定是回答（`[action=answer]`），文本走 [cleanAnswer]。
      *  - 有選取文字 → **只有整個回應就是那個 JSON 才准 replace**；其餘一律當回答。
-     *  - JSON 裡 action 不是 replace、或 text 是空字串 → 也當回答。
+     *  - 取代命令只接受 action、text 兩欄。空內容交給呼叫端保留原話。
      */
     fun parseAskReply(raw: String, hasSelection: Boolean): AskReply {
-        val cleaned = cleanAnswer(raw)
-        if (!hasSelection) return AskReply(AskReply.ANSWER, cleaned)
-        if (!isPureJsonObject(raw)) return AskReply(AskReply.ANSWER, cleaned)
-        val obj = JsonMini.parseObject(raw.trim()) ?: return AskReply(AskReply.ANSWER, cleaned)
-        val action = obj["action"]?.trim().orEmpty()
+        val fallback = AskReply(AskReply.ANSWER, cleanAnswer(raw))
+        if (!hasSelection) return fallback
+        val obj = JsonMini.parseObject(raw) ?: return fallback
+        val action = obj["action"]?.trim()
+        if (action != AskReply.ANSWER && action != AskReply.REPLACE) return fallback
         val text = obj["text"]?.trim().orEmpty()
-        // 純 JSON 且動作為 answer → 回答卡顯示 JSON 裡的 text，不要顯示整個 JSON
-        if (action != AskReply.REPLACE) {
-            return if (action == AskReply.ANSWER && text.isNotEmpty()) {
-                AskReply(AskReply.ANSWER, text)
-            } else {
-                AskReply(AskReply.ANSWER, cleaned)
-            }
-        }
-        if (text.isEmpty()) return AskReply(AskReply.ANSWER, cleaned)
-        return AskReply(AskReply.REPLACE, text)
+        if (saysNothing(text)) return AskReply(AskReply.ANSWER, "")
+        if (action == AskReply.REPLACE && obj.size != 2) return fallback
+        // 只用清理結果判斷是否為空。保留真正有內容的程式碼與換行。
+        return AskReply(action, text)
     }
 
     /**
@@ -461,9 +460,9 @@ object VoiceModes {
      */
     fun paragraphAt(before: String, after: String): TextRange {
         val cursor = before.length
-        var start = before.lastIndexOf('\n')
+        var start = before.indexOfLast(::isParagraphBreak)
         start = if (start < 0) 0 else start + 1
-        val nlAfter = after.indexOf('\n')
+        val nlAfter = after.indexOfFirst(::isParagraphBreak)
         val tail = if (nlAfter < 0) after.length else nlAfter
         val end = cursor + tail
         val total = cursor + after.length
@@ -471,6 +470,9 @@ object VoiceModes {
         if (start == 0 && end >= total) return TextRange(0, total)
         return TextRange(start, end)
     }
+
+    // 與 Unicode 換行序列一致，CRLF 中間的游標兩邊都是分隔，因而得到空範圍。
+    fun isParagraphBreak(ch: Char): Boolean = ch in "\n\r\u000B\u000C\u0085\u2028\u2029"
 
     /** 「全部文字」的範圍（游標前 + 游標後＝全文）。 */
     fun allRange(before: String, after: String): TextRange = TextRange(0, before.length + after.length)
@@ -552,7 +554,7 @@ object VoiceModes {
  */
 object JsonMini {
     /**
-     * 解析扁平物件（`{"key":"value",…}`），回傳 key → 未還原跳脫的字串值。
+     * 解析扁平物件（`{"key":"value",…}`），回傳 key → 已還原跳脫的字串值。
      * 任何不符合這個形狀的東西（巢狀物件、陣列、字串沒關、缺冒號）都回 null。
      */
     fun parseObject(raw: String): Map<String, String>? {
@@ -583,6 +585,7 @@ object JsonMini {
                     continue
                 }
                 if (c == '"') { i++; return buf.toString() }
+                if (c < ' ') return null
                 buf.append(c)
                 i++
             }
@@ -596,6 +599,7 @@ object JsonMini {
         while (true) {
             skipWs()
             val k = readString() ?: return null
+            if (k in out) return null
             skipWs()
             if (i >= body.length || body[i] != ':') return null
             i++

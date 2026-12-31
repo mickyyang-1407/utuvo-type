@@ -257,7 +257,9 @@ object ChunkedASR {
      * 一段辨識的結果＋文字。`network`＝失敗是因為網路（逾時、連不上），不是服務回了錯誤或壞資料——
      * 有裝置端文字可退時，同一條慢網路上不再整段重送（capture-latency-v1）。
      */
-    data class SegmentResult(val outcome: SegmentOutcome, val text: String = "", val network: Boolean = false)
+    data class SegmentResult(val outcome: SegmentOutcome, val text: String = "", val network: Boolean = false,
+                             /** 這家現在不能用（金鑰、限流、壞掉）：有備援就直接換家，不必再試它一次。 */
+                             val refused: Boolean = false)
 
     /**
      * 邊錄邊傳的最後一步：各段結果依序接起來。
@@ -310,25 +312,36 @@ object ChunkedASR {
                           provider: SmartCleanup.Provider, key: String, context: String?,
                           transport: CloudASR.Transport = CloudASR.HttpTransport,
                           guard: CloudASR.Guard = CloudASR.Guard(CloudASR::trimGuard),
-                          maxBudgetMs: Long = Long.MAX_VALUE): SegmentResult {
+                          maxBudgetMs: Long = Long.MAX_VALUE,
+                          allowed: () -> Boolean = { true }): SegmentResult {
         val seconds = segment.size / 16_000.0
         if (seconds < 0.25) return SegmentResult(SegmentOutcome.FAILED)
         if (key.isEmpty()) return SegmentResult(SegmentOutcome.FAILED)
         val budgetMs = minOf((CloudASR.timeLimit(seconds) * 1000).toLong(), maxBudgetMs).coerceAtLeast(1)
         val deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(budgetMs)
-        val audio = CloudASR.wav(CloudASR.trimSilence(segment))
+        val trimmed = CloudASR.trimSilence(segment)
+        val audio = if (provider == SmartCleanup.Provider.DASHSCOPE) {
+            CloudAudioEncoder.EncodedAudio(CloudASR.wav(trimmed), "audio.wav", "audio/wav", false)
+        } else CloudAudioEncoder.encode(trimmed, deadlineNanos = deadlineNanos)
+        if (Thread.currentThread().isInterrupted || System.nanoTime() >= deadlineNanos)
+            return SegmentResult(SegmentOutcome.FAILED, network = true)
         val response: CloudASR.Response
         try {
-            response = transport.send(
-                CloudASR.makeRequest(provider, key, audio, language, hotwords, context = context),
-                remainingMs(deadlineNanos))
+            val request = CloudASR.makeRequest(provider, key, audio.bytes, language, hotwords, context = context,
+                filename = audio.filename, mimeType = audio.mimeType)
+            val canWrite = { allowed() && System.nanoTime() < deadlineNanos }
+            if (!canWrite()) return SegmentResult(SegmentOutcome.FAILED, network = true)
+            // 連線可能仍在等，真正寫入分段錄音前還要再檢查設定及取消狀態。
+            response = transport.send(request.copy(canWrite = canWrite), remainingMs(deadlineNanos))
+        } catch (e: SmartCleanup.NotConfigured) {
+            return SegmentResult(SegmentOutcome.FAILED)
         } catch (e: Exception) {
             // 逾時、連不上、被中斷（總時限到了）：網路問題。
             return SegmentResult(SegmentOutcome.FAILED, network = true)
         }
         if (response.code != 200) {
             val outcome = if (response.code == 429) SegmentOutcome.RATE_LIMITED else SegmentOutcome.FAILED
-            return SegmentResult(outcome)
+            return SegmentResult(outcome, refused = CloudASR.refuses(response.code))
         }
         val text = try { CloudASR.parse(response.body, provider) } catch (e: Exception) {
             return SegmentResult(SegmentOutcome.FAILED)
@@ -348,6 +361,7 @@ object ChunkedASR {
  * 錄音中送出去的段：依序送、每段帶前一段的文字當上下文；講完時只送最後一段，再把各段結果接起來。
  *
  * 任一段失敗或被限流（429）就停送，改由呼叫端走「整段一次送」的舊做法——不能讓使用者等更久。
+ * 使用者開了備援時，整段重送先試原本那家、再試備援；沒開就只試原本那家。
  * 對應 iOS `ios/App/ChunkedASR.swift` 的 `LiveCloudASR` actor。
  */
 class LiveCloudASR(
@@ -356,13 +370,21 @@ class LiveCloudASR(
     private val language: String,
     private val hotwords: List<String>,
     private val guard: CloudASR.Guard = CloudASR.Guard(CloudASR::trimGuard),
-    private val transport: CloudASR.Transport = CloudASR.HttpTransport
+    private val transport: CloudASR.Transport = CloudASR.HttpTransport,
+    /** 使用者允許的備援（[CloudASR.configuredBackups]）；整段重送時才用，沒開就是空的。 */
+    private val backups: List<Pair<SmartCleanup.Provider, String>> = emptyList(),
+    /** 每一個請求送出前那一刻都問（這一次取消了、使用者剛改設定）。 */
+    private val allowed: (SmartCleanup.Provider) -> Boolean = { true }
 ) {
     private val lock = Any()
     private val texts = ArrayList<String>()
     private var degraded = false
     /** 降級的原因是網路（某段逾時／連不上），不是服務回錯誤或限流。 */
     private var degradedByNetwork = false
+    /** 降級的原因是這家現在不能用（金鑰、限流、壞掉）。 */
+    private var refused = false
+    /** 不要了：之後一個請求都不准再送。 */
+    @Volatile private var abandoned = false
 
     /** 已排進 worker、還沒跑完的段數。降級要靠它把佇列裡剩下的段作廢（2026-10-14 Q3-repair1 review-agy ④）。 */
     private val inFlight = java.util.concurrent.atomic.AtomicInteger(0)
@@ -387,7 +409,7 @@ class LiveCloudASR(
                     // 已經降級：這段直接丟掉，不要再打網路。
                     if (synchronized(lock) { degraded }) return@execute
                     val context = synchronized(lock) { ChunkedASR.contextPrompt(texts.lastOrNull() ?: "") }
-                    val result = ChunkedASR.transcribeSegment(chunk, language, hotwords, provider, key, context, transport, guard)
+                    val result = ChunkedASR.transcribeSegment(chunk, language, hotwords, provider, key, context, transport, guard) { maySend(provider) }
                     synchronized(lock) {
                         when (result.outcome) {
                             ChunkedASR.SegmentOutcome.OK -> texts.add(result.text)
@@ -395,6 +417,7 @@ class LiveCloudASR(
                             ChunkedASR.SegmentOutcome.RATE_LIMITED, ChunkedASR.SegmentOutcome.FAILED -> {
                                 degraded = true
                                 if (result.network) degradedByNetwork = true
+                                if (result.refused) refused = true
                             }
                         }
                     }
@@ -455,7 +478,9 @@ class LiveCloudASR(
             null
         } catch (e: Exception) {
             gaveUp.set(true)
+            task.cancel(true)
             abandon()
+            if (e is InterruptedException) Thread.currentThread().interrupt()
             null
         }
     }
@@ -472,8 +497,12 @@ class LiveCloudASR(
         }
         fun wholeFallback(): String? {
             val left = leftMs()
+            if (abandoned || Thread.currentThread().isInterrupted) return null
             if (left != null && left <= 0) return giveUp("timeout")
-            return CloudASR.transcribe(whole, language, hotwords, provider, key, transport, log, guard, maxBudgetMs = left)
+            // 這家剛剛才拒絕：時間直接留給備援。
+            val next = if (synchronized(lock) { refused }) backups.firstOrNull { it.first != provider && allowed(it.first) } else null
+            if (next != null) return CloudASR.transcribe(whole, language, hotwords, next.first, next.second, transport, log, guard, maxBudgetMs = left, allowed = ::maySend)
+            return CloudASR.transcribe(whole, language, hotwords, provider, key, transport, log, guard, maxBudgetMs = left, fallbackProviders = backups, allowed = ::maySend)
         }
 
         // 2026-10-14（Q3-repair1 review-agy ④）：原本用 `worker.submit{}.get(10, SECONDS)` 空等佇列排乾，
@@ -499,13 +528,16 @@ class LiveCloudASR(
         if (done.size >= ChunkedASR.MAX_CHUNKS) return wholeFallback()
         if (last == null || last.size / 16_000.0 < ChunkedASR.MIN_CHUNK_SECONDS) return ChunkedASR.join(done)
         if (expired()) return giveUp("timeout")
+        if (abandoned) return null
         val context = ChunkedASR.contextPrompt(done.last())
         val result = ChunkedASR.transcribeSegment(last, language, hotwords, provider, key, context, transport, guard,
-            maxBudgetMs = leftMs() ?: Long.MAX_VALUE)
+            maxBudgetMs = leftMs() ?: Long.MAX_VALUE) { maySend(provider) }
+        if (result.refused) synchronized(lock) { refused = true }
         return when (result.outcome) {
             ChunkedASR.SegmentOutcome.OK -> ChunkedASR.join(done + result.text)
             ChunkedASR.SegmentOutcome.RATE_LIMITED ->
-                if (deadline != null) giveUp("http:429") else wholeFallback()
+                // 同一把 key 馬上再送大概還是 429；有備援可以接手才整段重送。
+                if (deadline != null && backups.isEmpty()) giveUp("http:429") else wholeFallback()
             ChunkedASR.SegmentOutcome.FAILED -> when {
                 deadline == null -> wholeFallback()
                 expired() -> giveUp("timeout")
@@ -539,8 +571,11 @@ class LiveCloudASR(
         fun budgetMs(seconds: Double) = (CloudASR.timeLimit(seconds) * 1000).toLong().coerceAtLeast(1)
     }
 
+    private fun maySend(target: SmartCleanup.Provider) = !abandoned && allowed(target)
+
     /** 使用者中途放棄 → 丟掉背景工作。 */
     fun abandon() {
+        abandoned = true
         synchronized(lock) { degraded = true; texts.clear() }
         worker.shutdownNow()
     }

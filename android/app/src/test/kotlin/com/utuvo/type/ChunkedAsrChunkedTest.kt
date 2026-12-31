@@ -236,7 +236,7 @@ class ChunkedAsrChunkedTest {
         assertTrue("每一段都帶同一份熱詞", fake.prompts[0].contains("UTUVO"))
         assertTrue("第二段帶第一段的結果", fake.prompts[1].contains("今天天氣很好"))
         assertTrue(fake.prompts[2].contains("我們去公園"))
-        assertTrue(fake.audioBytes.all { it < 1_000_000 })
+        assertTrue(fake.audioBytes.all { it in 1 until 1_000_000 })
     }
 
     /** T11：任一段失敗 → 整段用舊做法重送一次。 */
@@ -350,9 +350,12 @@ private fun prompt(request: CloudASR.Request): String {
 
 /** audio/wav 那一段的位元組數（整段送 vs 分段送的大小比較用）。 */
 private fun audioLength(request: CloudASR.Request): Int {
-    val marker = "Content-Type: audio/wav\r\n\r\n".toByteArray(Charsets.UTF_8)
-    val start = indexOf(request.body, marker)
-    return if (start < 0) -1 else request.body.size - start - marker.size
+    for (mime in listOf("audio/wav", "audio/mp4")) {
+        val marker = "Content-Type: $mime\r\n\r\n".toByteArray(Charsets.UTF_8)
+        val start = indexOf(request.body, marker)
+        if (start >= 0) return request.body.size - start - marker.size
+    }
+    return -1
 }
 
 private fun indexOf(haystack: ByteArray, needle: ByteArray, from: Int = 0): Int {

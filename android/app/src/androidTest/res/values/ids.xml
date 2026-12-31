@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item type="id" name="message" />
+    <item type="id" name="search" />
+    <item type="id" name="secret" />
+    <item type="id" name="code" />
+    <item type="id" name="web" />
+    <item type="id" name="drawn" />
+</resources>

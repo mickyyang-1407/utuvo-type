@@ -18,7 +18,7 @@ class UserDataTest {
     private lateinit var dict: PrefsSnapshot
     private var savedHistory: List<HistoryStore.Record> = emptyList()
 
-    // 手機上是 Micky 真的在用的鍵盤：測試前後保留他的字典（含同步時間）與歷史
+    // 手機上是日常使用的鍵盤：測試前後保留他的字典（含同步時間）與歷史
     @Before fun save() {
         dict = PrefsSnapshot(app, "dictionary"); savedHistory = HistoryStore.load(app)
         app.getSharedPreferences("dictionary", 0).edit().clear().commit(); HistoryStore.clear(app)
@@ -28,7 +28,7 @@ class UserDataTest {
         HistoryStore.restore(app, savedHistory)   // 原樣含時間寫回（append 會把時間全改成現在）
     }
 
-    /** 10-18 Micky：Pixel 選簡體聽寫，出來還是繁體。整理要照語言／變體決定用字。 */
+    /** 10-18 使用者：Pixel 選簡體聽寫，出來還是繁體。整理要照語言／變體決定用字。 */
     @Test
     fun simplifiedDictationStaysSimplified() {
         val zhCN = DictationLanguage.SIMPLIFIED_CHINESE

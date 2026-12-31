@@ -40,7 +40,15 @@ final class TypingKeyboardView: UIView, UIInputViewAudioFeedback {
     /// 宿主 app 的 return 鍵文案（傳送／前往／換行…）。
     var returnTitle = String(localized: "換行") { didSet { returnKey?.setTitle(returnTitle, for: .normal) } }
 
-    /// iPad：底排放地球鍵（換輸入法）。iPhone 由 iOS 26 的系統地球列提供，不畫。
+    /// 跟語音鍵盤共用控制器量到的可用寬度，切換時不重建鍵盤。
+    var split = false {
+        didSet {
+            guard split != oldValue else { return }
+            for case let row as TypingKeyRowView in rowsStack.arrangedSubviews { row.split = split }
+        }
+    }
+    var compactRows = false { didSet { rowsStack.spacing = compactRows ? 4 : 8 } }
+    /// iPad、外螢幕及系統要求時在底排提供切換鍵。
     var showsGlobe = false { didSet { if showsGlobe != oldValue { rebuild() } } }
     /// 地球鍵要把觸控交給 `UIInputViewController.handleInputModeList(from:with:)`（按一下換、按住出清單）。
     weak var inputModeController: UIInputViewController?
@@ -63,7 +71,7 @@ final class TypingKeyboardView: UIView, UIInputViewAudioFeedback {
     override init(frame: CGRect) {
         super.init(frame: frame)
         rowsStack.axis = .vertical
-        rowsStack.spacing = 10
+        rowsStack.spacing = 8
         rowsStack.distribution = .fillEqually
         rowsStack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(rowsStack)
@@ -93,7 +101,6 @@ final class TypingKeyboardView: UIView, UIInputViewAudioFeedback {
             notice.topAnchor.constraint(equalTo: topAnchor, constant: 6),
             notice.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -24),
         ])
-        rebuild()
     }
 
     /// 浮出一句提示，4 秒後淡出。
@@ -149,9 +156,20 @@ final class TypingKeyboardView: UIView, UIInputViewAudioFeedback {
     /// 注音的數字／符號層用全形中文標點。
     private static let zhuyinNumberRows = ["1234567890", "，。？！、：；「」…", "（）《》～"]
 
+    // The initial voice surface doesn't need a second keyboard behind it.
+    private var rowsActive = false
+    func setRowsActive(_ active: Bool) {
+        guard active != rowsActive else { return }
+        rowsActive = active
+        rebuild()
+    }
+
     private func rebuild() {
+        deleteRepeat?.invalidate()
+        deleteRepeat = nil
         rowsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         letterKeys.removeAll()
+        guard rowsActive else { return }
         switch (layout, keyLayer) {
         case (.english, .letters):
             for (i, row) in Self.englishRows.enumerated() {
@@ -224,16 +242,21 @@ final class TypingKeyboardView: UIView, UIInputViewAudioFeedback {
             self.rebuild()
             if self.keyLayer == .letters { self.delegate?.typingDidSwitchToLetters() }
         }
-        let space = KeyButton(title: layout == .english ? "space" : (layout == .pinyin ? String(localized: "空格") : String(localized: "空白")), style: .character, fontSize: 15)
-        // 空白也按下就出（最常按的鍵之一）；滑開就收回。
-        space.onDown = { [weak self] in self?.delegate?.typingSpace() }
-        space.onUndo = { [weak self] in self?.delegate?.typingUndoSpace() }
+        func spaceKey() -> KeyButton {
+            let title = layout == .english ? "space" : (layout == .pinyin ? String(localized: "空格") : String(localized: "空白"))
+            let key = KeyButton(title: title, style: .character, fontSize: 15)
+            key.onDown = { [weak self] in self?.delegate?.typingSpace() }
+            key.onUndo = { [weak self] in self?.delegate?.typingUndoSpace() }
+            return key
+        }
+        let space = spaceKey()
         let ret = KeyButton(title: returnTitle, style: .special, fontSize: 15)
         ret.onTap = { [weak self] in self?.delegate?.typingReturn() }
         ret.onHold = { [weak self] began in if began { self?.delegate?.typingSoftReturn() } }
         ret.accessibilityHint = String(localized: "按住：只換行，不送出")
         returnKey = ret
         var keys = [layerKey, space, ret]
+        var fractions: [CGFloat?] = [0.2, nil, 0.24]
         // 繁：底排多一顆「拼／注」切換輸入法（選擇存 App Group，主 app 設定頁也能改）。
         let hantToggle: KeyButton? = (layout == .zhuyin || layout == .pinyinHant) && keyLayer == .letters
             ? specialKey(title: layout == .zhuyin ? "拼" : "注", width: 1) { [weak self] in self?.delegate?.typingToggleHantInput() }
@@ -241,6 +264,7 @@ final class TypingKeyboardView: UIView, UIInputViewAudioFeedback {
         if let hantToggle {
             hantToggle.accessibilityLabel = layout == .zhuyin ? String(localized: "改用拼音") : String(localized: "改用注音")
             keys.insert(hantToggle, at: 1)
+            fractions.insert(0.11, at: 1)
         }
         // iPad：地球鍵排在「123」右邊（跟 iPad 系統鍵盤同位置）。
         var globe: KeyButton?
@@ -250,6 +274,7 @@ final class TypingKeyboardView: UIView, UIInputViewAudioFeedback {
             key.accessibilityIdentifier = KeyboardViewController.globeIdentifier
             key.addTarget(controller, action: #selector(UIInputViewController.handleInputModeList(from:with:)), for: .allTouchEvents)
             keys.insert(key, at: 1)
+            fractions.insert(0.09, at: 1)
             globe = key
         }
         var dismiss: KeyButton?
@@ -259,42 +284,33 @@ final class TypingKeyboardView: UIView, UIInputViewAudioFeedback {
             key.accessibilityIdentifier = KeyboardViewController.dismissIdentifier
             key.onTap = { [weak self] in self?.delegate?.typingDismissKeyboard() }
             keys.append(key)
+            fractions.append(0.09)
             dismiss = key
         }
-        let row = UIStackView(arrangedSubviews: keys)
-        row.spacing = 6
-        row.distribution = .fill
-        dismiss?.widthAnchor.constraint(equalTo: row.widthAnchor, multiplier: 0.09).isActive = true
-        layerKey.widthAnchor.constraint(equalTo: row.widthAnchor, multiplier: 0.2).isActive = true
-        hantToggle?.widthAnchor.constraint(equalTo: row.widthAnchor, multiplier: 0.11).isActive = true
-        globe?.widthAnchor.constraint(equalTo: row.widthAnchor, multiplier: 0.09).isActive = true
-        ret.widthAnchor.constraint(equalTo: row.widthAnchor, multiplier: 0.24).isActive = true
+        _ = (globe, dismiss)
+        let row = TypingKeyRowView()
+        row.split = split
+        row.keys = keys
+        let secondSpace = spaceKey()
+        secondSpace.isHidden = true
+        row.secondSpace = secondSpace
+        row.kind = .bottom(fractions: fractions, spaceIndex: fractions.firstIndex(where: { $0 == nil }) ?? 1)
+        for key in keys {
+            row.addSubview(key)
+            if key === space { row.addSubview(secondSpace) }
+        }
         rowsStack.addArrangedSubview(row)
     }
 
     private func addRow(_ keys: [KeyButton], inset: CGFloat, totalUnits: CGFloat? = nil) {
-        let row = UIStackView()
-        row.spacing = 6
-        row.distribution = .fill
-        row.alignment = .fill
-        // 一般鍵等寬、特殊鍵依倍數，第二排英文左右縮半格（對齊系統鍵盤）。
-        let units = totalUnits ?? (keys.reduce(0) { $0 + $1.widthUnits } + inset * 2)
-        let container = UIView()
-        container.addSubview(row)
-        row.translatesAutoresizingMaskIntoConstraints = false
-        let unitGuide = UILayoutGuide()
-        container.addLayoutGuide(unitGuide)
-        NSLayoutConstraint.activate([
-            row.topAnchor.constraint(equalTo: container.topAnchor),
-            row.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            row.centerXAnchor.constraint(equalTo: container.centerXAnchor),
-            unitGuide.widthAnchor.constraint(equalTo: container.widthAnchor, multiplier: 1 / units, constant: -6 * (units - 1) / units),
-        ])
-        for key in keys {
-            row.addArrangedSubview(key)
-            key.widthAnchor.constraint(equalTo: unitGuide.widthAnchor, multiplier: key.widthUnits).isActive = true
-        }
-        rowsStack.addArrangedSubview(container)
+        let units = keys.map(\.widthUnits)
+        let total = totalUnits ?? (units.reduce(0, +) + inset * 2)
+        let row = TypingKeyRowView()
+        row.split = split
+        row.keys = keys
+        row.kind = .standard(units: units, totalUnits: total)
+        for key in keys { row.addSubview(key) }
+        rowsStack.addArrangedSubview(row)
     }
 
     private func charKey(_ title: String, raw: Bool = false) -> KeyButton {
@@ -356,7 +372,7 @@ final class TypingKeyboardView: UIView, UIInputViewAudioFeedback {
 
     private func applyShiftLabels() {
         for key in letterKeys { key.setTitle(shift == .off ? key.baseTitle : key.baseTitle.uppercased(), for: .normal) }
-        let shiftKey = rowsStack.arrangedSubviews.compactMap { ($0.subviews.first as? UIStackView)?.arrangedSubviews.first as? KeyButton }
+        let shiftKey = (rowsStack.arrangedSubviews as? [TypingKeyRowView])?.flatMap(\.keys)
             .first { $0.symbolName?.hasPrefix("shift") == true }
         shiftKey?.setSymbol(shift == .locked ? "capslock.fill" : (shift == .once ? "shift.fill" : "shift"))
     }
@@ -364,6 +380,58 @@ final class TypingKeyboardView: UIView, UIInputViewAudioFeedback {
     /// 舊的「放開才震」已經移到 KeyButton.touchesBegan；這裡只留給沒有 KeyButton 的路徑（連續刪除）。
     private func repeatTick() {
         KeyFeedback.down(.repeatTick, hasFullAccess: KeyButton.hasFullAccess)
+    }
+}
+
+/// 一列按鍵：一般 iPhone 照原本約束的比例和置中位置；半開橫放時在摺線左右分開。
+final class TypingKeyRowView: UIView {
+    enum Kind {
+        case standard(units: [CGFloat], totalUnits: CGFloat)
+        case bottom(fractions: [CGFloat?], spaceIndex: Int)
+    }
+    var keys: [KeyButton] = []
+    var kind: Kind = .standard(units: [], totalUnits: 1)
+    var secondSpace: KeyButton?
+    var split = false { didSet { if split != oldValue { setNeedsLayout() } } }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let width = bounds.width
+        guard width > 0 else { return }
+        let old: [CGFloat]
+        var visibleKeys = keys
+        let half = TypingKeyboardLayout.displayHalfGap(scale: traitCollection.displayScale)
+        var splitFrames: [CGRect]?
+        switch kind {
+        case .standard(let units, let totalUnits):
+            old = TypingKeyboardLayout.standardRowWidths(width: width, units: units, totalUnits: totalUnits)
+            if split {
+                splitFrames = TypingKeyboardLayout.hingeFrames(width: width, hinge: (width / 2 - half)...(width / 2 + half), widths: old)
+            }
+        case .bottom(let fractions, let spaceIndex):
+            old = TypingKeyboardLayout.bottomRowWidths(width: width, fractions: fractions, spaceIndex: spaceIndex)
+            secondSpace?.isHidden = !split
+            if split, let secondSpace {
+                visibleKeys.insert(secondSpace, at: spaceIndex + 1)
+                splitFrames = TypingKeyboardLayout.splitBottom(width: width, widths: old, spaceIndex: spaceIndex,
+                                                              halfGap: half)
+            }
+        }
+        let newFrames: [CGRect]
+        if let splitFrames {
+            newFrames = splitFrames
+        } else {
+            let rowWidth = old.reduce(0, +) + TypingKeyboardLayout.spacing * CGFloat(max(0, old.count - 1))
+            var x = (width - rowWidth) / 2
+            newFrames = old.map { w in
+                defer { x += w + TypingKeyboardLayout.spacing }
+                return CGRect(x: x, y: 0, width: w, height: bounds.height)
+            }
+        }
+        for (key, frame) in zip(visibleKeys, newFrames) {
+            key.translatesAutoresizingMaskIntoConstraints = true
+            key.frame = CGRect(x: frame.minX, y: 0, width: frame.width, height: bounds.height)
+        }
     }
 }
 
@@ -542,7 +610,7 @@ final class ModeSwitchView: UIControl {
                 // 小光球：語音的識別符號（不用麥克風）。
                 let dot = CAGradientLayer()
                 dot.type = .radial
-                dot.colors = [UIColor(red: 1.0, green: 0.84, blue: 0.55, alpha: 1).cgColor, UIColor(red: 0.98, green: 0.45, blue: 0.09, alpha: 1).cgColor]
+                dot.colors = [UIColor(red: 0.54, green: 0.84, blue: 1.0, alpha: 1).cgColor, UIColor(red: 0.12, green: 0.29, blue: 0.97, alpha: 1).cgColor]
                 dot.startPoint = CGPoint(x: 0.35, y: 0.3)
                 dot.endPoint = CGPoint(x: 1, y: 1)
                 dot.frame = CGRect(x: 0, y: 0, width: 14, height: 14)
@@ -613,7 +681,7 @@ final class ModeSwitchView: UIControl {
 @MainActor
 final class CandidateBarView: UIView {
     var onPick: ((Int) -> Void)?       // -1＝整串
-    /// 右端「⌄」：展開整頁候選字（09-29 Micky：拼音只看得到一排、沒辦法往下選）。
+    /// 右端「⌄」：展開整頁候選字（09-29 使用者：拼音只看得到一排、沒辦法往下選）。
     var onExpand: (() -> Void)?
     /// 跟 ImeSession.keyboardCandidateLimit 對齊：列可以左右捲，看不到的格子不佔版面。
     private static let visibleCandidateLimit = 20
@@ -727,7 +795,7 @@ final class CandidateBarView: UIView {
                 button.tag = item.index
                 if button.title(for: .normal) != item.text { button.setTitle(item.text, for: .normal) }
                 button.titleLabel?.font = item.lead ? leadFont : candidateFont
-                button.setTitleColor(item.lead ? KeyboardViewController.brandOrange : .label, for: .normal)
+                button.setTitleColor(.label, for: .normal)
             } else {
                 button.isHidden = true
             }
@@ -739,7 +807,7 @@ final class CandidateBarView: UIView {
         let b = UIButton(type: .system)
         b.setTitle(text, for: .normal)
         b.titleLabel?.font = lead ? leadFont : candidateFont
-        b.setTitleColor(lead ? KeyboardViewController.brandOrange : .label, for: .normal)
+        b.setTitleColor(.label, for: .normal)
         b.contentEdgeInsets = UIEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
         b.tag = index
         // 選字也要有手感（按下就震，跟按鍵一致）。
@@ -771,6 +839,12 @@ final class CandidatePanelView: UIView {
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    func discardHiddenButtons() {
+        guard isHidden else { return }
+        buttons.forEach { $0.removeFromSuperview() }
+        buttons.removeAll()
+    }
 
     func show(_ items: [String]) {
         while buttons.count < items.count {
@@ -819,7 +893,7 @@ final class CandidatePanelView: UIView {
 
 /// 候選列／整頁候選的捲動視圖：裡面整片都是按鈕，手指一定是從某個候選字上開始滑。
 /// UIScrollView 預設不會從 UIControl 手上搶回觸控（touchesShouldCancel 對按鈕回 false），
-/// 手指先停一下再滑就變成「按住那個字」、整條列捲不動（09-29 Micky：拼音沒辦法往下選字，UI 測試量到位置完全沒動）。
+/// 手指先停一下再滑就變成「按住那個字」、整條列捲不動（09-29 使用者：拼音沒辦法往下選字，UI 測試量到位置完全沒動）。
 final class CandidateScrollView: UIScrollView {
     override func touchesShouldCancel(in view: UIView) -> Bool { true }
 }

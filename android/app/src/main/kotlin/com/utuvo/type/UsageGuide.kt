@@ -45,6 +45,7 @@ class UsageGuide(private val a: Activity) {
         step(col, 2, a.getString(R.string.guide_use_2), a.getString(R.string.guide_use_2_detail))
         step(col, 3, a.getString(R.string.guide_use_3), a.getString(R.string.guide_use_3_detail))
         note(col, a.getString(R.string.guide_use_note))
+        note(col, a.getString(R.string.voice_symbols_guide))
 
         // ── 鍵盤上會用到的手勢 ──
         section(col, R.string.guide_gesture_header)
@@ -104,9 +105,5 @@ class UsageGuide(private val a: Activity) {
         })
     }
 
-    private fun accentColor(): Int {
-        val typed = TypedValue()
-        return if (a.theme.resolveAttribute(android.R.attr.colorAccent, typed, true) && typed.data != 0) typed.data
-        else 0xFFE8620C.toInt()
-    }
+    private fun accentColor(): Int = a.getColor(R.color.royal_blue)
 }

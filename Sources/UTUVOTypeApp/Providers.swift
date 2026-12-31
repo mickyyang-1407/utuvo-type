@@ -26,20 +26,33 @@ enum ProviderError: Error, CustomStringConvertible, Sendable {
     }
 }
 
+/// 隔離測試可攔截已組好的串流請求，不讀鑰匙圈，也不開啟連線。
+struct BailianTransport: Sendable {
+    var credential: @Sendable () -> String? = { SecretStore.bailianAPIKey() }
+    var bytes: @Sendable (URLSession, URLRequest) async throws -> (URLSession.AsyncBytes, URLResponse) = {
+        try await $0.bytes(for: $1)
+    }
+    var socket: @Sendable (URLSession, URLRequest) async throws -> URLSessionWebSocketTask = {
+        $0.webSocketTask(with: $1)
+    }
+}
+
 final class BailianFormatterClient: FormatterClient, @unchecked Sendable {
     private let endpoint: URL
     private let session: URLSession
+    private let transport: BailianTransport
 
-    init(endpointString: String) throws {
+    init(endpointString: String, transport: BailianTransport = .init()) throws {
         guard let endpoint = URL(string: endpointString), endpoint.scheme == "https" else {
             throw ProviderError.invalidEndpoint
         }
         self.endpoint = endpoint
+        self.transport = transport
         self.session = URLSession(configuration: .ephemeral)
     }
 
     func format(prompt: String, model: String) async throws -> String {
-        guard let apiKey = SecretStore.bailianAPIKey() else {
+        guard let apiKey = transport.credential() else {
             throw ProviderError.missingCredential
         }
         var request = URLRequest(url: endpoint)
@@ -60,7 +73,7 @@ final class BailianFormatterClient: FormatterClient, @unchecked Sendable {
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [])
 
-        let (bytes, response) = try await session.bytes(for: request)
+        let (bytes, response) = try await transport.bytes(session, request)
         guard let http = response as? HTTPURLResponse else {
             throw ProviderError.malformedResponse
         }
@@ -375,13 +388,15 @@ private final class LocalFormatterRun: @unchecked Sendable {
 final class BailianASRTranscriber: StreamingASRClient, @unchecked Sendable {
     private let endpoint: URL
     private let workspaceID: String
+    private let transport: BailianTransport
 
-    init(endpointString: String, workspaceID: String = "") throws {
+    init(endpointString: String, workspaceID: String = "", transport: BailianTransport = .init()) throws {
         guard let endpoint = URL(string: endpointString), endpoint.scheme == "wss" else {
             throw ProviderError.invalidEndpoint
         }
         self.endpoint = endpoint
         self.workspaceID = workspaceID
+        self.transport = transport
     }
 
     func transcribe(
@@ -406,7 +421,7 @@ final class BailianASRTranscriber: StreamingASRClient, @unchecked Sendable {
         context: ASRContext,
         continuation: AsyncThrowingStream<ASRPartial, Error>.Continuation
     ) async throws {
-        guard let apiKey = SecretStore.bailianAPIKey() else {
+        guard let apiKey = transport.credential() else {
             throw ProviderError.missingCredential
         }
         var request = URLRequest(url: endpoint)
@@ -416,12 +431,10 @@ final class BailianASRTranscriber: StreamingASRClient, @unchecked Sendable {
         }
 
         let session = URLSession(configuration: .ephemeral)
-        let socket = session.webSocketTask(with: request)
+        defer { session.invalidateAndCancel() }
+        let socket = try await transport.socket(session, request)
         socket.resume()
-        defer {
-            socket.cancel(with: .goingAway, reason: nil)
-            session.invalidateAndCancel()
-        }
+        defer { socket.cancel(with: .goingAway, reason: nil) }
 
         let taskID = UUID().uuidString
         try await socket.send(.string(try runTaskJSON(taskID: taskID, context: context)))

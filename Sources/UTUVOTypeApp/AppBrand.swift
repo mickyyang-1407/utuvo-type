@@ -20,38 +20,38 @@ enum AppBrand {
         }
     }
 
-    // 淡色＝奶油底＋暖杏面板；深色＝暖炭底同一組語意。accent 兩邊同一顆 UTUVO 橘
-    //（產品決定：不用粉紅）。字體圓體。
-    static let accent = Color(red: 0.976, green: 0.451, blue: 0.086)         // UTUVO 橘
-    static let accentNSColor = NSColor(calibratedRed: 0.976, green: 0.451, blue: 0.086, alpha: 1)
+    static let accent = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 0.41, green: 0.66, blue: 1, alpha: 1)
+            : accentNSColor
+    })
+    static let accentNSColor = NSColor(srgbRed: 0.125, green: 0.290, blue: 0.910, alpha: 1)
     static let lavender = Color(red: 0.68, green: 0.60, blue: 0.95)          // 薰衣草（次要動畫色）
-    static let amber = Color(red: 1.0, green: 0.72, blue: 0.29)              // 琥珀金（漸層亮端）
+    static let skyBlue = Color(red: 0.24, green: 0.66, blue: 1.0)              // 天藍（漸層亮端）
 
-    /// 品牌漸層（橘→琥珀金）：2026-08-23 視覺升級，Dribbble 高分錄音 UI 的漸層語言。
-    /// 不用粉紅（產品決定）。
     static var accentGradient: LinearGradient {
-        LinearGradient(colors: [amber, accent], startPoint: .topLeading, endPoint: .bottomTrailing)
+        LinearGradient(colors: [skyBlue, accent], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
     @MainActor static var retroBackground: Color {
-        isDark ? Color(red: 0.118, green: 0.102, blue: 0.086)                // 暖炭底
-               : Color(red: 1.0, green: 0.973, blue: 0.945)                  // 奶油白底
+        isDark ? Color(red: 0.033, green: 0.060, blue: 0.14)                // 深藍底
+               : Color(red: 0.946, green: 0.965, blue: 1.0)                  // 冰藍底
     }
     @MainActor static var retroPanel: Color {
-        isDark ? Color(red: 0.169, green: 0.147, blue: 0.125)
-               : Color(red: 1.0, green: 0.925, blue: 0.867)                  // 淡杏橘面板
+        isDark ? Color(red: 0.08, green: 0.12, blue: 0.22)
+               : Color(red: 0.87, green: 0.92, blue: 1.0)                  // 淺藍面板
     }
     @MainActor static var retroPanelRaised: Color {
-        isDark ? Color(red: 0.216, green: 0.188, blue: 0.157)
-               : Color(red: 0.996, green: 0.882, blue: 0.796)
+        isDark ? Color(red: 0.13, green: 0.20, blue: 0.35)
+               : Color(red: 0.79, green: 0.86, blue: 1.0)
     }
     @MainActor static var retroText: Color {
-        isDark ? Color(red: 0.95, green: 0.92, blue: 0.88)
-               : Color(red: 0.34, green: 0.26, blue: 0.20)                   // 暖棕主文字
+        isDark ? Color(red: 0.92, green: 0.95, blue: 1.0)
+               : Color(red: 0.06, green: 0.12, blue: 0.29)                   // 深藍主文字
     }
     @MainActor static var retroMuted: Color {
-        isDark ? Color(red: 0.63, green: 0.58, blue: 0.53)
-               : Color(red: 0.64, green: 0.55, blue: 0.47)
+        isDark ? Color(red: 0.64, green: 0.72, blue: 0.87)
+               : Color(red: 0.30, green: 0.38, blue: 0.54)
     }
     @MainActor static var retroGreen: Color {
         isDark ? Color(red: 0.50, green: 0.80, blue: 0.58)
@@ -76,31 +76,23 @@ enum AppBrand {
         .system(size: size, weight: weight, design: .default)
     }
 
-    /// Menu bar 圖示：品牌橘的語音泡泡＋I-beam＋句點，程式畫、任何 scale 都銳利。
-    /// 不是 template：macOS 26／27 的 menu bar 會忽略 template 圖的 contentTintColor、一律畫成單色
-    ///（09-17 實機看到黑色）；要橘就得自己上色。
+    /// 小尺寸重畫波形與 U 形收音弧，讓 1x 選單列也能辨認。
     static func menuBarImage() -> NSImage {
         let size = NSSize(width: 18, height: 18)
-        let image = NSImage(size: size, flipped: false) { _ in
-            // 泡泡本體（實心）＋左下小尾巴
-            let bubble = NSBezierPath(roundedRect: NSRect(x: 1.5, y: 4.0, width: 15, height: 12), xRadius: 3.6, yRadius: 3.6)
-            let tail = NSBezierPath()
-            tail.move(to: NSPoint(x: 4.2, y: 5.0))
-            tail.line(to: NSPoint(x: 3.2, y: 1.6))
-            tail.line(to: NSPoint(x: 7.4, y: 4.6))
-            tail.close()
-            bubble.append(tail)
+        let image = NSImage(size: size, flipped: false) { rect in
             accentNSColor.setFill()
-            bubble.fill()
-            // I-beam 與句點用 destinationOut 挖空，泡泡裡透出 menu bar 底色
-            NSGraphicsContext.current?.compositingOperation = .destinationOut
-            let beam = NSBezierPath()
-            beam.append(NSBezierPath(roundedRect: NSRect(x: 5.4, y: 12.1, width: 4.6, height: 1.4), xRadius: 0.7, yRadius: 0.7))
-            beam.append(NSBezierPath(roundedRect: NSRect(x: 5.4, y: 6.5, width: 4.6, height: 1.4), xRadius: 0.7, yRadius: 0.7))
-            beam.append(NSBezierPath(roundedRect: NSRect(x: 7.0, y: 6.9, width: 1.4, height: 6.2), xRadius: 0.5, yRadius: 0.5))
-            beam.append(NSBezierPath(ovalIn: NSRect(x: 11.6, y: 6.5, width: 2.0, height: 2.0)))
-            NSColor.black.setFill()
-            beam.fill()
+            NSBezierPath(roundedRect: rect, xRadius: 4.5, yRadius: 4.5).fill()
+            NSColor.white.setStroke()
+            let strokes = NSBezierPath()
+            strokes.lineWidth = 1.65
+            strokes.lineCapStyle = .round
+            for (x, h) in [(6.0, 3.0), (9.0, 8.0), (12.0, 5.0)] {
+                strokes.move(to: NSPoint(x: x, y: 10 - h / 2))
+                strokes.line(to: NSPoint(x: x, y: 10 + h / 2))
+            }
+            strokes.move(to: NSPoint(x: 3, y: 9))
+            strokes.appendArc(withCenter: NSPoint(x: 9, y: 9), radius: 6, startAngle: 180, endAngle: 360)
+            strokes.stroke()
             return true
         }
         image.isTemplate = false

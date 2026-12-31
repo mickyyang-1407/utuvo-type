@@ -1,6 +1,6 @@
 import Foundation
 
-/// 英文專有名詞修正（2026-09-20 Micky：「AI 公司還有英文名字的判別還是沒有很準確」）。
+/// 英文專有名詞修正（2026-09-20 使用者回報）。
 ///
 /// Apple 新辨識引擎不吃提示詞（`AnalysisContext.contextualStrings` 有沒有給輸出一字不差），
 /// 所以專名只能在後處理救。實機收到的樣子：`grook`／`clote coate`／`Gimani`／`AppleNVidia`／
@@ -31,9 +31,9 @@ import Foundation
 /// - 個人字典有明確規則的字（`keep`，例如 cloud→Claude 的 cloud）原樣留給字典那一關，模糊比對不先把它拉走。
 /// - 詞的複數（UTUVO Types、GPTs）不是拼錯，不改回單數。
 /// - 智慧整理寫的文字（`TextSource.cleanup`）是模型看過使用者詞表之後的判斷：正常寫法的單字（codec、Mickey）不換成
-///   另一個單字詞（Codex、Micky），全是常用字的片語（Tone Master）不換成字數不同的詞（Tonmeister）；大小寫也只修
-///   「寫法本身特別」的字（UTUVO、DAMI、ChatGPT），一般名詞的小寫（vibe coding、true peak、spatial audio）不動。
-///   拼錯的片語（Darmy Music）、駝峰黏字（ToneMaster）、聽成一個字的多字詞（Protus→Pro Tools）照修。
+///   另一個單字詞（Codex、Micki），全是常用字的片語（Tone Master）不換成字數不同的詞（Tonmeister）；大小寫也只修
+///   「寫法本身特別」的字（UTUVO、DOMI、ChatGPT），一般名詞的小寫（vibe coding、true peak、spatial audio）不動。
+///   拼錯的片語（Dormy Music）、駝峰黏字（ToneMaster）、聽成一個字的多字詞（Protus→Pro Tools）照修。
 public enum LatinNameFixer: Sendable {
     /// 一段文字裡可以被動到的最長拉丁字串（超過這個長度多半是網址、序號、程式碼）。
     static let maxRunLength = 40
@@ -242,11 +242,11 @@ public enum LatinNameFixer: Sendable {
         /// 聽到（或寫出來）的這串能不能換成拼法不同的 `term`（只差大小寫的不歸這裡管）：
         /// - 單一個字本身是常用英文字 → 不行（FX-5，兩種來源都一樣：glad、cloud、phone、shop、types）；
         /// - 智慧整理寫的單字是正常寫法（codec、Mickey；駝峰黏字 ToneMaster 不算）→ 只准換成多字詞（Protus→Pro Tools），
-        ///   不准換成另一個單字詞（codec→Codex、Mickey→Micky）；
+        ///   不准換成另一個單字詞（codec→Codex、Mickey→Micki）；
         /// - 智慧整理寫的片語每個字都是常用英文字 → 只准換成一樣字數的詞（Special Audio→Spatial Audio 可以，
         ///   Tone Master→Tonmeister 不行）。
         /// - 每個字都是常用英文字、字數又跟詞一樣的片語（兩種來源都一樣）→ 要一個字對一個字對得上（`wordsAlign`）：
-        ///   Special Audio→Spatial Audio、Cloud coat→Claude Code 可以；game music、team music、dumb music→DAMI music、
+        ///   Special Audio→Spatial Audio、Cloud coat→Claude Code 可以；game music、team music、dumb music→DOMI music、
         ///   live coding→Vibe Coding 不行（整串的骨架或距離對得上，但首字母就不一樣，或那個字差太多）。
         func mayRespell(_ heard: String, as term: String) -> Bool {
             let words = heard.split(separator: " ")
@@ -270,7 +270,7 @@ public enum LatinNameFixer: Sendable {
         func maySplit(_ heard: String) -> Bool {
             let words = heard.split(separator: " ")
             if words.count <= 1 { return !LatinNameFixer.isCommonEnglishWord(heard) }
-            // 全是常用字的片語不黏起來切（兩種來源都一樣；selective Type→Slack UTUVO Type、claims Bites→CLI Mix Bites）。
+            // 全是常用字的片語不黏起來切（兩種來源都一樣；selective Type→Slack UTUVO Type、claims Bites→CLI Mix Notes）。
             return !words.allSatisfy { LatinNameFixer.isCommonEnglishWord(String($0)) }
         }
 
@@ -300,14 +300,14 @@ public enum LatinNameFixer: Sendable {
                 if !sameLetters {
                     return mayRespell(heard, as: exact) && !LatinNameFixer.isPlural(candidate, of: exact) ? exact : nil
                 }
-                // 智慧整理寫的：只看每個字自己的寫法（UTUVO、DAMI 才算；Vibe Coding 這種每字首字大寫的不算）。
+                // 智慧整理寫的：只看每個字自己的寫法（UTUVO、DOMI 才算；Vibe Coding 這種每字首字大寫的不算）。
                 let distinctive = source == .cleanup
                     ? LatinNameFixer.hasDistinctiveWordCasing(exact) : LatinNameFixer.hasDistinctiveCasing(exact)
                 return distinctive ? exact : nil
             }
             guard !LatinNameFixer.isCommonEnglishWord(heard), !commonWords.contains(folded), folded.count >= 4 else { return nil }
             // 加權距離先算：距離內有唯一最接近的詞就用它。舊版骨架先回傳，旁邊明明有 Pro Tools，
-            // 「Protus」還是被改成骨架相同的「Uber Eats」（2026-10-22 asr-vocab-v1，Micky 真實字典）。
+            // 「Protus」還是被改成骨架相同的「Uber Eats」（2026-10-22 asr-vocab-v1，字典碰撞案例）。
             if let nearest = nearestByDistance(folded) {
                 return nearest == candidate || LatinNameFixer.isPlural(candidate, of: nearest)
                     || !mayRespell(heard, as: nearest) ? nil : nearest
@@ -481,7 +481,7 @@ public enum LatinNameFixer: Sendable {
         return letters.dropFirst().contains { $0.isUppercase }
     }
 
-    /// 一個字一個字看：某個字自己的第二個字母之後有大寫（UTUVO、DAMI、ChatGPT、iPhone）。
+    /// 一個字一個字看：某個字自己的第二個字母之後有大寫（UTUVO、DOMI、ChatGPT、iPhone）。
     /// 跟 `hasDistinctiveCasing` 的差別：「Vibe Coding」「True Peak」每個字只是首字大寫，不算。
     static func hasDistinctiveWordCasing(_ term: String) -> Bool {
         term.split(separator: " ").contains { hasDistinctiveCasing(String($0)) }

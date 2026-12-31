@@ -34,8 +34,8 @@ class CorrectionInterjectionTest {
     @Test
     fun finishKeepsTheOnlyPeriodInASentence() {
         assertEquals("取樣率用九十六K。", SentenceMood.finish("取樣率用九十六K。"))
-        assertEquals("我這邊沒有收到你的檔案。", SentenceMood.finish("我這邊沒有收到你的檔案。"))
-        assertEquals("我們約4:00開會，地點在三樓", SentenceMood.finish("我們約4:00開會，地點在三樓。"))
+        assertEquals("我還沒找到你的畫冊。", SentenceMood.finish("我還沒找到你的畫冊。"))
+        assertEquals("我們約4:00開會，地點在北館三樓", SentenceMood.finish("我們約4:00開會，地點在北館三樓。"))
         assertEquals("好", SentenceMood.finish("好。"))
     }
 

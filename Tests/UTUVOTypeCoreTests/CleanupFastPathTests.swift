@@ -35,7 +35,7 @@ final class CleanupFastPathTests: XCTestCase {
     }
 
     func testArabicDigitsNeedFormatting() {
-        XCTAssertFalse(CleanupFastPath.alreadyFinal("金額是 12 塊。"))
+        XCTAssertFalse(CleanupFastPath.alreadyFinal("票價是 12 塊。"))
     }
 
     func testLongSentenceIsNotFastPath() {

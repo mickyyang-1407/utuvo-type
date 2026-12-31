@@ -76,8 +76,8 @@ final class TypelessParityTests: XCTestCase {
     }
 
     func testNumberedListBecomesOrderedListWithParagraphs() {
-        let html = RichTextShape.html(for: "明天要做三件事：\n\n1. 寄母帶給客戶。\n2. 確認 Atmos 的交付規格。\n3. 跟 Pro Tools 的 session 備份。")
-        XCTAssertEqual(html, "<meta charset=\"utf-8\"><p>明天要做三件事：</p><ol><li>寄母帶給客戶。</li><li>確認 Atmos 的交付規格。</li><li>跟 Pro Tools 的 session 備份。</li></ol>")
+        let html = RichTextShape.html(for: "明天要做三件事：\n\n1. 寄母帶給客戶。\n2. 確認 Atmos 的交付規格。\n3. 跟 Pro Tools 的專案備份。")
+        XCTAssertEqual(html, "<meta charset=\"utf-8\"><p>明天要做三件事：</p><ol><li>寄母帶給客戶。</li><li>確認 Atmos 的交付規格。</li><li>跟 Pro Tools 的專案備份。</li></ol>")
     }
 
     func testBulletsChineseNumeralsAndEscaping() {

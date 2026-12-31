@@ -4,12 +4,220 @@ import XCTest
 /// 模擬器沒麥克風，錄音姿態走 DEBUG launch arg（`-utuvo.type.keyboard.debugPose`）。
 @MainActor
 final class KeyboardOrbUITests: XCTestCase {
+    /// 使用既有截圖音量模式，不啟動辨識服務。檢查待機、錄音、結束三個實際操作位置。
+    func testAppBloomDocksDuringDictation() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-utuvo.type.ios.debugTab", "0", "-utuvo.type.ios.orbDemo", "YES",
+                               "-utuvo.type.ios.keyboardGuideDismissed", "YES"]
+        app.launch()
+        let bloom = app.buttons["dictationBloom"]
+        let transcript = app.staticTexts["liveDictationText"]
+        XCTAssertTrue(transcript.waitForExistence(timeout: 6))
+        XCTAssertTrue(bloom.isHittable)
+        bloom.tap()
+        XCTAssertTrue(transcript.waitForNonExistence(timeout: 4))
+        let idle = bloom.frame
+        bloom.tap()
+        XCTAssertTrue(transcript.waitForExistence(timeout: 4))
+        let window = app.windows.firstMatch.frame
+        XCTAssertTrue(bloom.isHittable)
+        XCTAssertLessThan(bloom.frame.height, idle.height)
+        XCTAssertGreaterThan(bloom.frame.midY, window.minY + window.height * 0.70)
+        XCTAssertGreaterThanOrEqual(bloom.frame.minY, transcript.frame.maxY)
+        XCTAssertTrue(window.contains(bloom.frame))
+        bloom.tap()
+        XCTAssertTrue(transcript.waitForNonExistence(timeout: 4))
+    }
+
+    func testVoiceSpaceAndPunctuation() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-utuvo.type.ios.debugTab", "2"]
+        app.launch()
+        let field = revealDictionaryField(app)
+        field.tap()
+        guard switchToUTUVOKeyboard(app) else { return XCTFail("切不到 UTUVO Type") }
+        let surface = app.otherElements["utuvoVoiceSurface"].frame
+        let space = app.buttons["utuvoVoiceSpace"]
+        let picker = app.buttons["utuvoPunctuation"]
+        let page = app.buttons["utuvoMarkPage"]
+        let replace = app.buttons["utuvoReplaceMark"]
+        let first = app.buttons["utuvoMark-0"]
+        let at = app.buttons["utuvoMark-14"]
+        for key in [space, picker] {
+            XCTAssertTrue(key.isHittable && surface.contains(key.frame))
+            XCTAssertGreaterThanOrEqual(key.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(key.frame.height, 44)
+        }
+        XCTAssertFalse(space.frame.intersects(app.buttons["utuvoKeyboardOrb"].frame))
+        shot("voice-keys")
+        picker.tap()
+        XCTAssertFalse(replace.isEnabled)
+        for key in [first, at, page, replace, app.buttons["utuvoCloseMarks"]] {
+            XCTAssertTrue(surface.contains(key.frame))
+        }
+        shot("voice-marks")
+        at.tap()
+        space.tap()
+        space.tap()
+        picker.tap()
+        first.tap()
+        XCTAssertEqual(settledText(in: field, expecting: "@  ，"), "@  ，")
+        picker.tap()
+        replace.tap()
+        app.buttons["utuvoMark-3"].tap()
+        XCTAssertEqual(settledText(in: field, expecting: "@  ？"), "@  ？")
+        picker.tap()
+        page.tap()
+        XCTAssertEqual(first.label, ",")
+        first.tap()
+        XCTAssertEqual(settledText(in: field, expecting: "@  ？,"), "@  ？,")
+        picker.tap()
+        app.buttons["utuvoCloseMarks"].tap()
+        XCTAssertTrue(space.isHittable)
+        XCTAssertEqual(text(in: field), "@  ？,")
+        app.buttons["utuvoVoiceDelete"].tap()
+        XCTAssertEqual(settledText(in: field, expecting: "@  ？"), "@  ？")
+    }
+
+    func testVoiceEmoji() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-utuvo.type.ios.debugTab", "2"]
+        app.launch()
+        let field = revealDictionaryField(app)
+        field.tap()
+        guard switchToUTUVOKeyboard(app) else { return XCTFail("切不到 UTUVO Type") }
+        let surface = app.otherElements["utuvoVoiceSurface"]
+        let start = surface.frame
+        let emoji = app.buttons["utuvoVoiceEmoji"]
+        XCTAssertTrue(emoji.isHittable && start.contains(emoji.frame))
+        for id in ["utuvoKeyboardOrb", "utuvoVoiceSpace", "utuvoPunctuation", "utuvoKeyboardModeChip", "utuvoLanguageChip"] {
+            XCTAssertFalse(emoji.frame.intersects(app.buttons[id].frame), id)
+        }
+        shot("emoji-key")
+        emoji.tap()
+        let first = app.buttons["utuvoEmoji-0"]
+        let last = app.buttons["utuvoEmoji-13"]
+        let close = app.buttons["utuvoCloseEmoji"]
+        XCTAssertTrue(first.waitForExistence(timeout: 3))
+        for key in [first, last, close, app.buttons["utuvoEmojiPage-0"]] {
+            XCTAssertTrue(key.isHittable && start.contains(key.frame))
+        }
+        shot("emoji-faces")
+        // 無障礙標籤和文字輸入正常時，鍵帽仍有可能空白。確認同一顆鍵真的換了圖案。
+        let face = first.screenshot().pngRepresentation
+        first.tap()
+        app.buttons["utuvoEmoji-1"].tap()
+        XCTAssertEqual(settledText(in: field, expecting: "😀😂"), "😀😂")
+        for (i, glyph) in ["😀", "👍", "❤️", "🐶", "🎉"].enumerated() {
+            app.buttons["utuvoEmojiPage-\(i)"].tap()
+            XCTAssertEqual(first.label, glyph)
+            if i == 1 { XCTAssertNotEqual(first.screenshot().pngRepresentation, face) }
+        }
+        app.buttons["utuvoEmojiPage-2"].tap()
+        first.tap()
+        last.tap()
+        XCTAssertEqual(settledText(in: field, expecting: "😀😂❤️❤️‍🔥"), "😀😂❤️❤️‍🔥")
+        app.buttons["utuvoEmojiDelete"].tap()
+        XCTAssertEqual(settledText(in: field, expecting: "😀😂❤️"), "😀😂❤️")
+        close.tap()
+        XCTAssertTrue(emoji.isHittable)
+        XCTAssertEqual(start, surface.frame)
+        app.buttons["utuvoVoiceSpace"].tap()
+        XCTAssertEqual(settledText(in: field, expecting: "😀😂❤️ "), "😀😂❤️ ")
+    }
+
+    func testVisibleSwitchers() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-utuvo.type.ios.debugTab", "2"]
+        app.launch()
+        let field = revealDictionaryField(app)
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        guard switchToUTUVOKeyboard(app) else { return XCTFail("切不到 UTUVO Type") }
+        let screen = app.windows.firstMatch.frame
+        let orb = app.buttons["utuvoKeyboardOrb"]
+        XCTAssertTrue(orb.waitForExistence(timeout: 4))
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        let large = min(screen.width, screen.height) >= 600
+        let compact = !pad && !large && screen.height <= 700
+        let surface = app.otherElements["utuvoVoiceSurface"].firstMatch
+        XCTAssertTrue(surface.exists)
+        let expanded = (pad || large) && surface.frame.width >= 620
+        XCTAssertTrue(orb.isHittable, "待機的花朵中心必須能接收點按")
+        XCTAssertEqual(orb.frame.height, 94, accuracy: 1)
+        let space = app.buttons["utuvoVoiceSpace"].frame
+        let marks = app.buttons["utuvoPunctuation"].frame
+        let delete = app.buttons["utuvoVoiceDelete"].frame
+        XCTAssertEqual(space.width, delete.width, accuracy: 1)
+        XCTAssertEqual(space.minX, marks.minX, accuracy: 1)
+        XCTAssertEqual(marks.minY, orb.frame.minY, accuracy: 1)
+        XCTAssertEqual(space.maxY, orb.frame.maxY, accuracy: 1)
+        XCTAssertEqual(orb.frame.width, delete.maxX - marks.minX, accuracy: 1)
+        if expanded {
+            XCTAssertGreaterThan(marks.minX - orb.frame.maxX, 30)
+            XCTAssertEqual(delete.maxX, surface.frame.midX + min(1080, surface.frame.width) / 2 - 12, accuracy: 1)
+            XCTAssertTrue(app.buttons["utuvoGlobeKey"].isHittable)
+        } else {
+            XCTAssertEqual(marks.minX - orb.frame.maxX, 6, accuracy: 1)
+        }
+        // 只量 extension，地球鍵及底部安全區高度由系統決定。
+        XCTAssertEqual(surface.frame.height, compact ? 156 : expanded ? 168 : 160, accuracy: 1)
+        XCTAssertTrue(screen.contains(surface.frame))
+        if pad {
+            for id in ["utuvoGlobeKey", "utuvoDismissKey"] {
+                let key = app.buttons[id]
+                XCTAssertTrue(key.isHittable && surface.frame.contains(key.frame))
+            }
+        }
+        let preview = XCTAttachment(screenshot: surface.screenshot())
+        preview.name = "keyboard-grid"
+        preview.lifetime = .keepAlways
+        add(preview)
+        shot("voice-size")
+        let language = app.buttons["utuvoLanguageChip"]
+        language.tap()
+        for lang in ["zh-TW", "zh-CN", "en-US", "ja-JP", "ko-KR"] {
+            let option = app.buttons["utuvoLanguage-" + lang]
+            XCTAssertTrue(option.isHittable && screen.contains(option.frame))
+        }
+        shot("languages")
+        app.buttons["utuvoLanguage-ja-JP"].tap()
+        XCTAssertEqual(language.label, "日本語")
+        language.tap()
+        app.buttons["utuvoLanguage-zh-TW"].tap()
+        let center = orb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        center.press(forDuration: 0.6, thenDragTo: center.withOffset(CGVector(dx: 125, dy: compact ? -22 : expanded ? -28 : -24)),
+                     withVelocity: .slow, thenHoldForDuration: 0.3)
+        let close = app.buttons["languageChooserClose"]
+        guard close.waitForExistence(timeout: 4) else { return XCTFail("＋語言沒有展開") }
+        let options = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'languageChooser' AND identifier != 'languageChooserClose'"))
+        XCTAssertGreaterThan(options.count, 6)
+        XCTAssertTrue(options.firstMatch.isHittable)
+        let scroll = app.scrollViews["languageChooserList"]
+        let last = options.element(boundBy: options.count - 1)
+        for _ in 0..<5 where !last.isHittable { scroll.swipeUp() }
+        XCTAssertTrue(last.isHittable && screen.contains(last.frame))
+        shot("translation-list")
+        close.tap()
+        XCTAssertFalse(close.exists)
+        if compact {
+            let globe = app.buttons["utuvoGlobeKey"]
+            XCTAssertTrue(globe.isHittable && screen.contains(globe.frame))
+            globe.press(forDuration: 1.2)
+            let english = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'English'")).firstMatch
+            XCTAssertTrue(english.waitForExistence(timeout: 3))
+            shot("system-picker")
+            XCTAssertTrue(english.isHittable && screen.contains(english.frame))
+            english.tap()
+        }
+    }
+
     /// 暖機：剛重裝後鍵盤 extension 第一次出現時，無障礙樹常接不到 app 上（模擬器測試工具的毛病）。
     /// 先叫出一次鍵盤，不做斷言；XCTest 依名稱排序，這條最先跑。
     func test0WarmUpKeyboard() {
         let app = XCUIApplication()
+        app.launchArguments = ["-utuvo.type.ios.debugTab", "2"]
         app.launch()
-        app.tabBars.buttons["設定"].tap()
         let field = revealDictionaryField(app)
         guard field.waitForExistence(timeout: 5) else { return }
         field.tap()
@@ -39,8 +247,8 @@ final class KeyboardOrbUITests: XCTestCase {
     /// 打字模式：光球左側切 EN 真的打得出字（句首自動大寫）、右上循環鍵切注音、左右滑回語音。
     func testTypingModes() throws {
         let app = XCUIApplication()
+        app.launchArguments = ["-utuvo.type.ios.debugTab", "2"]
         app.launch()
-        app.tabBars.buttons["設定"].tap()
         let field = revealDictionaryField(app)
         XCTAssertTrue(field.waitForExistence(timeout: 5), "設定頁找不到字典欄")
         field.tap()
@@ -52,6 +260,10 @@ final class KeyboardOrbUITests: XCTestCase {
         app.buttons["space"].tap()
         XCTAssertEqual(field.value as? String, "Hi ", "EN 鍵盤要打得出字、句首大寫")
         shot("typing-english")
+        if app.windows.firstMatch.frame.height <= 700 {
+            let globe = app.buttons["utuvoGlobeKey"]
+            XCTAssertTrue(globe.isHittable && app.windows.firstMatch.frame.contains(globe.frame))
+        }
 
         // 打字區右上循環鍵：EN → 繁（注音）。
         app.buttons["切換鍵盤版面"].tap()
@@ -610,7 +822,7 @@ final class KeyboardOrbUITests: XCTestCase {
                       "ime readings 必須還原（候選列還看得到「你」）")
     }
 
-    /// 09-29 Micky：紫色光球（說出要怎麼改）每次都「失敗」。iOS 27.0 的 Apple Intelligence 生成全被系統安全模型擋掉；
+    /// 09-29 使用者：紫色光球（說出要怎麼改）每次都「失敗」。iOS 27.0 的 Apple Intelligence 生成全被系統安全模型擋掉；
     /// 模擬器同樣會擋、又沒有雲端 key → 鍵盤要講出原因與補救方法，不能是「無法完成作業」。
     func testEditModeExplainsFailureInsteadOfGenericError() throws {
         let app = XCUIApplication()
@@ -638,7 +850,7 @@ final class KeyboardOrbUITests: XCTestCase {
         XCTAssertTrue(explained.label.contains("Groq key"), "補救方法要完整顯示（不能被截掉）：\(explained.label)")
     }
 
-    /// 10-05 Micky 17PMX（iOS 27.0.1）：回到家點光球「聽不到聲音」——鍵盤送出開啟主 app 的要求、系統默默沒開，
+    /// 10-05 使用者 17PMX（iOS 27.0.1）：回到家點光球「聽不到聲音」——鍵盤送出開啟主 app 的要求、系統默默沒開，
     /// 鍵盤一直停在「正在開啟…」。要在 2.5 秒內改成明確告訴他自己打開一次。
     func testOrbExplainsWhenSystemIgnoresOpenApp() throws {
         let app = XCUIApplication()
@@ -659,9 +871,9 @@ final class KeyboardOrbUITests: XCTestCase {
         XCTAssertTrue(ok, "系統沒開成主 app 時要明講：\(app.staticTexts.allElementsBoundByIndex.map(\.label))")
     }
 
-    /// 10-07 Micky：點光球會抖一下很棒，設定頁切換任何東西也要抖一下，而且可以關掉。
+    /// 10-07 使用者：點光球會抖一下很棒，設定頁切換任何東西也要抖一下，而且可以關掉。
     /// 讀 DEBUG 才有的「uiFeedbackCount」看不見標籤：每震一下加一。
-    /// 10-10 Micky：「切換下面 menu 的時候也要，還有點擊每個選項的時候」——自己點分頁、點按鈕都震；
+    /// 10-10 使用者：「切換下面 menu 的時候也要，還有點擊每個選項的時候」——自己點分頁、點按鈕都震；
     /// 程式切分頁（鍵盤叫起 App、utuvotype://settings）不震。
     func testTabSwitchAndButtonTapsGiveHaptic() throws {
         let app = XCUIApplication()
@@ -718,7 +930,7 @@ final class KeyboardOrbUITests: XCTestCase {
             let inner = toggle.switches.firstMatch
             (inner.exists ? inner : toggle).tap()
         }
-        // 10-07 Micky：「沒有看到哪裡可以設定震動」→「介面震動」在設定根頁，不在子頁裡。
+        // 10-07 使用者：「沒有看到哪裡可以設定震動」→「介面震動」在設定根頁，不在子頁裡。
         let ui = app.switches["uiHaptics"]
         for _ in 0..<4 where !(ui.exists && ui.isHittable) { app.swipeDown() }
         XCTAssertTrue(ui.waitForExistence(timeout: 5), "設定根頁沒有「介面震動」")
@@ -758,7 +970,7 @@ final class KeyboardOrbUITests: XCTestCase {
         XCTAssertEqual(app.switches["keySound"].value as? String, "1", "按鍵聲音要還原成開")
     }
 
-    /// 10-07 Micky：「個人字典要做成可開合，現在太長了」「請把咖啡放到最上面、醒目的位置」。
+    /// 10-07 使用者：「個人字典要做成可開合，現在太長了」「請把咖啡放到最上面、醒目的位置」。
     func testSettingsCoffeeOnTopAndDictionaryListCollapses() throws {
         let app = XCUIApplication()
         app.launch()
@@ -797,7 +1009,7 @@ final class KeyboardOrbUITests: XCTestCase {
         XCTAssertEqual(app.buttons.matching(identifier: "刪除").count, 0, "再點一次要收起來")
     }
 
-    /// 09-29 Micky：拼音「除了列出來的候選字，無法往下繼續選字」。候選列要能左右捲，
+    /// 09-29 使用者：拼音「除了列出來的候選字，無法往下繼續選字」。候選列要能左右捲，
     /// 右端「⌄」要能展開整頁候選（最多 60 個），點了就選、面板收起。用他截圖的情境：繁體拼音打 suoyi。
     func testCandidateBarScrollsAndExpands() throws {
         let app = XCUIApplication()
@@ -847,7 +1059,7 @@ final class KeyboardOrbUITests: XCTestCase {
         XCTAssertTrue(app.buttons["q"].isHittable, "收起後按鍵要點得到")
     }
 
-    /// 09-29 Micky 截圖：右上「繁中」徽章被字幕帶擠窄，折成直排兩行、按鈕變高。
+    /// 09-29 使用者 截圖：右上「繁中」徽章被字幕帶擠窄，折成直排兩行、按鈕變高。
     /// 錄音姿態會放一段長逐字稿進字幕帶，徽章要維持一行、高度跟兩側圓鈕一樣。
     func testLanguageBadgeStaysOnOneLineWithLongTranscript() throws {
         let app = XCUIApplication()
@@ -963,11 +1175,11 @@ final class KeyboardOrbUITests: XCTestCase {
         return value == field.placeholderValue ? "" : value
     }
 
-    /// 10-15 Micky：模式鍵點了展開面板——四個模式全部看得到（不用捲）、目前的標出來，選了以後鍵上顯示該模式。
+    /// 10-15 使用者：模式鍵點了展開面板——四個模式全部看得到（不用捲）、目前的標出來，選了以後鍵上顯示該模式。
     func testModeChipOpensPickerShowingCurrentMode() throws {
         let app = XCUIApplication()
+        app.launchArguments = ["-utuvo.type.ios.debugTab", "2"]
         app.launch()
-        app.tabBars.buttons["設定"].tap()
         let field = revealDictionaryField(app)
         XCTAssertTrue(field.waitForExistence(timeout: 5), "設定頁找不到字典欄")
         field.tap()
@@ -1004,6 +1216,138 @@ final class KeyboardOrbUITests: XCTestCase {
         XCTAssertTrue(app.buttons["英文鍵盤"].isHittable, "收掉後左邊的鍵要點得到")
     }
 
+    /// 只在已靜音的隔離模擬器上跑，在輸入框叫出實際的鍵盤延伸功能。
+    func testT2gKeyboardFrames() throws {
+        let env = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(env["UTUVO_T2G_KEYBOARD"] == "1")
+        continueAfterFailure = false
+        let host = XCUIApplication(bundleIdentifier: env["UTUVO_TEST_HOST"] ?? "com.apple.Preferences")
+        func button(_ labels: [String]) -> XCUIElement {
+            host.buttons.matching(NSPredicate(format: "label IN %@", labels)).firstMatch
+        }
+        let english = button(["英文鍵盤", "English keyboard", "英文键盘"])
+        let layout = button(["切換鍵盤版面", "Switch keyboard layout", "切换键盘布局"])
+        var checks: [() -> Void] = []
+        defer { XCUIDevice.shared.orientation = .portrait }
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            host.launch()
+            let search = env["UTUVO_TEST_HOST"] == nil ? host.searchFields.firstMatch : host.textFields["testField"]
+            if !search.waitForExistence(timeout: 2) { host.swipeDown() }
+            XCTAssertTrue(search.waitForExistence(timeout: 4))
+            search.tap()
+            let surface = host.otherElements["utuvoVoiceSurface"].firstMatch
+            if !surface.waitForExistence(timeout: 3) {
+                let globe = button(["Next keyboard", "下一個鍵盤", "下一个键盘"])
+                XCTAssertTrue(globe.waitForExistence(timeout: 4))
+                globe.press(forDuration: 1.2)
+                let shared = host.descendants(matching: .any)
+                let type = shared.matching(NSPredicate(format: "label BEGINSWITH 'UTUVO Type'")).firstMatch
+                XCTAssertTrue(type.waitForExistence(timeout: 4))
+                type.tap()
+            }
+            XCTAssertTrue(surface.waitForExistence(timeout: 4))
+            let keyboard = surface.frame
+            let pose = orientation == .portrait ? "portrait" : "landscape"
+            let frame = host.windows.firstMatch.frame
+            print("T2g 鍵盤", pose, frame.size, keyboard)
+            XCTAssertEqual(frame.width > frame.height, orientation.isLandscape, "輸入框沒有跟著轉向")
+            let split = UIDevice.current.userInterfaceIdiom == .phone && min(frame.width, frame.height) >= 600 && keyboard.width >= 700
+            for mode in ["voice", "english", "zhuyin"] {
+                if mode != "voice" {
+                    (mode == "english" ? english : layout).tap()
+                    XCTAssertTrue(host.buttons[mode == "english" ? "space" : "ㄅ"].firstMatch.waitForExistence(timeout: 3))
+                }
+                Thread.sleep(forTimeInterval: 0.5)
+                let bottom = keyboard.maxY
+                let top = mode == "voice" ? keyboard.minY : layout.frame.minY - 6
+                shot("T2g-\(pose)-\(mode)")
+                // 宿主與鍵盤分屬兩個程序。用元素的螢幕座標，避免混用snapshot的鍵盤內座標。
+                let elements = host.buttons.allElementsBoundByIndex.filter(\.exists)
+                let frames = elements.map(\.frame)
+                print("T2g 範圍", pose, mode, top, bottom)
+                let indexed = frames.filter {
+                    $0.minY >= top - 1 && $0.maxY <= bottom + 1 && !$0.isEmpty
+                }
+                print("T2g 邊界", pose, mode, indexed.count, indexed)
+                // 兩顆系統鍵也會佔索引，部分機種會漏掉首尾按鈕，按名稱補查切換鍵及上排工具。
+                let extras = mode == "voice"
+                    ? [english, host.buttons["utuvoLanguageChip"].firstMatch, host.buttons["utuvoVoiceEmoji"].firstMatch]
+                    : [button(["語音", "Voice", "语音"]), layout]
+                var all = indexed
+                for element in extras {
+                    let f = element.frame
+                    if !all.contains(f) { all.append(f) }
+                }
+                let keys = all
+                print("T2g 全鍵", pose, mode, keys.count, keys)
+                if mode == "voice" {
+                    let mic = host.buttons["utuvoKeyboardOrb"].firstMatch
+                    let flower = mic.frame, hits = mic.isHittable
+                    print("T2g 花朵", pose, flower)
+                    checks.append {
+                        XCTAssertTrue(hits)
+                        XCTAssertEqual(flower.height, 94, accuracy: 1)
+                    }
+                } else if split {
+                    let spaces = host.buttons.matching(NSPredicate(format: "label IN %@", ["space", "空白", "空格"])).count
+                    checks.append { XCTAssertEqual(spaces, 2) }
+                }
+                // 先收齊六張圖再逐項斷言，舊版的第一個錯誤才不會蓋掉其他版面。
+                checks.append {
+                    let minimum = mode == "voice" ? 12 : mode == "english" ? 33 : 48
+                    XCTAssertGreaterThanOrEqual(keys.count, minimum + (split && mode != "voice" ? 1 : 0))
+                    XCTAssertTrue(keys.allSatisfy { !$0.isEmpty && $0.minY >= top - 1 && $0.maxY <= bottom + 1
+                        && $0.minX >= keyboard.minX - 1 && $0.maxX <= keyboard.maxX + 1 })
+                    if split {
+                        for key in keys {
+                            XCTAssertTrue(key.maxX <= keyboard.midX - 28 || key.minX >= keyboard.midX + 28, "中線重疊\(key)")
+                        }
+                    }
+                }
+            }
+            button(["語音", "Voice", "语音"]).tap()
+            XCTAssertTrue(surface.waitForExistence(timeout: 3))
+            host.terminate()
+        }
+        for check in checks { check() }
+    }
+
+    func testT2gLicenseNavigation() throws {
+        let app = XCUIApplication()
+        continueAfterFailure = false
+        app.launchArguments = ["-utuvo.type.ios.debugTab", "2", "-AppleLanguages", "(zh-Hant)"]
+        app.launch()
+        defer { app.terminate() }
+        func reveal(_ row: XCUIElement, maxSwipes: Int) {
+            for _ in 0..<maxSwipes {
+                if row.exists && row.isHittable { break }
+                app.swipeUp()
+            }
+            XCTAssertTrue(row.isHittable)
+        }
+        let link = app.descendants(matching: .any)["openSourceLicensesRow"].firstMatch
+        reveal(link, maxSwipes: 20)
+        link.tap()
+        let first = app.descendants(matching: .any)["license-eventsource"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        first.tap()
+        let full = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Permission is hereby granted'")).firstMatch
+        XCTAssertTrue(full.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        let notice = app.descendants(matching: .any)["license-swift-asn1"].firstMatch
+        reveal(notice, maxSwipes: 3)
+        notice.tap()
+        XCTAssertTrue(app.staticTexts["NOTICE"].firstMatch.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        let last = app.descendants(matching: .any)["license-NAER-vocabulary"].firstMatch
+        reveal(last, maxSwipes: 12)
+        last.tap()
+        XCTAssertTrue(app.staticTexts["未附授權檔"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(full.exists)
+    }
+
     private func shot(_ name: String) {
         let screenshot = XCUIScreen.main.screenshot()
         // 除錯用：UTUVO_SHOT_DIR 有設就另存一份到主機資料夾（xcresult 收不完整時也拿得到）。
@@ -1019,7 +1363,7 @@ final class KeyboardOrbUITests: XCTestCase {
     /// 長按地球從清單選 UTUVO Type，再用我們鍵盤專有的「繁中」語言徽章確認。
     /// 不能用「換行」判斷：系統注音鍵盤的換行鍵標籤也叫「換行」（2026-09-18 假綠）。
     /// 模擬器要先在「設定」加入鍵盤（見 AppStoreScreenshotTests.test0EnableKeyboard）。
-    /// 0.2.7（09-30 Micky：「在輸入框裡加一個設定，可以跳回 App」）：在別的 app 裡點鍵盤左上品牌區，
+    /// 0.2.7（09-30 使用者：「在輸入框裡加一個設定，可以跳回 App」）：在別的 app 裡點鍵盤左上品牌區，
     /// 主 app 要被叫起來並停在「設定」分頁。宿主用 Safari 網址列（真實情境：在別人的 app 裡按）。
     func testBrandTapOpensAppSettings() throws {
         let app = XCUIApplication()
@@ -1058,11 +1402,16 @@ final class KeyboardOrbUITests: XCTestCase {
         // 剛重裝後第一次出現：鍵盤畫面在，但它的無障礙樹偶爾沒接到 app 上。
         // 收起鍵盤再點一次輸入框，系統會重新接上（模擬器測試工具的毛病，不是產品問題）。
         for _ in 0..<2 {
-            let field = app.textFields.firstMatch
-            app.navigationBars.firstMatch.tap()
-            sleep(1)
-            revealDictionaryField(app)
-            field.tap()
+            if app.launchArguments == ["-utuvo.type.ios.debugTab", "2"] {
+                // 這三項可直接重開空白的設定頁來重新接上鍵盤。
+                // iPhone 點導覽列不一定會收鍵盤，iPad 更會跳到「歷史」。
+                app.terminate()
+                app.launch()
+            } else {
+                app.navigationBars.firstMatch.tap()
+                sleep(1)
+            }
+            revealDictionaryField(app).tap()
             if badge.waitForExistence(timeout: 8) { return true }
         }
         shot("switch-failed")
@@ -1091,17 +1440,23 @@ final class KeyboardOrbUITests: XCTestCase {
     private func revealDictionaryField(_ app: XCUIApplication) -> XCUIElement {
         let field = app.textFields["dictionaryTerm"]
         let tabBar = app.tabBars.firstMatch
+        let window = app.windows.firstMatch.frame
+        // Duo 展開橫向時分頁列在右邊，欄位不必位於它上方。短視窗也要多捲幾頁才到字典。
+        let sideTabs = tabBar.exists && tabBar.frame.height > tabBar.frame.width
         func ready() -> Bool {
             guard field.exists, field.isHittable else { return false }
             guard tabBar.exists else { return true }
+            if sideTabs { return window.contains(field.frame) && !tabBar.frame.intersects(field.frame) }
+            if tabBar.frame.midY < window.midY { return field.frame.minY > tabBar.frame.maxY }
             return field.frame.maxY < tabBar.frame.minY - 8 && field.frame.minY > 0
         }
         // 往上捲找；捲過頭（欄位跑到畫面上方、或被懶載入移出樹）就往回捲（09-29 設定頁變長後假紅三次）。
-        for i in 0..<10 {
+        let passes = sideTabs ? 9 : 4
+        for i in 0..<(passes + 6) {
             if ready() { return field }
             if field.exists {
                 if field.frame.minY < 120 { app.swipeDown() } else { app.swipeUp() }
-            } else if i < 4 {
+            } else if i < passes {
                 app.swipeUp()
             } else {
                 app.swipeDown()

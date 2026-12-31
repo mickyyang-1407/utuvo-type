@@ -143,7 +143,7 @@ class EnglishCompletenessTest {
      * 完整性檢查只證明「有翻」，不證明「翻的是英文」——有人把繁中原文貼進英文檔時，
      * 上面的 key 檢查一樣會綠（中文 demo 字串、語言原名是合法的，這裡只擋明顯殘留）。
      *
-     * 白名單是刻意保留原文的 key：品牌名、語言／鍵盤層原名、繁中語音範例。
+     * 白名單是刻意保留原文的 key：品牌名、語言／鍵盤層原名。
      */
     @Test
     fun englishHasNoChineseLeftBehind() {
@@ -157,8 +157,7 @@ class EnglishCompletenessTest {
             "use_zhuyin", "use_pinyin",
             "hant_input_title", "hant_input_zhuyin", "hant_input_pinyin", "hant_input_explain",
             "guide_gesture_2", "guide_gesture_2_detail", "guide_gesture_3", "guide_gesture_3_detail",
-            "option_zh_tw", "option_zh_cn",
-            "smart_sample"
+            "option_zh_tw", "option_zh_cn"
         )
         val han = Regex("[\\u4e00-\\u9fff\\u3400-\\u4dbf]")
         val offenders = readStrings(en)

@@ -534,4 +534,16 @@ class VoiceModesTest {
     fun `有選取時產出接在選取後面而不是取代`() {
         assertEquals("他說晚點回覆。好", VoiceModes.insertAfterSelection("他說晚點回覆。", "好"))
     }
+
+    @Test fun paragraphBoundaryDoesNotExposeNeighbouringText() {
+        for (separator in listOf("\r", "\n", "\r\n", "\u2028", "\u2029", "\u0085", "\u000b", "\u000c")) {
+            val before = "前段" + separator + "甲"
+            val after = "乙" + separator + "後段"
+            val range = VoiceModes.paragraphAt(before, after)
+            assertEquals("甲乙", range.slice(before, after), "separator " + separator.map { it.code })
+            assertEquals(before.length - 1, range.start)
+            assertEquals(before.length + 1, range.end)
+        }
+        assertEquals(0, VoiceModes.paragraphAt("上\r", "\n下").length)
+    }
 }

@@ -53,16 +53,23 @@ build_runtime() {
   fi
   [[ $(git -C $src rev-parse HEAD) == $ORT_COMMIT ]] || { echo "ORT 原始碼不是 v$ORT_VERSION（$ORT_COMMIT）" >&2; exit 1; }
   local out=$cache/build-minimal
+  # 元件會把 __FILE__ 編入錯誤訊息。只保留相對來源，避免散布建置帳號及家目錄。
+  local flags="-Os -DNDEBUG -ffile-prefix-map=$cache=ort -ffile-prefix-map=$sdk=android-sdk"
   # 跟官方 AAR 的差別：只含 0c 的 op（--include_ops_by_config）、只讀 .ort（--minimal_build）、
   # 不含遙測（--no_telemetry）、只出 arm64。NNAPI 要留：官方 JNI 會連結 OrtSessionOptionsAppendExecutionProvider_Nnapi。
   (cd $src && $py tools/ci_build/build.py --build_dir $out --config MinSizeRel \
     --android --android_sdk_path $sdk --android_ndk_path $sdk/ndk/$NDK_VERSION \
     --android_abi arm64-v8a --android_api 29 \
-    --build_shared_lib --skip_tests --parallel --cmake_generator Ninja \
+    --build_shared_lib --skip_tests --parallel 3 --cmake_generator Ninja \
     --use_nnapi --no_telemetry --disable_ml_ops \
     --minimal_build extended --enable_reduced_operator_type_support \
-    --include_ops_by_config $here/required_operators.config)
+    --include_ops_by_config $here/required_operators.config \
+    --cmake_extra_defines "CMAKE_C_FLAGS_MINSIZEREL=$flags" "CMAKE_CXX_FLAGS_MINSIZEREL=$flags")
   local so=$out/MinSizeRel/libonnxruntime.so
+  if LC_ALL=C grep -aEq '/(Users|home)/' "$so"; then
+    echo "執行庫仍含建置帳號路徑，停止封裝" >&2
+    return 1
+  fi
 
   local aar=$cache/onnxruntime-android-$ORT_VERSION.aar
   [[ -f $aar ]] || curl -fsSL -o $aar $AAR_URL

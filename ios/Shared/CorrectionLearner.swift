@@ -76,7 +76,13 @@ enum DictionarySource {
     }
 }
 
-/// 自動學到的字典詞（標記用：設定頁顯示「自動」、可刪）＋iPhone 文字替換／聯絡人姓名（只當辨識提示）。
+/// 組好的詞要交給誰用。系統詞彙（iPhone給鍵盤的文字替換、聯絡人姓名）只准留在這支手機；
+/// 個人字典和已開啟的詞庫兩邊都能用。會離開手機的內容一律用`.cloud`組。
+enum VocabularyAudience: Sendable {
+    case thisDevice, cloud
+}
+
+/// 自動學到的字典詞（標記用：設定頁顯示「自動」、可刪）＋iPhone 文字替換／聯絡人姓名（只當手機上的辨識提示）。
 enum LearnedVocabulary {
     static var defaults: UserDefaults { UserDefaults(suiteName: "group.com.utuvo.type") ?? .standard }
     static let autoKey = "utuvo.type.dictionary.autoLearned"
@@ -92,7 +98,7 @@ enum LearnedVocabulary {
         var s = autoLearned; s.remove(source); defaults.set(Array(s), forKey: autoKey)
     }
 
-    /// 鍵盤從 UILexicon 讀到的詞（文字替換的展開詞、聯絡人姓名），過濾後存起來給主 app 當辨識提示。
+    /// 鍵盤從 UILexicon 讀到的詞（文字替換的展開詞、聯絡人姓名），過濾後存起來給主 app 當手機上的辨識提示。
     static func storeLexicon(_ phrases: [String]) {
         var seen = Set<String>(); var out: [String] = []
         for p in phrases {
@@ -105,6 +111,11 @@ enum LearnedVocabulary {
     }
 
     static var lexicon: [String] { defaults.stringArray(forKey: lexiconKey) ?? [] }
+
+    /// 要組給`audience`的系統詞彙：送雲端的一律是空的。
+    static func lexicon(for audience: VocabularyAudience) -> [String] {
+        audience == .thisDevice ? lexicon : []
+    }
 
     // MARK: - 已忽略（使用者手動刪掉自動學到的詞）
 

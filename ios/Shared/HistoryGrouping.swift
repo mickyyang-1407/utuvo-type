@@ -26,9 +26,15 @@ enum HistoryGrouping {
         }
     }
 
-    /// 星期名跟著介面語言走：简中介面用 zh_CN（周一），其餘維持 zh_TW（週一）。
-    static var displayLocale: Locale {
-        Locale(identifier: Bundle.main.preferredLocalizations.first == "zh-Hans" ? "zh_CN" : "zh_TW")
+    /// 日期跟著介面語言走：繁中 zh_TW（週一）、简中 zh_CN（周一）、英文 en_US（Mon, Dec 21）。
+    static var displayLocale: Locale { locale(forInterface: Bundle.main.preferredLocalizations.first) }
+
+    static func locale(forInterface language: String?) -> Locale {
+        switch language {
+        case "zh-Hans": Locale(identifier: "zh_CN")
+        case "en": Locale(identifier: "en_US")
+        default: Locale(identifier: "zh_TW")
+        }
     }
 
     /// 依日分組，最新的一天在前；同一天內最新的在前。
@@ -52,7 +58,7 @@ enum HistoryGrouping {
         }
     }
 
-    /// 今天／昨天／同年「9月15日 週一」／跨年「2025年12月31日 週三」。
+    /// 今天／昨天／同年「9月15日 週一」／跨年「2025年12月31日 週三」；英文介面「Mon, Sep 15」「Wed, Dec 31, 2025」。
     static func dayTitle(
         for day: Date,
         now: Date,
@@ -72,8 +78,13 @@ enum HistoryGrouping {
         guard let year = comps.year, let month = comps.month, let dayOfMonth = comps.day, let weekday = comps.weekday else {
             return day.formatted(date: .abbreviated, time: .omitted)
         }
-        let weekdayName = cal.shortWeekdaySymbols[weekday - 1]
         let sameYear = year == cal.component(.year, from: today)
+        if locale.language.languageCode?.identifier != "zh" {
+            let style = Date.FormatStyle(locale: locale, calendar: cal, timeZone: cal.timeZone)
+                .weekday(.abbreviated).month(.abbreviated).day()
+            return day.formatted(sameYear ? style : style.year())
+        }
+        let weekdayName = cal.shortWeekdaySymbols[weekday - 1]
         return (sameYear ? "" : "\(year)年") + "\(month)月\(dayOfMonth)日 \(weekdayName)"
     }
 }

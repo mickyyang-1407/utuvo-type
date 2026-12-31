@@ -2,6 +2,149 @@ import Foundation
 import UIKit
 import UTUVOTypeCore
 
+/// 依視窗可用空間分欄。內螢幕直向也能放下控制區和至少 320 點的文字區。
+struct DictationLayout {
+    static let splitWidth: CGFloat = 620
+    let width: CGFloat
+    var split: Bool { width >= Self.splitWidth }
+    var inset: CGFloat { width >= 800 ? 32 : 16 }
+    var gap: CGFloat { width >= 800 ? 28 : 16 }
+    var contentWidth: CGFloat { max(0, min(1120, width - inset * 2)) }
+    var controlsWidth: CGFloat { min(440, (contentWidth - gap) * 0.42) }
+}
+
+
+/// iPhone Duo攤開橫放時，鍵盤分成左右兩半，保留每一列原本的高度。
+struct TypingKeyboardLayout {
+    static let spacing: CGFloat = 6
+    // 鍵盤延伸功能沒有摺線座標，固定讓開正中央：40點兩旁各多留8點。
+    static let halfGap: CGFloat = 28
+
+    // 中線可能落在半個像素上。繪製和Auto Layout取整後仍要留滿28點。
+    static func displayHalfGap(scale: CGFloat) -> CGFloat {
+        halfGap + 1 / max(1, scale)
+    }
+
+    static func split(width: CGFloat, screen: CGSize, isPad: Bool, closed: Bool) -> Bool {
+        // 先看螢幕短邊：一般iPhone最多440點，Duo內螢幕669點。再看寬度，超過短邊才是橫放而且佔滿，
+        // 這時摺線才會直直穿過鍵盤中央。700點比系統左右留白後的寬度小很多，留白變大也照樣分。
+        !isPad && !closed && min(screen.width, screen.height) >= KeyboardGeometry.largeScreen && width >= 700
+    }
+
+    static func splitBottom(width: CGFloat, widths: [CGFloat], spaceIndex: Int,
+                            halfGap: CGFloat = TypingKeyboardLayout.halfGap) -> [CGRect] {
+        let side = width / 2 - halfGap
+        // 從左右外緣往內排，把剩餘寬度留給空白鍵。多了地球鍵和輸入法切換鍵時，仍保留64點。
+        func frames(_ group: [CGFloat], fromRight: Bool) -> [CGRect] {
+            let fixed = group.reduce(0, +)
+            let gaps = CGFloat(group.count) * spacing
+            let scale = min(1, (side - gaps - 64) / max(1, fixed))
+            var x: CGFloat = 0
+            var result: [CGRect] = []
+            for w in group.map({ $0 * scale }) + [side - gaps - fixed * scale] {
+                result.append(CGRect(x: fromRight ? width - x - w : x, y: 0, width: w, height: 1))
+                x += w + spacing
+            }
+            return result
+        }
+        let left = frames(Array(widths[..<spaceIndex]), fromRight: false)
+        let right = frames(widths.dropFirst(spaceIndex + 1).reversed(), fromRight: true)
+        return left + right.reversed()
+    }
+
+    /// 一般列（單位寬度）的原始按鍵寬度；公式和原本的 UIStackView 約束相同。
+    static func standardRowWidths(width: CGFloat, units: [CGFloat], totalUnits: CGFloat) -> [CGFloat] {
+        let n = units.count
+        guard n > 0 else { return [] }
+        let unitWidth = max(0, (width - spacing * (totalUnits - 1)) / totalUnits)
+        return units.map { $0 * unitWidth }
+    }
+
+    /// 底排（左側固定比例、空白鍵吃剩下、右側固定比例）的原始按鍵寬度。
+    static func bottomRowWidths(width: CGFloat, fractions: [CGFloat?], spaceIndex: Int) -> [CGFloat] {
+        let n = fractions.count
+        guard n > 0, fractions.indices.contains(spaceIndex) else { return [] }
+        let fixed = fractions.reduce(0) { $0 + ($1 ?? 0) } * width
+        let space = max(0, width - fixed - spacing * CGFloat(n - 1))
+        return fractions.enumerated().map { index, fraction in
+            fraction.map { $0 * width } ?? space
+        }
+    }
+
+    /// 摺線中心左邊有幾顆鍵（用原本置中的位置判斷）。
+    static func splitIndex(width: CGFloat, hinge: ClosedRange<CGFloat>, widths: [CGFloat]) -> Int {
+        let n = widths.count
+        guard n > 1 else { return n }
+        let rowWidth = widths.reduce(0, +) + spacing * CGFloat(n - 1)
+        var x = (width - rowWidth) / 2
+        let middle = (hinge.lowerBound + hinge.upperBound) / 2
+        var split = 0
+        for w in widths {
+            if x + w / 2 < middle { split += 1 }
+            x += w + spacing
+        }
+        return min(max(split, 1), n - 1)
+    }
+
+    /// 有摺線時每顆鍵的新框（x、寬度）；都放在摺線兩側，回傳 nil 表示照原本（沒有摺線或太窄分不開）。
+    static func hingeFrames(width: CGFloat, hinge: ClosedRange<CGFloat>, widths: [CGFloat], split explicitSplit: Int? = nil) -> [CGRect]? {
+        let n = widths.count
+        guard n > 1, hinge.lowerBound > 0, hinge.upperBound < width else { return nil }
+        let split = explicitSplit.map { min(max($0, 1), n - 1) } ?? splitIndex(width: width, hinge: hinge, widths: widths)
+        let left = Array(widths[0..<split]), right = Array(widths[split...])
+        let leftAvailable = hinge.lowerBound
+        let rightAvailable = width - hinge.upperBound
+        func scale(_ group: [CGFloat], available: CGFloat) -> CGFloat {
+            let natural = group.reduce(0, +) + spacing * CGFloat(group.count - 1)
+            guard natural > available else { return 1 }
+            let usable = max(0, available - spacing * CGFloat(group.count - 1))
+            return usable / max(0.001, group.reduce(0, +))
+        }
+        let factor = min(scale(left, available: leftAvailable), scale(right, available: rightAvailable))
+        let scaledLeft = left.map { $0 * factor }
+        let scaledRight = right.map { $0 * factor }
+        guard factor > 0.25 else { return nil }
+        var frames: [CGRect] = []
+        var x: CGFloat = 0
+        for w in scaledLeft {
+            frames.append(CGRect(x: x, y: 0, width: w, height: 1))
+            x += w + spacing
+        }
+        let rightWidth = scaledRight.reduce(0, +) + spacing * CGFloat(max(0, scaledRight.count - 1))
+        x = width - rightWidth
+        for w in scaledRight {
+            frames.append(CGRect(x: x, y: 0, width: w, height: 1))
+            x += w + spacing
+        }
+        return frames
+    }
+}
+
+/// 螢幕短邊辨識外螢幕，實際鍵盤寬度決定是否有空間把左右手分開。
+struct KeyboardGeometry: Equatable {
+    static let largeScreen: CGFloat = 600
+    let compact: Bool
+    let pad: Bool
+    let expanded: Bool
+
+    init(screen: CGSize, isPad: Bool, closed: Bool, viewportWidth: CGFloat? = nil) {
+        let largeScreen = min(screen.width, screen.height) >= Self.largeScreen
+        compact = closed || (!isPad && !largeScreen && screen.height > 0 && screen.height <= 700)
+        pad = isPad && !compact
+        expanded = !compact && (pad || largeScreen)
+            && (viewportWidth ?? screen.width) >= DictationLayout.splitWidth
+    }
+
+    var voice: CGFloat { compact ? 156 : expanded ? 168 : 160 }
+    var letters: CGFloat { compact ? 222 : expanded ? 288 : 232 }
+    var zhuyin: CGFloat { compact ? 252 : expanded ? 330 : 262 }
+    var center: CGFloat { compact ? 99 : expanded ? 105 : 101 }
+    static let keyHeight: CGFloat = 44
+    static let keyGap: CGFloat = 6
+    var recordHeight: CGFloat { Self.keyHeight * 2 + Self.keyGap }
+    var radius: CGFloat { min(98, center - 24) }
+}
+
 /// 鍵盤模式鍵的四個檔位（照 Android `VoiceModes.VoiceMode` 的同一組）。
 /// `dictate` 是預設；使用者點模式鍵才會換到別的三個。
 enum VoiceModeKind: String, CaseIterable, Equatable, Sendable {
@@ -17,7 +160,7 @@ enum VoiceModeKind: String, CaseIterable, Equatable, Sendable {
         }
     }
 
-    /// 下拉選單裡每個模式底下的一行說明（10-15 Micky：循環切換看不出現在在哪個模式）。
+    /// 下拉選單裡每個模式底下的一行說明（10-15 使用者：循環切換看不出現在在哪個模式）。
     var detail: String {
         switch self {
         case .dictate: return String(localized: "講什麼就打什麼")
@@ -280,7 +423,7 @@ enum QuickPickStore {
     }
 }
 
-/// 「換行」鍵被宿主當成送出（11-13 Micky：iPad 桌面模式的 Muse，按 UTUVO 的換行就送出，Apple 鍵盤卻是換行）。
+/// 「換行」鍵被宿主當成送出（11-13 使用者：iPad 桌面模式的 Muse，按 UTUVO 的換行就送出，Apple 鍵盤卻是換行）。
 /// 模擬器實測：我們送的 "\n" 跟 Apple 鍵盤一模一樣；差別在 iPadOS 視窗化模式下第三方鍵盤出場時，
 /// 宿主收到的「鍵盤要出現」只有 75 pt（＝接外接鍵盤時的高度），之後也不再通知真正高度，
 /// 於是宿主以為接了外接鍵盤、把換行當送出。鍵盤這端改不了那個通知，所以：
@@ -361,7 +504,7 @@ enum ToneHint: Equatable, Sendable {
         return returnKeyType == .default
     }
 
-    /// 最後一句不加句號（2026-10-02 Micky：不要每句、最後都用句號，很 AI）。以前只在聊天框的單句訊息拿掉；
+    /// 最後一句不加句號（2026-10-02 使用者：不要每句、最後都用句號，很 AI）。以前只在聊天框的單句訊息拿掉；
     /// 現在所有輸入框都拿掉，分段長文（有換行）照原樣。緊接著再講時不補句號（SentenceMood.joinPrefix）。
     static func apply(_ text: String, tone: ToneHint) -> String {
         SentenceMood.dropFinalPeriod(text)
@@ -537,10 +680,17 @@ enum TypingSurfaces {
         return enabled[(index + 1) % enabled.count]
     }
 
-    /// 語音面左側那排按鈕的垂直位置（以光球中心為 0）：啟用的照順序由上往下、整排置中。
-    static func sideOffsets(count: Int, step: CGFloat) -> [CGFloat] {
-        (0..<count).map { (CGFloat($0) - CGFloat(count - 1) / 2) * step }
+    /// 左側每排最多兩鍵，地球鍵固定在左下。打字鍵依使用者排序。
+    static func voiceRows<Key>(_ keys: [Key], globe: Key?, emoji: Key)
+        -> (top: [Key], bottom: [Key], emojiInToolbar: Bool) {
+        if let globe, keys.count == 3 {
+            return (Array(keys.prefix(2)), [globe] + keys.dropFirst(2), true)
+        }
+        if globe == nil, keys.count == 1 { return (keys, [emoji], false) }
+        let bottom = (globe.map { [$0] } ?? []) + keys.dropFirst()
+        return (Array(keys.prefix(1)) + [emoji], bottom, false)
     }
+
 }
 
 /// 一段錄音的長度上限（對齊 Typeless 行動鍵盤：9 分鐘上限、最後 1 分鐘倒數＋震動，時間到照常交付）。
@@ -569,5 +719,14 @@ enum RecordingLimit {
     /// 「m:ss」。
     static func clock(_ seconds: Int) -> String {
         String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+}
+
+/// 翻譯弧上 44pt 小格子裡的語言名怎麼分行。只動有空白或「＋」的英文名，中文維持一行。
+enum ArcLabel {
+    static func lines(_ name: String) -> [String] {
+        if name.hasPrefix("＋"), name.dropFirst().allSatisfy(\.isASCII) { return ["＋", String(name.dropFirst())] }
+        let short = name.replacingOccurrences(of: "Traditional ", with: "Trad. ").replacingOccurrences(of: "Simplified ", with: "Simp. ")
+        return short.split(separator: " ", maxSplits: 1).map(String.init)
     }
 }

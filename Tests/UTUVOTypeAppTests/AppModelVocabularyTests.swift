@@ -22,19 +22,19 @@ private final class TextBox: @unchecked Sendable {
 }
 
 /// asr-vocab-2 接線（2026-10-22）：智慧整理回來的文字通過把關之後、送出之前，補套使用者的「英文專名＋個人字典」。
-/// bench：本機整理版已經把「Darmy Music」修成「DAMI music」，Claude 讀的是原始逐字稿、又寫回「Darmy Music」，
+/// bench：本機整理版已經把「Dormy Music」修成「DOMI music」，Claude 讀的是原始逐字稿、又寫回「Dormy Music」，
 /// 背景替換把對的蓋成錯的。三條送出路都要補：背景替換、剪貼簿退路、翻譯前的整理。全部在隔離模式跑，不碰網路、Keychain。
 @MainActor
 final class AppModelVocabularyTests: XCTestCase {
-    private let heard = "我在 Darmy Music 用 Utuvo Type 寫歌詞"
-    private let fixed = "我在 DAMI music 用 UTUVO Type 寫歌詞"
+    private let heard = "我在 Dormy Music 用 Utuvo Type 寫歌詞"
+    private let fixed = "我在 DOMI music 用 UTUVO Type 寫歌詞"
 
     private func model(_ context: IsolatedContext, target: VocabularyFixtureDestination, cleaned: String) -> AppModel {
         let preferences = AppPreferences(isolation: context)
         preferences.cleanupEnabled = true
         preferences.cleanupProvider = .claude   // bench 的情境：Claude 用寬鬆把關，名字拼錯照樣會過關
         preferences.appendTrailingSpace = true
-        preferences.dictionaryJSON = #"{"DAMI music":""}"#   // 詞彙模式：輸出寫法留空＝詞本身
+        preferences.dictionaryJSON = #"{"DOMI music":""}"#   // 詞彙模式：輸出寫法留空＝詞本身
         let model = AppModel(preferences: preferences)
         model.captureDestination = { _ in target }
         model.cleanupRunner = { _, _ in cleaned }
@@ -94,7 +94,7 @@ final class AppModelVocabularyTests: XCTestCase {
         await model.completeSyntheticDictation(heard, translation: .english)
         let output = try XCTUnwrap(model.preferences.historyRecords.first?.output)
         XCTAssertTrue(output.hasPrefix(fixed), output)
-        XCTAssertFalse(output.contains("Darmy"), output)
+        XCTAssertFalse(output.contains("Dormy"), output)
     }
 
     /// 不該改：整理版本來就寫對（冪等），或是一般英文（phone、shop、types、stock 不能被拉成 iPhone／Zhipu／Typeless／SDK）。

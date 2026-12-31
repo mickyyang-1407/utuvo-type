@@ -57,4 +57,35 @@ class EditModeTest {
         onField { it.setSelection(it.text.length) }
         assertTrue("取消選取之後提示沒換回來", device.wait(Until.hasObject(By.text(res(R.string.hint_idle))), 5_000))
     }
+
+    @Test fun voiceSpaceEmojiAndMarkReplacementInEditor() {
+        fun tap(desc: String) {
+            requireNotNull(device.wait(Until.findObject(By.desc(desc)), 5000)) { desc }.click()
+        }
+        fun glyph(text: String) {
+            requireNotNull(device.wait(Until.findObject(By.text(text)), 5000)) { text }.click()
+        }
+        tap("tryField")
+        tap("Emoji")
+        val labels = AppTheme.wrapContext(app).resources.getStringArray(R.array.voice_emoji_categories)
+        tap(labels[2])
+        glyph("💙")
+        glyph("❤️‍🔥")
+        tap(res(R.string.key_delete))
+        tap(res(R.string.answer_close))
+        tap(res(R.string.key_space))
+        tap(res(R.string.voice_punctuation))
+        glyph("。")
+        tap(res(R.string.voice_punctuation))
+        glyph(res(R.string.voice_replace))
+        glyph("？")
+        device.waitForIdle()
+        onField { org.junit.Assert.assertEquals("💙 ？", it.text.toString()) }
+        tap(res(R.string.voice_punctuation))
+        glyph(res(R.string.voice_replace))
+        onField { it.setSelection(0) }
+        glyph("！")
+        device.waitForIdle()
+        onField { org.junit.Assert.assertEquals("💙 ？", it.text.toString()) }
+    }
 }

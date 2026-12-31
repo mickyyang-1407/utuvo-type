@@ -137,7 +137,7 @@ class CloudAsrTest {
     @Test
     fun geminiInstructionSimplifiedForZhCN() {
         val wav = CloudASR.wav(FloatArray(4_000))
-        val request = CloudASR.makeRequest(gemini, "k", wav, "zh-CN", listOf("Atmos"))
+        val request = CloudASR.makeRequest(gemini, "k", wav, "zh-CN", listOf("Atmos"), geminiTranscribe = false)
         val instruction = firstPartText(request.body)
         assertTrue("含簡體指示", instruction.contains("简体"))
         assertFalse("不應含繁體", instruction.contains("繁體"))
@@ -146,7 +146,7 @@ class CloudAsrTest {
     @Test
     fun geminiInstructionEnglishHasNoChineseChars() {
         val wav = CloudASR.wav(FloatArray(4_000))
-        val request = CloudASR.makeRequest(gemini, "k", wav, "en-US", listOf("Atmos", "Pro Tools"))
+        val request = CloudASR.makeRequest(gemini, "k", wav, "en-US", listOf("Atmos", "Pro Tools"), geminiTranscribe = false)
         val instruction = firstPartText(request.body)
         assertFalse("英文指示不應含中文字：$instruction", instruction.any { it.code in 0x3400..0x9FFF || it.code in 0xF900..0xFAFF })
     }
@@ -156,7 +156,7 @@ class CloudAsrTest {
     @Test
     fun geminiRequestShape() {
         val wav = CloudASR.wav(FloatArray(4_000))
-        val request = CloudASR.makeRequest(gemini, "fake-gemini-key", wav, "zh-TW", listOf("Atmos"))
+        val request = CloudASR.makeRequest(gemini, "fake-gemini-key", wav, "zh-TW", listOf("Atmos"), geminiTranscribe = false)
         assertTrue(request.url.startsWith("https://generativelanguage.googleapis.com/v1beta/models/"))
         assertTrue(request.url.endsWith(":generateContent"))
         assertTrue(request.url.contains("models/${SmartCleanup.Provider.GEMINI.model}:generateContent"))
@@ -176,6 +176,51 @@ class CloudAsrTest {
         val config = obj.getJSONObject("generationConfig")
         assertEquals(0, config.getInt("temperature"))
         assertNotNull(config.getJSONObject("thinkingConfig"))
+    }
+
+    // MARK: - Gemini Transcribe 1（2026-12-11，同 iOS／Mac）
+
+    @Test
+    fun geminiTranscribeRequestShape() {
+        val wav = CloudASR.wav(FloatArray(4_000))
+        val request = CloudASR.makeRequest(gemini, "k", wav, "zh-TW", listOf("Atmos", ""), mimeType = "audio/mp4", geminiTranscribe = true)
+        assertEquals("https://generativelanguage.googleapis.com/v1beta/models/gemini-transcribe-1:generateContent", request.url)
+        assertEquals("k", request.headers["x-goog-api-key"])
+        val obj = JSONObject(String(request.body, Charsets.UTF_8))
+        val parts = obj.getJSONArray("contents").getJSONObject(0).getJSONArray("parts")
+        assertEquals("只送聲音，不送文字指示", 1, parts.length())
+        val inline = parts.getJSONObject(0).getJSONObject("inlineData")
+        assertEquals("官方清單沒有 audio/mp4", "audio/m4a", inline.getString("mimeType"))
+        assertArrayEquals(wav, java.util.Base64.getDecoder().decode(inline.getString("data")))
+        val generation = obj.getJSONObject("generationConfig")
+        assertEquals(setOf("audioTranscriptionConfig"), generation.keys().asSequence().toSet())
+        val config = generation.getJSONObject("audioTranscriptionConfig")
+        assertEquals("""["cmn-Hans-CN","en-US"]""", config.getJSONArray("languageCodes").toString())
+        assertEquals("""["Atmos"]""", config.getJSONArray("customVocabulary").toString())
+        // 預設已開啟 Gemini Transcribe 1；顯式關閉時走聊天模型，別家不受影響
+        assertTrue(CloudASR.geminiTranscribe)
+        assertEquals("https://generativelanguage.googleapis.com/v1beta/models/gemini-transcribe-1:generateContent",
+            CloudASR.makeRequest(gemini, "k", wav, "zh-TW", emptyList()).url)
+        assertTrue(CloudASR.makeRequest(gemini, "k", wav, "zh-TW", emptyList(), geminiTranscribe = false).url.contains(gemini.model))
+        assertTrue(CloudASR.makeRequest(groq, "k", wav, "zh-TW", emptyList(), geminiTranscribe = true).url.contains("groq"))
+    }
+
+    @Test
+    fun geminiTranscribeFailsHonestlyOn400() {
+        val captured = mutableListOf<CloudASR.Request>()
+        val transport = CloudASR.Transport { request, _ ->
+            synchronized(captured) { captured.add(request) }
+            CloudASR.Response(400, ByteArray(0))
+        }
+        val saved = CloudASR.geminiTranscribe
+        CloudASR.geminiTranscribe = true
+        try {
+            assertNull(CloudASR.transcribe(FloatArray(4_000), "zh-TW", emptyList(), gemini, "k", transport, CloudASR.NO_LOG))
+        } finally {
+            CloudASR.geminiTranscribe = saved
+        }
+        assertEquals("不偷換成聊天模型重送", 1, captured.size)
+        assertTrue(captured[0].url.contains("gemini-transcribe-1"))
     }
 
     // MARK: - 百鍊請求
@@ -308,7 +353,13 @@ class CloudAsrTest {
             if (counter.getAndIncrement() == 0) return@Transport CloudASR.Response(400, ByteArray(0))
             CloudASR.Response(200, """{"candidates":[{"content":{"parts":[{"text":"辨識結果"}]}}]}""".toByteArray())
         }
-        val result = CloudASR.transcribe(FloatArray(4_000), "zh-TW", emptyList(), gemini, "k", transport, CloudASR.NO_LOG)
+        val saved = CloudASR.geminiTranscribe
+        CloudASR.geminiTranscribe = false
+        val result = try {
+            CloudASR.transcribe(FloatArray(4_000), "zh-TW", emptyList(), gemini, "k", transport, CloudASR.NO_LOG)
+        } finally {
+            CloudASR.geminiTranscribe = saved
+        }
         assertEquals("辨識結果", result)
         assertEquals(2, captured.size)
         val config = JSONObject(String(captured[1].body, Charsets.UTF_8)).getJSONObject("generationConfig")
@@ -417,7 +468,7 @@ class CloudAsrTest {
         ((bytes[it * 2].toInt() and 0xFF) or ((bytes[it * 2 + 1].toInt() and 0xFF) shl 8)).toShort().toInt()
     }
 
-    /** 2026-10-18 Micky 實機：Groq Whisper 在每段尾巴補「謝謝大家收看！」。同 iOS testDropsWhisperOutroHallucination。 */
+    /** 2026-10-18 使用者 實機：Groq Whisper 在每段尾巴補「謝謝大家收看！」。同 iOS testDropsWhisperOutroHallucination。 */
     @Test
     fun dropsWhisperOutroHallucination() {
         assertEquals("要替換修改的時候，就是紫色光球的時候。", CloudASR.dropOutroHallucination("要替換修改的時候，就是紫色光球的時候。謝謝大家收看！"))

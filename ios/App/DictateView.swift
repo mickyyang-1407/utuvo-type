@@ -1,8 +1,7 @@
 import SwiftUI
 import AVFAudio
 
-/// 聽寫主畫面（2026-09-18 重設計）：上＝品牌＋語言選單；中＝光球獨佔畫面中心（輸出卡接在下面）；
-/// 下＝使用數據卡（熱圖＋彙總數字）。整頁撐滿螢幕高度，不再全擠在上半部。
+/// 聽寫狀態留在分欄外，開合、旋轉或改變視窗大小時沿用同一段聽寫。
 struct DictateView: View {
     @StateObject private var model = DictationModel()
     @ObservedObject private var voiceHost = KeyboardVoiceHost.shared
@@ -12,49 +11,64 @@ struct DictateView: View {
     @State private var translating = false
     @State private var translatedText: String?
     @State private var copied = false
+    @State private var showingStats = false
+    @State private var documentHeight: CGFloat = 0
+    @State private var spread = SpreadMetrics()
+    @ScaledMetric(relativeTo: .body) private var minPage = SpreadMetrics.minPage
     @State private var daily: [DailyUsage] = []
     @AppStorage("utuvo.type.ios.keyboardGuideDismissed") private var keyboardGuideDismissed = false
     @State private var showingGuide = false
     @State private var showingKeyboardPractice = false
     @State private var practiceText = ""
-    /// 設定引導卡的即時狀態（鍵盤加了沒、完整取用、麥克風）；卡片顯示時每秒重讀（對齊 Hex 的 setup card）。
+    /// 引導卡在前景顯示時，每秒更新鍵盤、完整取用和麥克風狀態。
     @State private var setup = KeyboardSetupStatus.current()
-    @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.horizontalSizeClass) private var sizeClass
+    private let previewShowGuide: Bool?
 
-    /// 寬版（iPad 橫向、夠寬的台前調度視窗）：左邊光球舞台、右邊引導＋使用數據。
-    /// 直向 iPad 維持單欄（光球在畫面中心、數據在下），只是整欄收窄置中。
-    private static let wideMinWidth: CGFloat = 900
-    /// 單欄在 iPad 上的最大寬度：再寬，輸出卡與按鈕就會拉成一長條。
-    private static let columnMaxWidth: CGFloat = 640
-    /// 寬版右欄寬度（引導卡與使用數據卡疊在這一欄）。
-    private static let sideColumnWidth: CGFloat = 420
+    init(previewShowGuide: Bool? = nil) {
+        self.previewShowGuide = previewShowGuide
+    }
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dailyUsageStore) private var dailyUsageStore
+    @ScaledMetric(relativeTo: .caption) private var stepBadgeMetric: CGFloat = 20
+    @Namespace private var flowerMotion
+    #if DEBUG
+    @State private var previewListening = UserDefaults.standard.bool(forKey: "utuvo.type.ios.orbDemo")
+    @State private var previewStarted = Date()
+    #endif
+
+    private var listening: Bool {
+        #if DEBUG
+        if previewListening { return true }
+        #endif
+        return model.isRecording
+    }
+
+    private var hasDocument: Bool {
+        !model.finalText.isEmpty || !model.liveTranscript.isEmpty || translatedText != nil
+            || model.errorMessage != nil || model.isRewriting || model.isCorrecting
+    }
 
     var body: some View {
         NavigationStack {
             ZStack {
                 Aurora.Backdrop()
                 GeometryReader { proxy in
-                    let wide = proxy.size.width >= Self.wideMinWidth && proxy.size.width > proxy.size.height
-                    ScrollView {
-                        Group {
-                            if wide {
-                                wideLayout
-                            } else {
-                                compactLayout
-                            }
-                        }
-                        .padding(.horizontal, sizeClass == .regular ? 32 : 20)
-                        .padding(.top, 8)
-                        // iPhone：iOS 26 的 TabView 是浮動的，內容會滑到下面板底下；
-                        // 頁尾的用量條要留出面板高度，不然最後一列永遠被蓋掉。
-                        // iPad 的分頁列在上方，底下只要一般留白。
-                        .padding(.bottom, sizeClass == .regular ? 28 : 64)
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: proxy.size.height)
+                    let layout = DictationLayout(width: proxy.size.width)
+                    if listening || (hasDocument && (layout.split || Self.isPad)) {
+                        focusedLayout(layout)
+                    } else {
+                        home(layout, height: proxy.size.height)
                     }
-                    .scrollBounceBehavior(.basedOnSize)
                 }
+                .readingSpread($spread, tall: true)
+            }
+            .animation(reduceMotion ? nil : .smooth(duration: 0.34), value: listening)
+            .sensoryFeedback(trigger: model.isRecording) { _, recording in
+                guard UIFeedback.enabled else { return nil }
+                return recording ? .impact(weight: .medium) : .impact(flexibility: .rigid)
             }
             // iPhone：品牌列在內容裡、導覽列藏起來。
             // iPad：iPadOS 26 起視窗左上角有紅黃綠視窗鈕，會蓋在內容的左上角——品牌與語言選單改放系統工具列，
@@ -88,14 +102,16 @@ struct DictateView: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { setup = KeyboardSetupStatus.current() }
             }
-            .task(id: showsKeyboardGuide) {
-                // 使用者照著卡片去系統設定開鍵盤、回來時就看得到打勾；設定好了就不再輪詢。
-                while showsKeyboardGuide && !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(1))
+            .task(id: shouldCheckKeyboardSetup) {
+                // 離開前景就停止。從設定回來時，上面的onChange會先更新一次。
+                while shouldCheckKeyboardSetup && !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                    guard !Task.isCancelled else { return }
                     setup = KeyboardSetupStatus.current()
                 }
             }
             .onChange(of: model.finalText) { _, text in
+                showingStats = false
                 reloadUsage()
                 if autoCopy.shouldCopy(output: text) {
                     UIPasteboard.general.string = text
@@ -104,7 +120,11 @@ struct DictateView: View {
                 }
             }
             .onChange(of: model.isRecording) { _, recording in
-                if recording { autoCopy.recordingStarted() }
+                if recording {
+                    showingStats = false
+                    translatedText = nil
+                    autoCopy.recordingStarted()
+                }
             }
             // 動作按鈕／Siri／捷徑：沒在錄就開始（講完自動複製），在錄就停。冷啟動時畫面出現才消化。
             .onChange(of: systemRequests.requestCount, initial: true) { _, _ in
@@ -133,83 +153,349 @@ struct DictateView: View {
     }
 
     /// 三項都好了才收起來（以前只看「鍵盤出現過」：沒開完整取用、沒給麥克風的人卡片也會消失）。
-    private var showsKeyboardGuide: Bool { !setup.isComplete && !keyboardGuideDismissed }
+    private var showsKeyboardGuide: Bool {
+        if let previewShowGuide { return previewShowGuide }
+        return !setup.isComplete && !keyboardGuideDismissed
+    }
+    private var shouldCheckKeyboardSetup: Bool { scenePhase == .active && showsKeyboardGuide }
     private static let isPad = UIDevice.current.userInterfaceIdiom == .pad
 
-    /// iPhone 與直向 iPad：上＝品牌、中＝光球、下＝使用數據；iPad 上整欄收窄置中。
-    private var compactLayout: some View {
-        VStack(spacing: 18) {
+    @ViewBuilder
+    private func home(_ layout: DictationLayout, height: CGFloat) -> some View {
+        if let level = spread.level {
+            // 半開直放時兩區分別捲動，教學連結和說話鍵都能離開摺線。
+            VStack(spacing: 0) {
+                centeredPane {
+                    if !Self.isPad { header }
+                    micButton(size: min(198, layout.width * 0.5))
+                    routeBadge
+                    transcriptSection
+                    outputSection
+                }
+                .frame(height: max(0, level.lowerBound - 8))
+                Color.clear.frame(height: level.upperBound - level.lowerBound + 16)
+                overview
+            }
+            .padding(.horizontal, 20)
+            .frame(height: height)
+        } else {
+            // 收展時沿用同一個捲動區。字太大而無法分成兩欄時，SpreadStack選摺線較寬的一側。
+            ScrollView {
+                if layout.split && spread.fold == nil {
+                    wideLayout(layout).frame(height: height)
+                } else if layout.split, let pages = spread.pages(minPage: minPage) {
+                    hingeWideLayout(layout, pages: pages, height: height)
+                } else {
+                    SpreadStack(margin: 0, widest: .infinity) {
+                        let side = spread.besideFold
+                        compactLayout(width: max(0, layout.width - side.leading - side.trailing - 40))
+                            .padding(.horizontal, 20)
+                            .padding(.top, 8)
+                            .padding(.bottom, Self.isPad ? 28 : 64)
+                            .frame(maxWidth: .infinity, minHeight: height)
+                    }
+                }
+            }
+            .keepsPlace()
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    private func compactLayout(width: CGFloat) -> some View {
+        let accessible = dynamicTypeSize.isAccessibilitySize
+        return VStack(spacing: accessible ? 14 : 18) {
             if !Self.isPad {
                 header
             }
-            if showsKeyboardGuide {
+            if !accessible && showsKeyboardGuide {
                 keyboardGuideCard
             }
-            Spacer(minLength: 8)
-            micButton(size: Self.isPad ? 400 : 320)
+            Spacer(minLength: accessible ? 4 : 8)
+            micButton(size: min(width * (accessible ? 0.56 : 0.68),
+                                Self.isPad ? 236 : (accessible ? 168 : 198)))
             routeBadge
             transcriptSection
             outputSection
-            Spacer(minLength: 8)
+            if accessible && showsKeyboardGuide {
+                keyboardGuideCard
+            }
+            Spacer(minLength: accessible ? 4 : 8)
             UsageStatsView(daily: daily, summary: usageSummary, solidCard: Self.isPad)
         }
-        .frame(maxWidth: Self.columnMaxWidth)
     }
 
-    /// iPad 橫向：品牌與語言在上方工具列；左＝光球舞台（輸出卡接在下面），右＝鍵盤引導＋使用數據。
-    private var wideLayout: some View {
-        HStack(alignment: .center, spacing: 40) {
-            VStack(spacing: 18) {
-                Spacer(minLength: 0)
-                micButton(size: 420)
-                routeBadge
-                transcriptSection
-                outputSection
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: 580)
-            .frame(maxWidth: .infinity)
-
-            VStack(spacing: 18) {
-                if showsKeyboardGuide {
-                    keyboardGuideCard
+    @ViewBuilder
+    private var wideHeader: some View {
+        if !Self.isPad {
+            // 大字放不下時留圖示和語言選單，名稱不可以被推出畫面、選單不可以跑到狀態列底下。
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    toolbarBrand
+                    Spacer()
+                    languageMenu(inToolbar: false)
                 }
-                UsageStatsView(daily: daily, summary: usageSummary, solidCard: Self.isPad)
+                HStack {
+                    Image("BrandMark")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 44, height: 44)
+                        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        .accessibilityLabel("UTUVO Type")
+                    Spacer(minLength: 8)
+                    languageMenu(inToolbar: false)
+                }
             }
-            .frame(width: Self.sideColumnWidth)
         }
-        .frame(maxWidth: 1180, maxHeight: .infinity)
+    }
+
+    private var overview: some View {
+        centeredPane {
+            if showsKeyboardGuide { keyboardGuideCard }
+            UsageStatsView(daily: daily, summary: usageSummary, solidCard: true)
+        }
+    }
+
+    /// 半開橫放：兩欄各自留在摺線的左右兩側，標題與語言選單也分開靠邊。
+    private func hingeWideLayout(_ layout: DictationLayout,
+                                 pages: (leading: ClosedRange<CGFloat>, trailing: ClosedRange<CGFloat>),
+                                 height: CGFloat) -> some View {
+        let leading = pages.leading, trailing = pages.trailing
+        let leadW = leading.upperBound - leading.lowerBound
+        let trailW = trailing.upperBound - trailing.lowerBound
+        let gapW = trailing.lowerBound - leading.upperBound
+        let rightPad = max(0, spread.width - trailing.upperBound)
+        return VStack(spacing: 12) {
+            HStack(spacing: 0) {
+                toolbarBrand
+                    .frame(width: leadW, alignment: .leading)
+                Color.clear.frame(width: gapW, height: 1)
+                languageMenu(inToolbar: false)
+                    .frame(width: trailW, alignment: .trailing)
+            }
+            .padding(.leading, leading.lowerBound)
+            .padding(.trailing, rightPad)
+            HStack(alignment: .top, spacing: 0) {
+                centeredPane {
+                    micButton(size: min(260, leadW * 0.8))
+                }
+                .frame(width: leadW)
+                .accessibilityIdentifier("dictationControls")
+                Color.clear.frame(width: gapW)
+                overview
+                    .frame(width: trailW)
+            }
+            .padding(.leading, leading.lowerBound)
+            .padding(.trailing, rightPad)
+            .frame(maxHeight: .infinity, alignment: .top)
+        }
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .top)
+        .frame(height: height, alignment: .top)
+    }
+
+    private func wideLayout(_ layout: DictationLayout) -> some View {
+        VStack(spacing: 12) {
+            wideHeader
+            HStack(spacing: layout.gap) {
+                centeredPane {
+                    micButton(size: min(260, layout.controlsWidth * 0.8))
+                }
+                .frame(width: layout.controlsWidth)
+                .accessibilityIdentifier("dictationControls")
+                overview
+            }
+        }
+        .frame(width: layout.contentWidth)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// 開始聽寫後，錄音控制固定在捲動區外。留在同一個頁面，開合與縮放不會觸發定稿。
+    private func focusedLayout(_ layout: DictationLayout) -> some View {
+        VStack(spacing: 12) {
+            wideHeader
+            if listening {
+                recordingDocument
+            } else {
+                documentPane
+            }
+            micButton(size: listening ? 76 : 60, docked: true)
+        }
+        .frame(width: min(layout.contentWidth, 820))
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var liveText: String {
+        #if DEBUG
+        if previewListening { return model.finalText }
+        #endif
+        return model.liveTranscript
+    }
+
+    private var recordingTitle: some View {
+        Label(model.intent.isEdit ? String(localized: "你的指示") : String(localized: "逐字稿"),
+              systemImage: "waveform")
+            .font(.headline)
+            .foregroundStyle(Aurora.royalBlue)
+    }
+
+    private var recordingDocument: some View {
+        let accessible = dynamicTypeSize.isAccessibilitySize
+        return VStack(alignment: .leading, spacing: 16) {
+            if !accessible {
+                HStack {
+                    recordingTitle
+                    Spacer()
+                    routeBadge
+                }
+            }
+            ScrollViewReader { reader in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        // 大字時標題和「音訊送到哪裡」跟著內容捲動，才不會擠成刪節號。
+                        if accessible {
+                            recordingTitle
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.5)
+                            routeBadge
+                                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                        }
+                        if case let .edit(original) = model.intent {
+                            Text(original)
+                                .font(.body)
+                                .foregroundStyle(.secondary)
+                            Divider()
+                        }
+                        Text(liveText.isEmpty ? String(localized: "正在聆聽…") : liveText)
+                            .font(.title2)
+                            .lineSpacing(7)
+                            .foregroundStyle(liveText.isEmpty ? Color.secondary : .primary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("liveDictationText")
+                        Color.clear.frame(height: 1).id("latestSpeech")
+                    }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .defaultScrollAnchor(.bottom, for: .initialOffset)
+                .defaultScrollAnchor(.bottom, for: .sizeChanges)
+                // 螢幕開合、旋轉或拉動視窗後，最後一句可能已重新換行。
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in
+                    reader.scrollTo("latestSpeech", anchor: .bottom)
+                }
+                .onChange(of: liveText) { _, _ in
+                    reader.scrollTo("latestSpeech", anchor: .bottom)
+                }
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .padding(22)
+        .background(Aurora.cardFill(scheme), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private var documentPane: some View {
+        GeometryReader { pane in
+            let pinActions = pane.size.height >= 400 && !dynamicTypeSize.isAccessibilitySize
+            VStack(spacing: 14) {
+                Picker("聽寫", selection: $showingStats) {
+                    Text("聽寫").tag(false)
+                    Text("使用數據").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 420)
+                if showingStats {
+                    overview
+                } else {
+                    ScrollView {
+                        VStack(spacing: 16) {
+                            routeBadge
+                            transcriptSection
+                            if !pinActions { outputSection }
+                        }
+                        .padding(.vertical, 2)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { documentHeight = $0 }
+                    }
+                    .frame(maxHeight: documentHeight > 0 ? ceil(documentHeight) : .infinity)
+                    .scrollBounceBehavior(.basedOnSize)
+                    .accessibilityIdentifier("dictationDocument")
+                    if pinActions { outputSection }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    private func centeredPane<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        let items = content()
+        return GeometryReader { pane in
+            ScrollView {
+                VStack(spacing: 18) { items }
+                    .padding(.vertical, 10)
+                    .padding(.horizontal, 4)
+                    .frame(maxWidth: .infinity, minHeight: pane.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
     }
 
     /// 讀每日計數：檔案 IO 在背景序列佇列，完成後回主執行緒更新畫面。
     private func reloadUsage() {
+        let store = dailyUsageStore
         StorageIO.queue.async {
-            let all = DailyUsageStore.shared.load()
+            let all = store.load()
             DispatchQueue.main.async { daily = all }
         }
     }
 
     // MARK: - Header / insights
+    @ViewBuilder
     private var header: some View {
-        HStack(spacing: 14) {
-            Image("BrandMark")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 64, height: 64)
-                .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-                .shadow(color: Aurora.orange.opacity(0.25), radius: 12, y: 6)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("UTUVO Type")
-                    .font(.title2.weight(.bold))
-                Text("你只需要說話")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    Image("BrandMark")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 44, height: 44)
+                        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        .shadow(color: Aurora.royalBlue.opacity(0.25), radius: 8, y: 4)
+                        .accessibilityHidden(true)
+                    Spacer(minLength: 8)
+                    languageMenu(inToolbar: false)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("UTUVO Type")
+                        .font(.title2.weight(.bold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("你只需要說話")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Spacer(minLength: 8)
-            languageMenu(inToolbar: false)
+            .padding(.top, 4)
+        } else {
+            HStack(spacing: 14) {
+                Image("BrandMark")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 64, height: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    .shadow(color: Aurora.royalBlue.opacity(0.25), radius: 12, y: 6)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("UTUVO Type")
+                        .font(.title2.weight(.bold))
+                    Text("你只需要說話")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                languageMenu(inToolbar: false)
+            }
+            .padding(.top, 6)
         }
-        .padding(.top, 6)
     }
 
     /// iPad 工具列左側：小品牌圖示＋名稱（取代 iPhone 內容裡的大品牌列）。
@@ -241,15 +527,32 @@ struct DictateView: View {
     /// 鍵盤還沒在任何 app 裡出現過＝很可能還沒啟用；教三步驟並直接開系統設定。
     private var keyboardGuideCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: "keyboard.badge.ellipsis")
-                    .foregroundStyle(Aurora.orange)
-                Text("在任何 app 裡用說的打字")
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
-                Button("略過") { TapPulse.shared.fire(); keyboardGuideDismissed = true }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "keyboard.badge.ellipsis")
+                            .foregroundStyle(Aurora.royalBlue)
+                        Spacer(minLength: 8)
+                        Button("略過") { TapPulse.shared.fire(); keyboardGuideDismissed = true }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                    Text("在任何 app 裡用說的打字")
+                        .font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                HStack(spacing: 8) {
+                    Image(systemName: "keyboard.badge.ellipsis")
+                        .foregroundStyle(Aurora.royalBlue)
+                    Text("在任何 app 裡用說的打字")
+                        .font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Button("略過") { TapPulse.shared.fire(); keyboardGuideDismissed = true }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             guideStep(1, String(localized: "點下面「打開設定」→ 鍵盤 → 打開「UTUVO Type」（或由設定 → 一般 → 鍵盤加入）"), done: setup.keyboardAdded)
             guideStep(2, String(localized: "打開「允許完整取用」（讓鍵盤與主 App 配合錄音）"), done: setup.fullAccess)
@@ -267,7 +570,7 @@ struct DictateView: View {
                             }
                         }
                         .font(.footnote.weight(.semibold))
-                        .tint(Aurora.orange)
+                        .tint(Aurora.royalBlue)
                     }
                 }
             }
@@ -296,7 +599,7 @@ struct DictateView: View {
             }
             Button("第一次會跳到 UTUVO Type 開麥克風？看完整教學") { TapPulse.shared.fire(); showingGuide = true }
                 .font(.footnote.weight(.medium))
-                .tint(Aurora.orange)
+                .tint(Aurora.royalBlue)
         }
         .auroraCard()
     }
@@ -305,7 +608,7 @@ struct DictateView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("點下面的輸入框，按住 🌐 選 UTUVO Type。點光球開始說，說完再點一次。")
+                    Text("點下面的輸入框，按住 🌐 選 UTUVO Type。點錄音鍵開始說，說完再點一次。")
                     Text("用鍵盤右上角顯示的語言說一句。可以點語言標籤切換，整理好的文字會直接出現在這裡。")
                         .foregroundStyle(.secondary)
                     TextField("在這裡練習聽寫", text: $practiceText, axis: .vertical)
@@ -347,16 +650,23 @@ struct DictateView: View {
 
     /// 完成的步驟換成綠色打勾（使用者從系統設定回來就看得到哪一步好了）。
     private func stepBadge(_ n: Int, done: Bool) -> some View {
-        ZStack {
-            Circle().fill(done ? Color.green : Aurora.orange)
+        let size = min(max(stepBadgeMetric, 20), 28)
+        return ZStack {
+            Circle().fill(done ? Color.green : Aurora.royalBlue)
             if done {
-                Image(systemName: "checkmark").font(.caption2.weight(.bold))
+                Image(systemName: "checkmark")
+                    .font(.caption2.weight(.bold))
+                    .minimumScaleFactor(0.5)
             } else {
-                Text("\(n)").font(.caption.weight(.bold))
+                Text("\(n)")
+                    .font(.caption.weight(.bold))
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
             }
         }
         .foregroundStyle(.white)
-        .frame(width: 20, height: 20)
+        .frame(width: size, height: size)
+        .fixedSize()
         .accessibilityHidden(true)
     }
 
@@ -374,16 +684,19 @@ struct DictateView: View {
             HStack(spacing: 5) {
                 Image(systemName: "globe")
                 Text(model.language.shortLabel)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                 Image(systemName: "chevron.down")
                     .font(.caption2.weight(.bold))
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.primary)
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, inToolbar ? 4 : 12)
             .padding(.vertical, inToolbar ? 0 : 8)
             .background(inToolbar ? AnyShapeStyle(.clear) : AnyShapeStyle(.thinMaterial), in: Capsule())
         }
-        .disabled(model.isRecording)
+        .disabled(listening)
         .feedbackOnChange(of: model.language)
         .accessibilityLabel("聽寫語言：\(model.language.localizedName(zh: true))")
     }
@@ -394,55 +707,77 @@ struct DictateView: View {
         if let route = model.route {
             Label(route.badgeText, systemImage: route.isPrivate ? "lock.fill" : "cloud.fill")
                 .font(.caption)
-                .foregroundStyle(route.isPrivate ? Aurora.mint : Aurora.orange)
+                .foregroundStyle(route.isPrivate ? Aurora.mint : Aurora.royalBlue)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background(Capsule().fill((route.isPrivate ? Aurora.mint : Aurora.orange).opacity(0.14)))
+                .background(Capsule().fill((route.isPrivate ? Aurora.mint : Aurora.royalBlue).opacity(0.14)))
         }
     }
 
-    /// 光球取代麥克風：點一下開始／停止；講話時跟著音量動，改寫時轉薰衣草。
-    private func micButton(size: CGFloat) -> some View {
-        VStack(spacing: 4) {
-            Button {
-                model.toggle()
-                if model.isRecording { translatedText = nil }
-            } label: {
-                LiveOrb(phase: orbPhase, editPalette: model.intent.isEdit, sphereFraction: 0.58, level: { [model] in model.liveLevel() })
-                    .frame(width: size, height: size)
-                    .contentShape(Circle().inset(by: size * 0.2))
-            }
-            .buttonStyle(OrbPressStyle())
-            .disabled(model.isRewriting)
-            // 光球開始／停止也跟著「介面震動」開關（0.2.8 前沒看開關，關了照樣震——review 10-10 抓到）。
-            .sensoryFeedback(trigger: model.isRecording) { _, recording in
-                guard UIFeedback.enabled else { return nil }
-                return recording ? .impact(weight: .medium) : .impact(flexibility: .rigid)
-            }
-            .accessibilityLabel(model.isRecording ? String(localized: "停止") : String(localized: "開始聽寫"))
-            .padding(.vertical, -size * 0.1375) // 光暈留白不佔版面（320 pt 時是 44）
-            Text(micHint)
-                .font(.footnote)
-                .foregroundStyle(model.intent.isEdit ? Aurora.violet : Color.secondary)
-                .animation(.default, value: micHint)
-        }
-    }
-
-    private var orbPhase: OrbView.Phase {
+    private func toggleMic() {
         #if DEBUG
-        // 截圖／錄影：`-utuvo.type.ios.orbDemo YES` 擺出聆聽姿態（搭配合成音量）。
-        if UserDefaults.standard.bool(forKey: "utuvo.type.ios.orbDemo") { return .listening }
+        if UserDefaults.standard.bool(forKey: "utuvo.type.ios.orbDemo") {
+            previewListening.toggle()
+            if previewListening { previewStarted = Date() }
+            return
+        }
         #endif
-        if model.isRecording { return .listening }
-        if model.isRewriting || model.isCorrecting { return .processing }
-        if model.errorMessage != nil { return .error }
-        return .idle
+        model.toggle()
+    }
+
+    private var startTime: Date? {
+        #if DEBUG
+        if previewListening { return previewStarted }
+        #endif
+        return model.recordingStartedAt
+    }
+
+    private func micButton(size: CGFloat, docked: Bool = false) -> some View {
+        Button(action: toggleMic) {
+            VStack(spacing: 2) {
+                LiveBloom(listening: listening, editing: model.intent.isEdit, level: { [model] in model.liveLevel() })
+                    .matchedGeometryEffect(id: "mic", in: flowerMotion)
+                    .frame(width: size, height: size)
+                if listening {
+                    let row = dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))
+                    row {
+                        HStack(spacing: 8) {
+                            Image(systemName: "stop.fill")
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                            if let startTime {
+                                Text(startTime, style: .timer).monospacedDigit().fixedSize()
+                            }
+                        }
+                        Text(micHint)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                } else {
+                    Text(micHint)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(model.intent.isEdit ? Aurora.violet : Color.secondary)
+                }
+            }
+            .frame(minWidth: docked ? 160 : 44, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(BloomPressStyle())
+        .disabled(model.isRewriting || model.isCorrecting)
+        .accessibilityLabel(listening ? String(localized: "停止") : String(localized: "開始聽寫"))
+        .accessibilityValue(listening ? String(localized: "錄音中") : micHint)
+        .accessibilityIdentifier("dictationBloom")
     }
 
     /// 跟鍵盤同一套文案（KeyboardMode 的 idle／recording hint），主 app 與鍵盤講同一種話。
     private var micHint: String {
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "utuvo.type.ios.orbDemo") { return KeyboardMode.dictate.recordingHint }
+        if previewListening { return KeyboardMode.dictate.recordingHint }
         #endif
         if model.isRewriting { return String(localized: "改寫中…（\(OnDeviceAssistant.currentEngine().badge)）") }
         if model.isCorrecting { return String(localized: "整理中…") }
@@ -456,7 +791,7 @@ struct DictateView: View {
 
     @ViewBuilder
     private var transcriptSection: some View {
-        if !model.liveTranscript.isEmpty {
+        if !model.liveTranscript.isEmpty && model.liveTranscript != model.finalText {
             card(title: model.intent.isEdit ? String(localized: "你的指示") : String(localized: "逐字稿"), text: model.liveTranscript, secondary: true)
         }
         if !model.finalText.isEmpty {
@@ -468,7 +803,7 @@ struct DictateView: View {
         if let error = model.errorMessage {
             Label(error, systemImage: "exclamationmark.triangle.fill")
                 .font(.footnote)
-                .foregroundStyle(Aurora.orange)
+                .foregroundStyle(Aurora.royalBlue)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 4)
         }
@@ -489,7 +824,7 @@ struct DictateView: View {
                             .frame(maxWidth: .infinity)
                     }
                     .auroraProminentButton()
-                    .tint(Aurora.orange)
+                    .tint(Aurora.royalBlue)
                     .disabled(model.isRecording || model.isRewriting || engineUnavailable)
                     .accessibilityIdentifier("speakToEdit")
 
@@ -565,7 +900,7 @@ struct DictateView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(Aurora.orange)
+                .foregroundStyle(Aurora.royalBlue)
             Text(text)
                 .font(.body)
                 .foregroundStyle(secondary ? Color.secondary : Color.primary)
@@ -601,5 +936,16 @@ struct KeyboardSetupStatus: Equatable {
     static func keyboardAdded(enabledKeyboards: [String]?, seen: Bool, fullAccess: Bool) -> Bool {
         if let enabledKeyboards { return enabledKeyboards.contains(keyboardBundleID) }
         return seen || fullAccess
+    }
+}
+
+private struct DailyUsageStoreEnvironmentKey: EnvironmentKey {
+    static let defaultValue: DailyUsageStore = .shared
+}
+
+extension EnvironmentValues {
+    var dailyUsageStore: DailyUsageStore {
+        get { self[DailyUsageStoreEnvironmentKey.self] }
+        set { self[DailyUsageStoreEnvironmentKey.self] = newValue }
     }
 }

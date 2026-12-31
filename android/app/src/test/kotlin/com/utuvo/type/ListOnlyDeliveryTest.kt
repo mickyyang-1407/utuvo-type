@@ -13,6 +13,12 @@ class ListOnlyDeliveryTest {
         assertEquals(source, SmartCleanup.listForDelivery(source, true, false))
         assertEquals("一般句子。", SmartCleanup.listForDelivery("一般句子。", true, true))
     }
+    @Test fun spokenListRespectsOptOut() {
+        val input = "今天有三件事，開會、回信、訂票。"
+        assertEquals("今天有三件事：\n1. 開會\n2. 回信\n3. 訂票。", SmartCleanup.listForDelivery(input, true, true))
+        assertEquals(input, SmartCleanup.listForDelivery(input, true, false))
+        assertEquals(input, SmartCleanup.listForDelivery(input, false, true))
+    }
     @Test fun searchFieldsKeepTheirExistingSingleLineRule() {
         val list = SmartCleanup.listForDelivery("帶 1.耳機 2.腳架", true, true)
         assertTrue(list.contains('\n'))

@@ -85,7 +85,7 @@ class UsagePanel(private val a: Activity) {
         if (minutes < 1.0) a.getString(R.string.usage_seconds_short, (minutes * 60).roundToLong().coerceAtLeast(0))
         else a.getString(R.string.usage_minutes, minutes.roundToLong())
 
-    companion object { const val WEEKS = 26; private const val ACCENT = 0xFFE8620C.toInt() }
+    companion object { const val WEEKS = 26 }
 
     /** 活動熱圖：欄＝週、列＝星期日～六（本機時區），5 階顏色跟著日／夜走。 */
     class HeatmapView(context: Activity) : View(context) {
@@ -122,19 +122,19 @@ class UsagePanel(private val a: Activity) {
         }
 
         /**
-         * 空格＝前景文字色 8%，有活動的 4 階＝品牌橘 ACCENT 的 30% / 55% / 80% / 100%。
-         * 2026-10-13 修補：以前寫死淺色，深色模式整張刺眼；accent 用 App 現有的品牌橘，不新增顏色。
+         * 空格＝前景文字色 8%，有活動的 4 階＝寶藍色 ACCENT 的 30% / 55% / 80% / 100%。
+         * 2026-10-13 修補：以前寫死淺色，深色模式整張刺眼；accent 用 App 現有的寶藍色，不新增顏色。
          * 文字色用 resolve() 拿，跟隨目前的日／夜設定。
          */
         private fun emptyColor(): Int = withAlpha(foregroundColor(), 0.10f)
 
         private fun stepColors(): IntArray =
-            floatArrayOf(0.30f, 0.55f, 0.80f, 1.0f).map { withAlpha(ACCENT, it) }.toIntArray()
+            floatArrayOf(0.30f, 0.55f, 0.80f, 1.0f).map { withAlpha(context.getColor(R.color.royal_blue), it) }.toIntArray()
 
         // textColorPrimary 通常是 ColorStateList 資源；typed.data 會是資源 id 不是顏色，要用 obtainStyledAttributes 取真正的色值。
         private fun foregroundColor(): Int {
             val arr = context.theme.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary))
-            return try { arr.getColor(0, 0xFF1C1C1E.toInt()) } finally { arr.recycle() }
+            return try { arr.getColor(0, 0xFF0B1732.toInt()) } finally { arr.recycle() }
         }
 
         private fun withAlpha(color: Int, fraction: Float): Int {

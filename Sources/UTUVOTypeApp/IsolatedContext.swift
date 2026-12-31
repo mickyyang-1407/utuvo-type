@@ -41,6 +41,22 @@ struct IsolatedContext {
 
     static func preview() throws -> IsolatedContext { try make() }
 
+    #if DEBUG
+    /// 子程序只能加入測試擁有的資料夾與同名suite。建立與清理由父程序負責。
+    static func joiningTestRoot(_ root: URL, defaults: UserDefaults) throws -> IsolatedContext {
+        let token = try String(contentsOf: root.appendingPathComponent(".owner"), encoding: .utf8)
+        let name = "com.utuvo.type.isolated.\(token)"
+        guard UUID(uuidString: token) != nil, root.lastPathComponent == "utuvo-type-isolated-\(token)",
+              defaults.string(forKey: isolationMarkerKey) == name else { throw CocoaError(.fileReadCorruptFile) }
+        let support = root.appendingPathComponent("ApplicationSupport", isDirectory: true)
+        return IsolatedContext(userDefaults: defaults, applicationSupportDirectory: support,
+            recordingsDirectory: support.appendingPathComponent("Recordings", isDirectory: true),
+            logDirectory: root.appendingPathComponent("Logs", isDirectory: true), suiteName: name,
+            cleanupProvidersFolder: root.appendingPathComponent("Cleanup", isDirectory: true),
+            ownedRoot: root, ownershipToken: token)
+    }
+    #endif
+
     func tearDown() {
         userDefaults.removePersistentDomain(forName: suiteName)
         guard ownedRoot.lastPathComponent == "utuvo-type-isolated-\(ownershipToken)",

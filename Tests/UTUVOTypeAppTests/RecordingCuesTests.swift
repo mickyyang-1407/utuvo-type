@@ -34,7 +34,7 @@ final class RecordingCuesTests: XCTestCase {
 
     func testToneDelayFollowsTypelessRules() {
         XCTAssertEqual(RecordingCues.toneDelayMs(outputIsBluetooth: true, outputIsAlsoInput: true, outputName: "Headset"), 1_200)
-        XCTAssertEqual(RecordingCues.toneDelayMs(outputIsBluetooth: true, outputIsAlsoInput: false, outputName: "Micky 的 AirPods Pro"), 300)
+        XCTAssertEqual(RecordingCues.toneDelayMs(outputIsBluetooth: true, outputIsAlsoInput: false, outputName: "Micki 的 AirPods Pro"), 300)
         XCTAssertEqual(RecordingCues.toneDelayMs(outputIsBluetooth: true, outputIsAlsoInput: false, outputName: "Speaker"), 0)
         XCTAssertEqual(RecordingCues.toneDelayMs(outputIsBluetooth: false, outputIsAlsoInput: false, outputName: "MacBook Pro 喇叭"), 0)
     }

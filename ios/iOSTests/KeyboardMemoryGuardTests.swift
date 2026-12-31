@@ -101,3 +101,25 @@ final class KeyboardMemoryGuardTests: XCTestCase {
         XCTAssertEqual(firstLoad, secondLoad)
     }
 }
+
+extension KeyboardMemoryGuardTests {
+    func testRepeatedPressureCoalescesOnlyLogWrites() {
+        var gate = KeyboardMemoryGuard.EventLimiter()
+        XCTAssertTrue(gate.shouldRecord(reason: "warning", now: 1))
+        for n in 1...8 { XCTAssertFalse(gate.shouldRecord(reason: "warning", now: 1+Double(n)/10)) }
+        XCTAssertTrue(gate.shouldRecord(reason: "warning", now: 3))
+        XCTAssertTrue(gate.shouldRecord(reason: "hidden", now: 3.1))
+    }
+
+    func testTablesReleaseAndReloadWithSameText() {
+        let fixer = TraditionalFixer.shared
+        let sample = "这一次我想检查文字和标点"
+        let expected = fixer.fix(sample)
+        XCTAssertNotEqual(expected, sample)
+        for _ in 0..<3 {
+            XCTAssertTrue(fixer.releaseCachedTables())
+            XCTAssertFalse(fixer.releaseCachedTables())
+            XCTAssertEqual(fixer.fix(sample),expected)
+        }
+    }
+}

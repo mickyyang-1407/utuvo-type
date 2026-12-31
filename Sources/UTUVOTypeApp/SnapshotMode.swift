@@ -142,11 +142,11 @@ private struct SnapshotBackdrop: View {
         ZStack {
             LinearGradient(
                 colors: AppBrand.isDark
-                    ? [Color(red: 0.09, green: 0.08, blue: 0.14), Color(red: 0.16, green: 0.10, blue: 0.12)]
-                    : [Color(red: 0.93, green: 0.90, blue: 1.0), Color(red: 1.0, green: 0.90, blue: 0.80)],
+                    ? [Color(red: 0.09, green: 0.08, blue: 0.14), Color(red: 0.06, green: 0.12, blue: 0.29)]
+                    : [Color(red: 0.93, green: 0.90, blue: 1.0), Color(red: 0.75, green: 0.87, blue: 1.0)],
                 startPoint: .topLeading, endPoint: .bottomTrailing
             )
-            Circle().fill(AppBrand.amber.opacity(0.55)).frame(width: 900).blur(radius: 140).offset(x: -500, y: -300)
+            Circle().fill(AppBrand.skyBlue.opacity(0.55)).frame(width: 900).blur(radius: 140).offset(x: -500, y: -300)
             Circle().fill(AppBrand.lavender.opacity(0.55)).frame(width: 800).blur(radius: 140).offset(x: 500, y: -100)
             Circle().fill(AppBrand.accent.opacity(0.35)).frame(width: 700).blur(radius: 140).offset(x: 300, y: 420)
             Circle().fill(Color(red: 0.55, green: 0.80, blue: 1.0).opacity(0.45)).frame(width: 700).blur(radius: 140).offset(x: -400, y: 400)

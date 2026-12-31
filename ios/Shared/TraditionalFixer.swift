@@ -76,6 +76,15 @@ final class TraditionalFixer: @unchecked Sendable {
         return current
     }
 
+    // Readers retain their immutable copy until the current conversion finishes.
+    @discardableResult
+    func releaseCachedTables() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        let hadTables = loaded != nil
+        loaded = nil
+        return hadTables
+    }
+
     private func load() -> (t2s: [[Dict]], s2tw: [[Dict]])? {
         lock.lock(); defer { lock.unlock() }
         if let loaded { return loaded }

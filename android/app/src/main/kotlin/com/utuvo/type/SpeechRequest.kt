@@ -8,7 +8,7 @@ import android.speech.RecognizerIntent
  * 鍵盤送給辨識器的請求（測試也用這一份，驗到的就是鍵盤真正送出的設定）。
  *
  * 標點：Android 13+ 要開 EXTRA_ENABLE_FORMATTING，辨識器才會加標點（停頓逗號、問句問號、轉折逗號）。
- * 沒開＝整段零標點（09-19 Pixel 7 實測，Micky 回報「完全沒有標點符號」）。
+ * 沒開＝整段零標點（09-19 Pixel 7 實測，使用者回報）。
  */
 object SpeechRequest {
     /** biasing：個人字典的詞（Android 13+ EXTRA_BIASING_STRINGS），讓人名、術語比較容易聽對。 */

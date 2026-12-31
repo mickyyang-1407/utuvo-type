@@ -7,7 +7,7 @@ import Qwen3ASR
 import MLX
 #endif
 
-/// 本機高準確度辨識：Qwen3-ASR 0.6B（MLX，裝置端，音訊不離機）。2026-09-24 Micky 核准 iPhone 方案 a。
+/// 本機高準確度辨識：Qwen3-ASR 0.6B（MLX，裝置端，音訊不離機）。2026-09-24 核准 iPhone 方案 a。
 ///
 /// iPhone 17 Pro Max 實機（24 段 zh-TW 合成語音，含專有名詞）：Apple SpeechTranscriber 字錯率 28.4%、
 /// Qwen3-ASR＋個人字典熱詞 11.2%；每段約 6 秒的話 0.21 秒辨識完；模型已在手機上時載入 1.6 秒；

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 使用教學（2026-09-24 Micky 實機回報：「搞不懂要怎麼設定才是對的，應該要有教學」）。
+/// 使用教學（2026-09-24 使用者 實機回報：「搞不懂要怎麼設定才是對的，應該要有教學」）。
 /// 內容對照目前實際行為：鍵盤不能直接開麥克風 → 第一次（或閒置 3 分鐘後）會跳到 UTUVO Type → 回到原 App 再點光球說。
 struct UsageGuideScreen: View {
     var body: some View {
@@ -15,7 +15,7 @@ struct UsageGuideScreen: View {
                         HStack(spacing: 12) {
                             Image(systemName: kind.symbol)
                                 .font(.title3)
-                                .foregroundStyle(Aurora.orange)
+                                .foregroundStyle(Aurora.royalBlue)
                                 .frame(width: 32)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(kind.title).font(.body.weight(.semibold))
@@ -48,10 +48,10 @@ struct UsageGuideScreen: View {
 
             Section {
                 step(1, "切到 UTUVO Type 鍵盤", "在任何 App 點輸入框，按鍵盤左下角的 🌐 切到 UTUVO Type。")
-                step(2, "點光球", "第一次（或超過 3 分鐘沒用）會跳到 UTUVO Type App，替鍵盤打開麥克風。")
+                step(2, "點錄音鍵", "第一次（或超過 3 分鐘沒用）會跳到 UTUVO Type App，替鍵盤打開麥克風。")
                 step(3, "回到原本的 App", "點螢幕左上角「◀︎ 原本 App 名稱」或從螢幕最下方往右滑；也可以點畫面上的常用 App（或鍵盤「↩︎」），下次開完麥克風會自動跳回去。")
-                step(4, "再點一次光球開始說", "講完再點一下光球，等「整理中…」完成就會一次貼到游標處。要收回可點「復原」，想重找或不小心換欄位未貼入時，都在主 App 下方「歷史」找得到。")
-                step(5, "之後就不用再跳", "在「鍵盤語音保持開啟」的時間內（預設 3 分鐘，可在設定改成 10、30 分鐘或 1 小時），點光球就直接開始聽。")
+                step(4, "再點一次錄音鍵開始說", "講完再點一下錄音鍵，等「整理中…」完成就會一次貼到游標處。要收回可點「復原」，想重找或不小心換欄位未貼入時，都在主 App 下方「歷史」找得到。")
+                step(5, "之後就不用再跳", "在「鍵盤語音保持開啟」的時間內（預設 3 分鐘，可在設定改成 10、30 分鐘或 1 小時），點錄音鍵就直接開始聽。")
             } header: {
                 Text("每次用鍵盤講話")
             } footer: {
@@ -68,8 +68,8 @@ struct UsageGuideScreen: View {
             }
 
             Section {
-                tip("一直顯示「整理中」、沒出字", "先點鍵盤上的「✕ 取消」重講，或打開 UTUVO Type 按「結束鍵盤語音」再回來點光球；已完成的段落會留在「歷史」分頁。")
-                tip("光球按了沒反應", "確認「允許完整取用」有打開，並且在 UTUVO Type 裡允許了麥克風。")
+                tip("一直顯示「整理中」、沒出字", "先點鍵盤上的「✕ 取消」重講，或打開 UTUVO Type 按「結束鍵盤語音」再回來點錄音鍵；已完成的段落會留在「歷史」分頁。")
+                tip("錄音鍵按了沒反應", "確認「允許完整取用」有打開，並且在 UTUVO Type 裡允許了麥克風。")
                 tip("跳過去後回不來", "點螢幕左上角「◀︎」或從螢幕最下方往右滑；常在固定 App（例如備忘錄、LINE）講話時，可點鍵盤「↩︎」設成自動返回。")
             } header: {
                 Text("遇到問題")
@@ -84,7 +84,7 @@ struct UsageGuideScreen: View {
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(.white)
                 .frame(width: 26, height: 26)
-                .background(Circle().fill(Aurora.orange))
+                .background(Circle().fill(Aurora.royalBlue))
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.subheadline.weight(.semibold))
                 Text(detail).font(.footnote).foregroundStyle(.secondary)

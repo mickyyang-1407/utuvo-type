@@ -8,6 +8,17 @@ import os
 /// 在超標或系統發出記憶體警告時主動釋放未使用的輸入法引擎與可重建快取；
 /// 診斷事件獨立存在 `diagnosticsKey`，絕不寫進 `SmartLog.key`（以免被 `SmartLog.summary` 計為整理失敗）。
 enum KeyboardMemoryGuard {
+    // iOS can send a burst of warnings. Release resources each time, but
+    // avoid repeatedly serializing the shared preferences during pressure.
+    struct EventLimiter {
+        private var last: (reason: String, time: TimeInterval)?
+        mutating func shouldRecord(reason: String, now: TimeInterval) -> Bool {
+            if let last, last.reason == reason, now - last.time < 2 { return false }
+            last = (reason, now)
+            return true
+        }
+    }
+
     enum Level: String, Equatable, Comparable, Sendable {
         case normal
         case elevated

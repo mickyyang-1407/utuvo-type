@@ -35,9 +35,9 @@ class SingleLineNumberedListTest {
 
     @Test
     fun singleLineFieldKeepsTheCommaForm() {
-        val s = "幫我準備四樣東西，播放器、耳機、線材、還有轉接頭。"
-        assertEquals("幫我準備四樣東西，播放器、耳機、線材、還有轉接頭。", typedInto(singleLine, s))
-        assertFalse(typedInto(singleLine, "接下來有三件事,第一是把low end收乾淨,第二是把delay收短,第三是重做母帶").contains("1. "))
+        val s = "今天要準備四樣東西，播放器、耳機、線材、還有轉接頭。"
+        assertEquals("今天要準備四樣東西，播放器、耳機、線材、還有轉接頭。", typedInto(singleLine, s))
+        assertFalse(typedInto(singleLine, "下午還有三件事,第一是把blue line畫清楚,第二是把畫筆洗淨,第三是整理書架").contains("1. "))
         assertTrue(typedInto(multiLine, s).contains("\n1. 播放器"))
     }
 }

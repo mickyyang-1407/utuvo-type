@@ -5,7 +5,7 @@ import Foundation
 /// iOS `OnDeviceAssistant.translate`（ios/Shared/OnDeviceAssistant.swift）直接用這一份；Android
 /// `Assistant.translateSystem`（android/app/.../Assistant.kt）逐字相同，`TranslatePromptParityTests` 讀原始碼比對。
 ///
-/// 2026-11-17 Micky（iOS 雲端模式）：「寫一大堆東西，但都跟我說的話沒關係，超多超多」。舊提示詞只有一句
+/// 2026-11-17 翻譯偏離原意。舊提示詞只有一句
 /// 「你是翻譯引擎」、原文直接當使用者訊息送，講的話像問題或請求時模型就去**回答／照做**。實測 Claude Haiku 15 句：
 /// 舊的 11 句在回答（最長 623 字），新的 15/15 是翻譯。現在：原文包 <<< >>>（`user`）、明說不准回答，
 /// 輸出再過 `accepts` 長度把關，擋下就換下一條引擎。

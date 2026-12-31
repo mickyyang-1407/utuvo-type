@@ -13,7 +13,7 @@ final class SecretLiteralScannerTests: XCTestCase {
             ("email", "contact: someone" + "@example.com"),
             ("email-2x-domain", "ops" + "@2x.com"),
             // 只放行 support@ 這一個：同網域其他地址、看起來像的變體都要擋
-            ("email-same-domain", "micky" + "@utuvo.app"),
+            ("email-same-domain", "fixture" + "@utuvo.app"),
             ("email-support-lookalike", "support" + "@utuvo.apps.example.com"),
             ("email-prefixed-support", "xsupport" + "@utuvo.app"),
             ("slack-webhook", "POST https://hooks.slack.com/" + "services/T0/B0/XXX"),

@@ -12,7 +12,11 @@ final class AppStoreScreenshotTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private var hans: Bool { ProcessInfo.processInfo.environment["UTUVO_SHOT_LOCALE"] == "zh-Hans" }
+    /// `en`、`zh-Hans`，沒設就是繁中。
+    private var locale: String { ProcessInfo.processInfo.environment["UTUVO_SHOT_LOCALE"] ?? "zh-Hant" }
+    private func text(_ hant: String, _ hans: String, _ en: String) -> String {
+        locale == "en" ? en : locale == "zh-Hans" ? hans : hant
+    }
 
     private func shot(_ name: String) {
         let screenshot = XCUIScreen.main.screenshot()
@@ -30,10 +34,11 @@ final class AppStoreScreenshotTests: XCTestCase {
         XCUIDevice.shared.press(.home)
         let app = XCUIApplication()
         app.terminate()
-        app.launchArguments = ["-utuvo.type.ios.seedHistory", "YES", "-utuvo.type.ios.keyboardGuideDismissed", "YES"] + args
-            + (hans ? ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
-                       "-utuvo.type.keyboard.language", "zh-CN", "-utuvo.type.ios.language", "zh-CN"]
-                    : ["-utuvo.type.keyboard.language", "zh-TW", "-utuvo.type.ios.language", "zh-TW"])
+        let dictation = text("zh-TW", "zh-CN", "en-US")
+        app.launchArguments = ["-utuvo.type.ios.seedHistory", "YES", "-utuvo.type.ios.seedReplace", "YES",
+                               "-utuvo.type.ios.seedUsage", "YES", "-utuvo.type.ios.keyboardGuideDismissed", "YES"] + args
+            + ["-AppleLanguages", "(\(locale))", "-AppleLocale", text("zh_TW", "zh_CN", "en_US"),
+               "-utuvo.type.keyboard.language", dictation, "-utuvo.type.ios.language", dictation]
         app.launch()
         return app
     }
@@ -46,8 +51,9 @@ final class AppStoreScreenshotTests: XCTestCase {
 
     func test2Listening() {
         _ = launchApp(["-utuvo.type.ios.orbDemo", "YES",
-                       "-utuvo.type.ios.previewOutput", hans ? "明天下午三点在录音室对 Atmos 母带，记得带硬盘和耳机。"
-                                                             : "明天下午三點在錄音室對 Atmos 母帶，記得帶硬碟和耳機。"])
+                       "-utuvo.type.ios.previewOutput", text("明天下午三點在錄音室對 Atmos 母帶，記得帶硬碟和耳機。",
+                                                                 "明天下午三点在录音室对 Atmos 母带，记得带硬盘和耳机。",
+                                                                 "Atmos master check tomorrow at three. Please bring the drive and your headphones.")])
         sleep(2)
         shot("02-listening")
     }
@@ -55,13 +61,17 @@ final class AppStoreScreenshotTests: XCTestCase {
     func test3History() {
         let app = launchApp([])
         // iPad 的分頁列在上方，不一定是 tabBars；用標籤找按鈕兩邊都通。
-        app.buttons.matching(NSPredicate(format: "label == %@", hans ? "历史" : "歷史")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label == %@", text("歷史", "历史", "History"))).firstMatch.tap()
         sleep(2)
         shot("05-history")
     }
 
     /// 走正規路徑在「設定」加入 UTUVO Type 鍵盤（defaults 寫入只對自家 app 有效，系統 app 的清單看不到）。
     func test0EnableKeyboard() {
+        // 剛裝好、還沒開過的 app，系統設定的鍵盤清單看不到它：先開一次。
+        let app = launchApp([])
+        sleep(2)
+        app.terminate()
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
         settings.launch()
         for label in ["General", "Keyboard"] {
@@ -103,10 +113,13 @@ final class AppStoreScreenshotTests: XCTestCase {
             let body = messages.textFields["messageBodyField"]
             XCTAssertTrue(body.waitForExistence(timeout: 5), "找不到訊息輸入框：\n\(messages.debugDescription)")
             body.tap()
+            // 第二次打開系統鍵盤時，iOS 會跳「滑動輸入」的介紹蓋住鍵盤，按掉才看得到地球鍵。
+            let tip = messages.descendants(matching: .any).matching(NSPredicate(format: "label IN {'Continue', '繼續', '继续'}")).firstMatch
+            if tip.waitForExistence(timeout: 2) { tip.tap(); sleep(1) }
             // 長按地球鍵，從清單直接選 UTUVO Type（輪流切會停在哪個鍵盤不確定）。
             // 已經是我們的鍵盤就不用切（系統會記住上一次用的鍵盤）。
             // 語言徽章只有 UTUVO Type 鍵盤有（「繁中」或「简中」，看上次選的聽寫語言）。
-            let badge = messages.buttons.matching(NSPredicate(format: "label IN {'繁中', '简中'}")).firstMatch
+            let badge = messages.buttons.matching(NSPredicate(format: "label IN {'繁中', '简中', 'EN'}")).firstMatch
             if !badge.waitForExistence(timeout: 2) {
                 // 地球鍵標籤跟系統語言走（简中系統叫「下一个键盘」）。
                 let globe = messages.buttons.matching(NSPredicate(format: "label IN {'Next keyboard', '下一个键盘', '下一個鍵盤'}")).firstMatch
@@ -730,7 +743,7 @@ final class IPadLayoutShots: XCTestCase {
         shot("haptics-\(pad ? "pad" : "phone")-2-keyfeedback")
     }
 
-    /// 重現（11-13 Micky）：iPad「視窗化 App」模式下，在別的 App 用 UTUVO Type 鍵盤點光球，
+    /// 重現（11-13 使用者）：iPad「視窗化 App」模式下，在別的 App 用 UTUVO Type 鍵盤點光球，
     /// 主 App 被叫起來開麥克風之後切不回原本的 App、停在桌面。這支只記錄每一秒誰在前景＋截圖，不判對錯。
     /// `TEST_RUNNER_UTUVO_WINDOWED=1` 先到設定切成視窗化 App；`=0` 切回全螢幕。
     func testKeyboardOrbFromHostApp() {
@@ -849,7 +862,7 @@ final class IPadLayoutShots: XCTestCase {
         if end.exists { end.tap() }
     }
 
-    /// iPad 沒有 iOS 26 iPhone 那條系統地球列（11-13 Micky：「iPad 沒有地球可以換輸入法」）：
+    /// iPad 沒有 iOS 26 iPhone 那條系統地球列（11-13 使用者：「iPad 沒有地球可以換輸入法」）：
     /// 語音面與打字面都要有地球鍵，而且點了真的會換到下一個輸入法。
     func testGlobeKeySwitchesKeyboard() {
         let app = launch(["-utuvo.type.ios.keyboardGuideDismissed", "YES"])
@@ -889,7 +902,7 @@ final class IPadLayoutShots: XCTestCase {
         if cont.waitForExistence(timeout: 2) { cont.tap() }
     }
 
-    /// 重現（11-13 Micky）：iPad 上按 UTUVO Type 鍵盤的「換行」會直接送出。
+    /// 重現（11-13 使用者）：iPad 上按 UTUVO Type 鍵盤的「換行」會直接送出。
     /// 在「訊息」先打一段字，按語音面右下的換行鈕，看輸入框是多一行還是被送出（框被清空）。
     func testReturnKeyInHostApp() {
         let host = XCUIApplication(bundleIdentifier: "com.apple.MobileSMS")

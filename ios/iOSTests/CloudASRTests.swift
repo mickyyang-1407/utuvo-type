@@ -1,10 +1,11 @@
 import XCTest
 import AVFAudio
+import UTUVOTypeCore
 @testable import UTUVOTypeiOS
 
 /// 雲端語音辨識的純邏輯（WAV 編碼、請求建構、解析、退路）；全部用假 transport，不打真網路、不碰真 Keychain。
 final class CloudASRTests: XCTestCase {
-    /// 2026-10-18 Micky 實機：Groq Whisper 在每段尾巴補「謝謝大家收看！」。
+    /// 2026-10-18 使用者 實機：Groq Whisper 在每段尾巴補「謝謝大家收看！」。
     func testDropsWhisperOutroHallucination() {
         XCTAssertEqual(TranscriptGuard.dropOutroHallucination("要替換修改的時候，就是紫色光球的時候。謝謝大家收看！"),
                        "要替換修改的時候，就是紫色光球的時候。")
@@ -170,7 +171,8 @@ final class CloudASRTests: XCTestCase {
     func testGeminiInstructionSimplifiedForZhCN() throws {
         let wav = CloudASR.wav([Float](repeating: 0, count: 4_000))
         let request = try CloudASR.makeRequest(provider: .gemini, key: "k", wav: wav,
-                                              language: "zh-CN", hotwords: ["Atmos"])
+                                              language: "zh-CN", hotwords: ["Atmos"],
+                                              geminiTranscribe: false)
         let body = try XCTUnwrap(request.httpBody)
         let obj = try XCTUnwrap(try JSONSerialization.jsonObject(with: body) as? [String: Any])
         let contents = try XCTUnwrap(obj["contents"] as? [[String: Any]])
@@ -183,7 +185,8 @@ final class CloudASRTests: XCTestCase {
     func testGeminiInstructionEnglishHasNoChineseChars() throws {
         let wav = CloudASR.wav([Float](repeating: 0, count: 4_000))
         let request = try CloudASR.makeRequest(provider: .gemini, key: "k", wav: wav,
-                                              language: "en-US", hotwords: ["Atmos", "Pro Tools"])
+                                              language: "en-US", hotwords: ["Atmos", "Pro Tools"],
+                                              geminiTranscribe: false)
         let body = try XCTUnwrap(request.httpBody)
         let obj = try XCTUnwrap(try JSONSerialization.jsonObject(with: body) as? [String: Any])
         let contents = try XCTUnwrap(obj["contents"] as? [[String: Any]])
@@ -203,7 +206,8 @@ final class CloudASRTests: XCTestCase {
         let samples = [Float](repeating: 0, count: 4_000)
         let wav = CloudASR.wav(samples)
         let request = try CloudASR.makeRequest(provider: .gemini, key: "fake-gemini-key",
-                                              wav: wav, language: "zh-TW", hotwords: ["Atmos"])
+                                              wav: wav, language: "zh-TW", hotwords: ["Atmos"],
+                                              geminiTranscribe: false)
         let urlString = request.url?.absoluteString ?? ""
         XCTAssertTrue(urlString.hasPrefix("https://generativelanguage.googleapis.com/v1beta/models/"))
         XCTAssertTrue(urlString.hasSuffix(":generateContent"))
@@ -394,6 +398,9 @@ final class CloudASRTests: XCTestCase {
             captured.add(req)
             return try await transport(req)
         }
+        let savedTranscribe = DictationRouteSettings.defaults.object(forKey: DictationRouteSettings.geminiTranscribeKey)
+        defer { DictationRouteSettings.defaults.set(savedTranscribe, forKey: DictationRouteSettings.geminiTranscribeKey) }
+        DictationRouteSettings.usesGeminiTranscribe = false
         let result = await CloudASR.transcribe([Float](repeating: 0, count: 4_000), language: "zh-TW",
                                                hotwords: [], provider: .gemini, key: "k",
                                                transport: capturingTransport, log: noLog)
@@ -405,6 +412,57 @@ final class CloudASRTests: XCTestCase {
         let config = try XCTUnwrap(obj["generationConfig"] as? [String: Any])
         XCTAssertNil(config["thinkingConfig"], "第二次重送不應帶 thinkingConfig")
         XCTAssertEqual(config["temperature"] as? Int, 0)
+    }
+
+    // MARK: - Gemini Transcribe 1（2026-12-11）
+
+    func testGeminiTranscribeRequestAndDefaultStaysOnOldModel() throws {
+        let wav = CloudASR.wav([Float](repeating: 0, count: 4_000))
+        let on = try CloudASR.makeRequest(provider: .gemini, key: "k", wav: wav, language: "zh-TW", hotwords: ["Atmos"],
+                                          geminiTranscribe: true)
+        XCTAssertEqual(on.url, GeminiTranscribe.endpoint)
+        let off = try CloudASR.makeRequest(provider: .gemini, key: "k", wav: wav, language: "zh-TW", hotwords: [],
+                                           geminiTranscribe: false)
+        XCTAssertTrue(off.url!.absoluteString.contains(SmartCleanup.Provider.gemini.defaultModel))
+        // 沒設過預設改為啟用 Gemini Transcribe 1（Google 首選）
+        let saved = DictationRouteSettings.defaults.object(forKey: DictationRouteSettings.geminiTranscribeKey)
+        defer { DictationRouteSettings.defaults.set(saved, forKey: DictationRouteSettings.geminiTranscribeKey) }
+        DictationRouteSettings.defaults.removeObject(forKey: DictationRouteSettings.geminiTranscribeKey)
+        XCTAssertTrue(DictationRouteSettings.usesGeminiTranscribe)
+        let untouched = try CloudASR.makeRequest(provider: .gemini, key: "k", wav: wav, language: "zh-TW", hotwords: [])
+        XCTAssertEqual(untouched.url, GeminiTranscribe.endpoint)
+        // 別家不受這個設定影響
+        let groq = try CloudASR.makeRequest(provider: .groq, key: "k", wav: wav, language: "zh-TW", hotwords: [],
+                                            geminiTranscribe: true)
+        XCTAssertEqual(groq.url?.host, "api.groq.com")
+    }
+
+    func testGeminiTranscribeFailsHonestlyOn400() async {
+        let saved = DictationRouteSettings.defaults.object(forKey: DictationRouteSettings.geminiTranscribeKey)
+        defer { DictationRouteSettings.defaults.set(saved, forKey: DictationRouteSettings.geminiTranscribeKey) }
+        DictationRouteSettings.usesGeminiTranscribe = true
+        let captured = RequestCollector()
+        let transport: SmartCleanup.Transport = { req in
+            captured.add(req)
+            return (Data(), HTTPURLResponse(url: req.url!, statusCode: 400, httpVersion: nil, headerFields: nil)!)
+        }
+        let result = await CloudASR.transcribe([Float](repeating: 0, count: 4_000), language: "zh-TW", hotwords: [],
+                                               provider: .gemini, key: "k", transport: transport, log: noLog)
+        XCTAssertNil(result)
+        XCTAssertEqual(captured.snapshot().map(\.url), [GeminiTranscribe.endpoint], "不偷換成聊天模型重送")
+    }
+
+    func testASRChoiceRoundTrip() {
+        let d = DictationRouteSettings.defaults
+        let keys = [DictationRouteSettings.geminiTranscribeKey, DictationRouteSettings.asrProviderKey]
+        let saved = keys.map { d.object(forKey: $0) }
+        defer { for (k, v) in zip(keys, saved) { d.set(v, forKey: k) } }
+        for choice in ASRChoice.allCases {
+            choice.save()
+            XCTAssertEqual(ASRChoice.current, choice)
+        }
+        ASRChoice.geminiTranscribe.save(); ASRChoice.groq.save()
+        XCTAssertTrue(DictationRouteSettings.usesGeminiTranscribe, "換到別家時，Gemini 當備援仍用上次選的模型")
     }
 
     // MARK: - 長度門檻
@@ -603,11 +661,38 @@ private final class RequestCollector: @unchecked Sendable {
 /// 2026-10-20：Whisper 提示詞約 200 字，個人字典之後要先放音訊／AI 詞，字典裡的簡體詞在繁中要轉繁。
 final class CloudHintsTests: XCTestCase {
     func testPersonalFirstAndTraditionalForTaiwan() {
-        let hints = SpeechEngine.cloudHints(personal: ["邀请码", "楊敏奇"], language: "zh-TW")
-        XCTAssertEqual(Array(hints.prefix(2)), ["邀請碼", "楊敏奇"])
+        let hints = SpeechEngine.cloudHints(personal: ["邀请码", "林小晴"], language: "zh-TW")
+        XCTAssertEqual(Array(hints.prefix(2)), ["邀請碼", "林小晴"])
     }
 
     func testSimplifiedUsersKeepSimplified() {
         XCTAssertEqual(SpeechEngine.cloudHints(personal: ["邀请码"], language: "zh-CN").first, "邀请码")
+    }
+}
+
+extension CloudASRTests {
+    @MainActor
+    func testKeyboardCorrectionFeedsNextRecognitionWithoutReinforcingWrongSource() throws {
+        let suite = "type-asr-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = DictionaryStore(defaults: defaults)
+        store.set(Dictionary(uniqueKeysWithValues: (0..<130).map { ("A\($0)", "") }))
+        XCTAssertTrue(store.learnTerm(source: "練係", output: "聯繫"))
+        XCTAssertFalse(store.learnTerm(source: "A1", output: "改寫"))
+        XCTAssertEqual(store.syncState.source(of: "練係"), .auto)
+        let context = KeyboardVoiceHost.promptContext(language: "zh-TW", before: "私人內容 Pro Tools",
+            after: nil, hint: nil, contextBlocked: false, enabled: true)
+        let hints = KeyboardVoiceHost.recognitionTerms(state: store.syncState, lexicon: [], packs: ["Pro Tools"], context: context)
+        XCTAssertEqual(Array(hints.prefix(2)), ["聯繫", "Pro Tools"])
+        XCTAssertEqual(hints.count, 100)
+        XCTAssertFalse(hints.contains("練係"))
+        XCTAssertFalse(hints.contains("私人內容"))
+        let blocked = KeyboardVoiceHost.promptContext(language: "zh-TW", before: "Pro Tools",
+            after: nil, hint: nil, contextBlocked: true, enabled: true)
+        XCTAssertFalse(KeyboardVoiceHost.recognitionTerms(state: store.syncState, lexicon: [],
+            packs: ["Pro Tools"], context: blocked).contains("Pro Tools"))
+        store.removeTerm(source: "練係")
+        XCTAssertFalse(KeyboardVoiceHost.recognitionTerms(state: store.syncState, lexicon: [], packs: [], context: nil).contains("聯繫"))
     }
 }

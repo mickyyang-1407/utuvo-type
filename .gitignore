@@ -23,3 +23,6 @@ credentials.json
 *.p8
 build/
 DerivedData/
+
+# Local speech fixtures
+/ios/iOSTests/Resources/*.wav

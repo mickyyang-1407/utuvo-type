@@ -11,7 +11,9 @@ final class LocalQwenDeviceTests: XCTestCase {
         throw XCTSkip("MLX 需要實機")
         #else
         guard LocalQwenASR.shared.isReady else { throw XCTSkip("模型尚未下載") }
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "zhtw-sample", withExtension: "wav"))
+        guard let url = Bundle(for: Self.self).url(forResource: "zhtw-sample", withExtension: "wav") else {
+            throw XCTSkip("實機辨識需自行加入測試音檔 zhtw-sample.wav")
+        }
         let file = try AVAudioFile(forReading: url)
         let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)))
         try file.read(into: buffer)

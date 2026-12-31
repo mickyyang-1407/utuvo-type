@@ -67,7 +67,7 @@ class CloudFailoverTest {
         }
         val geminiReq = CloudASR.makeRequest(
             SmartCleanup.Provider.GEMINI, "fake-key", payload, "zh-TW", emptyList(),
-            filename = "audio.m4a", mimeType = "audio/mp4"
+            filename = "audio.m4a", mimeType = "audio/mp4", geminiTranscribe = false
         )
         val geminiJson = JSONObject(String(geminiReq.body, Charsets.UTF_8))
         val inlineData = geminiJson.getJSONArray("contents").getJSONObject(0)

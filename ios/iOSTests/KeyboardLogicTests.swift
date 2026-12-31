@@ -5,6 +5,177 @@ import UTUVOTypeCore
 
 /// 鍵盤純邏輯：模式判定、送出鍵文案、用量統計。
 final class KeyboardLogicTests: XCTestCase {
+    func testSplitKeyboardClearanceAfterPixelRounding() throws {
+        for scale: CGFloat in [2, 3] {
+            let half = TypingKeyboardLayout.displayHalfGap(scale: scale)
+            for width: CGFloat in [700, 700 + 1 / scale, 789, 790, 795, 800, 951] {
+                let row = width - 6
+                let bottom = TypingKeyboardLayout.splitBottom(width: row, widths: [148, 210, 176],
+                                                              spaceIndex: 1, halfGap: half)
+                let rowFrames = try XCTUnwrap(TypingKeyboardLayout.hingeFrames(
+                    width: row, hinge: (row / 2 - half)...(row / 2 + half),
+                    widths: Array(repeating: row / 11, count: 11)))
+                for frame in rowFrames + bottom {
+                    let left = (frame.minX * scale).rounded() / scale
+                    let right = (frame.maxX * scale).rounded() / scale
+                    XCTAssertTrue(right <= row / 2 - 28 || left >= row / 2 + 28)
+                }
+                let flowerRight = ((width / 2 - half) * scale).rounded() / scale
+                XCTAssertLessThanOrEqual(flowerRight, width / 2 - 28)
+            }
+        }
+    }
+
+    func testSplitKeyboardClearanceAndSpaceKeys() throws {
+        let inner = CGSize(width: 951, height: 669)
+        for width: CGFloat in [320, 402, 466, 669, 699, 700, 780, 789, 790, 795, 800, 951] {
+            XCTAssertFalse(TypingKeyboardLayout.split(width: width, screen: CGSize(width: 1366, height: 1024),
+                                                      isPad: true, closed: false))
+            let split = TypingKeyboardLayout.split(width: width, screen: inner, isPad: false, closed: false)
+            XCTAssertEqual(split, width >= 700, "\(width)")
+            guard split else { continue }
+            let row = width - 6
+            for fractions: [CGFloat?] in [[0.2, nil, 0.24], [0.2, 0.09, nil, 0.24],
+                                          [0.2, 0.11, nil, 0.24], [0.2, 0.09, 0.11, nil, 0.24]] {
+                let space = try XCTUnwrap(fractions.firstIndex(of: nil))
+                let original = TypingKeyboardLayout.bottomRowWidths(width: row, fractions: fractions, spaceIndex: space)
+                let keys = TypingKeyboardLayout.splitBottom(width: row, widths: original, spaceIndex: space)
+                XCTAssertEqual(keys.count, fractions.count + 1)
+                XCTAssertEqual(keys[space].maxX, row / 2 - 28, accuracy: 0.001)
+                XCTAssertEqual(keys[space + 1].minX, row / 2 + 28, accuracy: 0.001)
+                for key in keys {
+                    XCTAssertGreaterThanOrEqual(key.width, 44)
+                    XCTAssertTrue(key.maxX <= row / 2 - 27.999 || key.minX >= row / 2 + 27.999)
+                }
+                for (a, b) in zip(keys, keys.dropFirst()) {
+                    XCTAssertGreaterThanOrEqual(b.minX - a.maxX, 5.999)
+                }
+            }
+        }
+    }
+
+    /// 同一個鍵盤寬度，一般iPhone橫放不能分成左右兩半，Duo攤開橫放要分。
+    func testSameWidthSplitsOnlyOnTheUnfoldedDuo() {
+        let phones = [CGSize(width: 956, height: 440), CGSize(width: 932, height: 430),
+                      CGSize(width: 874, height: 402), CGSize(width: 667, height: 375)]
+        let inner = CGSize(width: 951, height: 669), outer = CGSize(width: 678, height: 466)
+        for width: CGFloat in [720, 789, 790, 832, 951] {
+            for phone in phones {
+                XCTAssertFalse(TypingKeyboardLayout.split(width: width, screen: phone, isPad: false, closed: false),
+                               "一般iPhone \(phone) 寬\(width)")
+            }
+            XCTAssertTrue(TypingKeyboardLayout.split(width: width, screen: inner, isPad: false, closed: false),
+                          "Duo攤開 寬\(width)")
+            XCTAssertFalse(TypingKeyboardLayout.split(width: width, screen: inner, isPad: false, closed: true),
+                           "剛收合、螢幕尺寸還沒換 寬\(width)")
+            XCTAssertFalse(TypingKeyboardLayout.split(width: width, screen: outer, isPad: false, closed: false),
+                           "Duo外螢幕 寬\(width)")
+            XCTAssertFalse(TypingKeyboardLayout.split(width: width, screen: .zero, isPad: false, closed: false))
+        }
+        // 內螢幕直放時摺線是橫的，左右並排視窗則在摺線同一側，都不分。
+        XCTAssertFalse(TypingKeyboardLayout.split(width: 669, screen: CGSize(width: 669, height: 951),
+                                                  isPad: false, closed: false))
+        XCTAssertFalse(TypingKeyboardLayout.split(width: 475, screen: inner, isPad: false, closed: false))
+    }
+
+    func testKeyboardGeometryTracksFoldAndKeepsArcAndSideKeysVisible() {
+        let outer = KeyboardGeometry(screen: CGSize(width: 466, height: 678), isPad: false, closed: false)
+        let innerSize = CGSize(width: 951, height: 669)
+        let closed = KeyboardGeometry(screen: CGSize(width: 669, height: 951), isPad: false, closed: true)
+        let phone = KeyboardGeometry(screen: CGSize(width: 402, height: 874), isPad: false, closed: false)
+        let pad = KeyboardGeometry(screen: innerSize, isPad: true, closed: false)
+        XCTAssertEqual(outer, closed)
+        XCTAssertEqual([outer.voice, phone.voice, pad.voice], [156, 160, 168])
+        XCTAssertEqual([outer.letters, phone.letters, pad.letters], [222, 232, 288])
+        XCTAssertEqual([outer.zhuyin, phone.zhuyin, pad.zhuyin], [252, 262, 330])
+        for g in [outer, phone, pad] {
+            XCTAssertGreaterThanOrEqual(g.center - g.radius, 22)
+            XCTAssertGreaterThanOrEqual(g.center - g.recordHeight / 2, 48)
+            XCTAssertLessThanOrEqual(g.center + g.recordHeight / 2, g.voice - 8)
+        }
+    }
+
+
+    func testTypingKeyboardHalfOpenHingePushesKeysOffTheFold() {
+        // 半開橫放：鍵盤寬 951，rowsStack 左右各 3 → 每列寬 945；摺線置中 40 點。
+        let rowWidth: CGFloat = 945
+        let hinge: ClosedRange<CGFloat> = 452.5...492.5
+        func assertClear(_ name: String, _ frames: [CGRect], expected: Int) {
+            XCTAssertEqual(frames.count, expected, "\(name) 按鍵數量不變")
+            for (i, f) in frames.enumerated() {
+                let entirelyLeft = f.maxX <= hinge.lowerBound + 0.01
+                let entirelyRight = f.minX >= hinge.upperBound - 0.01
+                XCTAssertTrue(entirelyLeft || entirelyRight, "\(name)[\(i)] 壓在摺線上：\(f)")
+                XCTAssertGreaterThan(f.width, 20, "\(name)[\(i)] 按鍵不應被壓成看不見")
+            }
+        }
+        // 注音四列：每列 11 顆（第四列最後一顆是刪除鍵，同為 1 單位）
+        for row in 0..<4 {
+            let old = TypingKeyboardLayout.standardRowWidths(width: rowWidth, units: Array(repeating: 1, count: 11), totalUnits: 11)
+            let frames = try! XCTUnwrap(TypingKeyboardLayout.hingeFrames(width: rowWidth, hinge: hinge, widths: old))
+            assertClear("注音列\(row)", frames, expected: 11)
+            // 按鍵高度不受影響
+            XCTAssertEqual(KeyboardGeometry.keyHeight, 44)
+        }
+        // 英文三列
+        let english: [([CGFloat], CGFloat)] = [
+            (Array(repeating: 1, count: 10), 10),
+            (Array(repeating: 1, count: 9), 10),
+            ([1.5, 1, 1, 1, 1, 1, 1, 1.5], 10),
+        ]
+        for (i, (units, total)) in english.enumerated() {
+            let old = TypingKeyboardLayout.standardRowWidths(width: rowWidth, units: units, totalUnits: total)
+            let frames = try! XCTUnwrap(TypingKeyboardLayout.hingeFrames(width: rowWidth, hinge: hinge, widths: old))
+            assertClear("英數列\(i)", frames, expected: units.count)
+        }
+        // 底排：注音（123、地球、拼、空白、換行）與英文（123、空白、換行）
+        let zhuyinFractions: [CGFloat?] = [0.2, 0.09, 0.11, nil, 0.24]
+        let zhuyinBottom = TypingKeyboardLayout.bottomRowWidths(width: rowWidth, fractions: zhuyinFractions, spaceIndex: 3)
+        let zhuyinFrames = try! XCTUnwrap(TypingKeyboardLayout.hingeFrames(width: rowWidth, hinge: hinge, widths: zhuyinBottom, split: 3))
+        assertClear("注音底排", zhuyinFrames, expected: 5)
+        XCTAssertGreaterThanOrEqual(zhuyinFrames[3].minX, hinge.upperBound - 0.01, "空白鍵整個在摺線右邊")
+
+        let englishFractions: [CGFloat?] = [0.2, nil, 0.24]
+        let englishBottom = TypingKeyboardLayout.bottomRowWidths(width: rowWidth, fractions: englishFractions, spaceIndex: 1)
+        let englishFrames = try! XCTUnwrap(TypingKeyboardLayout.hingeFrames(width: rowWidth, hinge: hinge, widths: englishBottom, split: 1))
+        assertClear("英文底排", englishFrames, expected: 3)
+
+        // 一般 iPhone 沒有摺線：原本的寬度公式不變（左右 3 點以內等於 view 寬度）
+        let phoneViewWidth: CGFloat = 402
+        let phoneRowWidth = phoneViewWidth - 6
+        let phone = TypingKeyboardLayout.standardRowWidths(width: phoneRowWidth, units: Array(repeating: 1, count: 11), totalUnits: 11)
+        XCTAssertEqual(phone.reduce(0, +) + TypingKeyboardLayout.spacing * 10, phoneRowWidth, accuracy: 0.01)
+        XCTAssertEqual(KeyboardGeometry.keyHeight, 44)
+        XCTAssertEqual(KeyboardGeometry.keyGap, 6)
+    }
+
+    func testDuoAndResizableWindowLayouts() {
+        for size in [CGSize(width: 669, height: 951), CGSize(width: 951, height: 669)] {
+            let inner = KeyboardGeometry(screen: size, isPad: false, closed: false)
+            XCTAssertTrue(inner.expanded)
+            XCTAssertFalse(inner.compact)
+            XCTAssertFalse(inner.pad)
+            XCTAssertEqual(inner.voice, 168)
+            XCTAssertFalse(KeyboardGeometry(screen: size, isPad: false, closed: true).expanded)
+        }
+        let pad = CGSize(width: 834, height: 1210)
+        for width: CGFloat in [320, 402, 466, 600, 619, 620, 669, 834, 951, 1366, 2048] {
+            let layout = DictationLayout(width: width)
+            let keyboard = KeyboardGeometry(screen: pad, isPad: true, closed: false, viewportWidth: width)
+            XCTAssertEqual(layout.split, width >= 620)
+            XCTAssertEqual(keyboard.expanded, layout.split)
+            XCTAssertTrue(keyboard.pad)
+            XCTAssertEqual(keyboard.voice, layout.split ? 168 : 160)
+            XCTAssertEqual(keyboard.letters, layout.split ? 288 : 232)
+            XCTAssertEqual(keyboard.zhuyin, layout.split ? 330 : 262)
+            if layout.split {
+                XCTAssertGreaterThanOrEqual(layout.controlsWidth, 240)
+                XCTAssertGreaterThanOrEqual(layout.contentWidth - layout.controlsWidth - layout.gap - 8, 320)
+                XCTAssertLessThanOrEqual(layout.contentWidth, 1120)
+            }
+        }
+    }
+
     func testModeDecision() {
         XCTAssertEqual(KeyboardMode.decide(selectedText: nil, translateTarget: nil), .dictate)
         XCTAssertEqual(KeyboardMode.decide(selectedText: "   ", translateTarget: nil), .dictate)
@@ -158,7 +329,7 @@ final class KeyboardLogicTests: XCTestCase {
                        "介面顯示名跟著介面語言走（跟產品同一條解析路徑，測試主機語言不影響紅綠）")
     }
 
-    /// 11-13 Micky：iPad 桌面模式的 Muse 把第三方鍵盤的換行當送出。只換行用 U+2028，偵測「換行後整框清空」。
+    /// 11-13 使用者：iPad 桌面模式的 Muse 把第三方鍵盤的換行當送出。只換行用 U+2028，偵測「換行後整框清空」。
     func testNewlineGuardDetectsHostThatSendsOnNewline() {
         XCTAssertEqual(NewlineGuard.softLineBreak.unicodeScalars.map(\.value), [0x2028])
         XCTAssertNotEqual(NewlineGuard.softLineBreak, "\n")
@@ -229,7 +400,7 @@ final class KeyboardLogicTests: XCTestCase {
         for single in [UIReturnKeyType.send, .search, .go, .done, .next, .join, .route, .google, .yahoo, .emergencyCall, .continue] {
             XCTAssertFalse(ToneHint.allowsLineBreaks(returnKeyType: single), "\(single.rawValue)")
         }
-        // 2026-10-02 Micky：最後一句不加句號——聊天框、文件都一樣；中間的句號留著；問號驚嘆號不動；分段長文照原樣。
+        // 2026-10-02 使用者：最後一句不加句號——聊天框、文件都一樣；中間的句號留著；問號驚嘆號不動；分段長文照原樣。
         XCTAssertEqual(ToneHint.apply("我十分鐘到。", tone: .chat), "我十分鐘到")
         XCTAssertEqual(ToneHint.apply("我十分鐘到。", tone: .document), "我十分鐘到")
         XCTAssertEqual(ToneHint.apply("先開會。再吃飯。", tone: .chat), "先開會。再吃飯")
@@ -355,7 +526,7 @@ extension KeyboardLogicTests {
         XCTAssertTrue(ToneHint.allowsLineBreaks(returnKeyType: .send, keyboardType: .default, text: final))
     }
 
-    /// 2026-11-02 Micky：停掉再接著講，前面不要冒出「。」。走鍵盤同一條路：ToneHint.apply → droppedMark → joinPrefix。
+    /// 2026-11-02 使用者：停掉再接著講，前面不要冒出「。」。走鍵盤同一條路：ToneHint.apply → droppedMark → joinPrefix。
     func testContinuingDictationNeverPrependsPeriod() {
         func join(_ firstPiped: String, _ next: String) -> String {
             let first = ToneHint.apply(firstPiped, tone: .chat)

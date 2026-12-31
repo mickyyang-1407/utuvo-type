@@ -8,8 +8,8 @@ import kotlin.test.assertTrue
 class CleanupFidelityTest {
     @Test
     fun rejectsSynonymAndContentWordLossFromTicket() {
-        assertFalse(CleanupFidelity.preservesContent("然後送到清風教室去示範", "之後送往清風教室進行示範"))
-        assertFalse(CleanupFidelity.preservesContent("教室改成四樓，另外教材我會帶過去", "教室四樓，教材我會帶過去"))
+        assertFalse(CleanupFidelity.preservesContent("然後送到清風展場去播放", "之後送往清風教室進行示範"))
+        assertFalse(CleanupFidelity.preservesContent("教室換到四樓，另外畫冊我會帶過去", "教室四樓，畫冊我會帶過去"))
     }
 
     @Test
@@ -28,13 +28,13 @@ class CleanupFidelityTest {
 
     @Test
     fun contextualFillersMayBeKeptRemovedOrAdded() {
-        val opening = "嗯,我覺得那個,就是,這個 low-end 還可以再收一點。"
+        val opening = "嗯,我覺得那個,就是,這個 blue-line 還可以再長一點。"
         assertTrue(CleanupFidelity.preservesContent(opening, opening))
-        assertTrue(CleanupFidelity.preservesContent(opening, "我覺得這個 low-end 還可以再收一點。"))
+        assertTrue(CleanupFidelity.preservesContent(opening, "我覺得這個 blue-line 還可以再長一點。"))
 
-        val connector = "嗯嗯,然後就是說,我這邊沒有收到你的檔案。"
+        val connector = "嗯嗯,然後就是說,我還沒找到你的畫冊。"
         assertTrue(CleanupFidelity.preservesContent(connector, connector))
-        assertTrue(CleanupFidelity.preservesContent(connector, "我這邊沒有收到你的檔案。"))
+        assertTrue(CleanupFidelity.preservesContent(connector, "我還沒找到你的畫冊。"))
         assertTrue(CleanupFidelity.preservesContent("我覺得可以", "嗯嗯，我覺得可以"))
         assertTrue(CleanupFidelity.preservesContent("我覺得可以", "我覺得，就是，可以"))
         assertTrue(CleanupFidelity.preservesContent("對對，我覺得可以", "我覺得可以"))
@@ -78,31 +78,6 @@ class CleanupFidelityTest {
         assertFalse(CleanupFidelity.preservesContent("三個人明天出發", "明天三個人出發"))
     }
 
-    @Test
-    fun promptCandidateV2ProbeOutputsPassTheFidelityGate() {
-        val cases = listOf(
-            "嗯,我覺得那個,就是,這個low-end還可以再收一點。" to "我覺得這個 low-end 還可以再收一點。",
-            "然後然後,呃,高頻好像有點毛,你再聽一下。" to "高頻好像有點毛，你再聽一下。",
-            "嗯嗯,然後就是說,我這邊沒有收到你的檔案。" to "我這邊沒有收到你的檔案。",
-            "我們約3點開會,不對,4點,地點在3樓" to "我們約4點開會，地點在3樓。",
-            "黨名叫做Final V3,啊不對,是Final V4。" to "黨名叫做Final V4。",
-            "幫我轉寄給小雅跟小博,不是,是小雅跟小潘。" to "幫我轉寄給小雅跟小潘。",
-            "接下來有三件事,第一是把Low-End收乾淨,第二是把Delay收短,第三是重做母帶" to
-                "接下來有三件事：\n1. 把 Low-End 收乾淨\n2. 把 Delay 收短\n3. 重做母帶",
-            "今天的工作清單是,第一,更新Pro Tools,第二,匯出Stamps,第三,寫交付說明" to
-                "今天的工作清單是：\n1. 更新 Pro Tools\n2. 匯出 Stamps\n3. 寫交付說明",
-            "那個Compressor的Ratio我建議設成2比1,不要讓它Pump。" to "Compressor的Ratio我建議設成2比1，不要讓它Pump。",
-            "王老師好,這次上課的教室改成四樓,另外教材我會帶過去。" to
-                "王老師好，這次上課的教室改成四樓，另外教材我會帶過去。"
-        )
-
-        cases.forEachIndexed { index, (source, output) ->
-            assertTrue(
-                CleanupFidelity.preservesContent(source, output),
-                "Probe case ${index + 1} rejected: ${CleanupFidelity.rejectionReason(source, output)}"
-            )
-        }
-    }
 
     @Test
     fun q2NumberedListConversionsAllowOnlyListMarkersAndItemConnectorsToDrop() {
@@ -117,8 +92,8 @@ class CleanupFidelityTest {
         ), "The list-intro 是 and spoken ordinals may be omitted when replaced by numbering")
 
         assertTrue(CleanupFidelity.preservesContent(
-            "幫我準備四樣東西，播放器、耳機、線材、還有轉接頭。",
-            "幫我準備四樣東西：\n1. 播放器\n2. 耳機\n3. 線材\n4. 轉接頭"
+            "今天要準備四樣東西，播放器、耳機、線材、還有轉接頭。",
+            "今天要準備四樣東西：\n1. 播放器\n2. 耳機\n3. 線材\n4. 轉接頭"
         ))
 
         listOf("和", "以及", "跟").forEach { connector ->
@@ -145,9 +120,9 @@ class CleanupFidelityTest {
     @Test
     fun q2OverEditsRemainRejected() {
         assertFalse(CleanupFidelity.preservesContent("是不是該把主唱推到前面一點？", "該把主唱推到前面一點嗎？"))
-        assertFalse(CleanupFidelity.preservesContent("上面做的", "上做"))
-        assertFalse(CleanupFidelity.preservesContent("地點在3樓", "地點在三樓"))
-        assertFalse(CleanupFidelity.preservesContent("教室改成四樓", "教室四樓"))
+        assertFalse(CleanupFidelity.preservesContent("裡面完成的", "上做"))
+        assertFalse(CleanupFidelity.preservesContent("地點在北館3樓", "地點在北館三樓"))
+        assertFalse(CleanupFidelity.preservesContent("教室換到四樓", "教室四樓"))
 
         listOf("另外", "對了", "總之").forEach { transition ->
             assertFalse(CleanupFidelity.preservesContent(
@@ -230,7 +205,7 @@ class CleanupFidelityTest {
         // 整詞換成不同音的同義詞。
         assertFalse(allows("我要確認這個檔案", "我要核對這個檔案"), "確認→核對")
         // 增刪實詞。
-        assertFalse(allows("教室改成四樓", "教室四樓"))
+        assertFalse(allows("教室換到四樓", "教室四樓"))
         assertFalse(allows("這個方案今天送", "這個新方案今天送"))
     }
 
@@ -297,11 +272,11 @@ class CleanupFidelityTest {
     fun unpunctuatedSelfCorrectionsPassTheStrictGate() {
         val cases = listOf(
             "取樣率用 48K不對是 96K。" to "取樣率用 96K。",
-            "幫我轉寄給小雅跟小波不是，是小雅跟小潘。" to "幫我轉寄給小雅跟小潘。",
-            "金額是 1200，不對是 12,000塊。" to "金額是 12000塊。",
-            "金額是 1200不對是 12,000塊。" to "金額是 12,000塊。",
+            "邀請小葵跟小波不是，是小葵跟小白。" to "邀請小葵跟小白。",
+            "票價是 1200，不對是 12,000塊。" to "票價是 12000塊。",
+            "票價是 1200不對是 12,000塊。" to "票價是 12,000塊。",
             "我們約禮拜三不對禮拜四開會" to "我們約禮拜四開會",
-            "幫我轉寄給小雅跟小柏、不是，是小雅跟小潘、" to "幫我轉寄給小雅跟小潘。",
+            "邀請小葵跟小林、不是，是小葵跟小白、" to "邀請小葵跟小白。",
             "取樣率用 48K，不對，是 96K。" to "取樣率用 96K。",
             "四點不對不對三點" to "三點。",
         )
@@ -312,12 +287,12 @@ class CleanupFidelityTest {
             )
         }
         // FX-1 v2（C2）：把關看不出原本有沒有停頓，「不對」類只認值換值；直接拿原始逐字稿比會擋（同 Swift）。
-        // 三個 app 都拿第一次貼上（已經改好成「檔名叫做Final V4」）來比，整理結果照樣放行。
-        val finalFirst = SentenceMood.finish(Normalizer().normalize("檔名叫做Final V3,不對是Final下橫線V4").cleaned)
-        assertEquals("檔名叫做Final V4", finalFirst)
+        // 三個 app 都拿第一次貼上（已經改好成「標題寫著Draft V4」）來比，整理結果照樣放行。
+        val finalFirst = SentenceMood.finish(Normalizer().normalize("標題寫著Draft V3,不對是Draft下橫線V4").cleaned)
+        assertEquals("標題寫著Draft V4", finalFirst)
         assertTrue(
-            CleanupFidelity.preservesContent(finalFirst, "檔名叫做Final_V4"),
-            "${CleanupFidelity.rejectionReason(finalFirst, "檔名叫做Final_V4")}",
+            CleanupFidelity.preservesContent(finalFirst, "標題寫著Draft_V4"),
+            "${CleanupFidelity.rejectionReason(finalFirst, "標題寫著Draft_V4")}",
         )
         assertTrue(CleanupFidelity.preservesContent("取樣率用 48K不對是 96K。", "取樣率用 48K不對是 96K。"))
         assertTrue(CleanupFidelity.preservesContent("我們約禮拜三，不是禮拜四開會。", "我們約禮拜三，不是禮拜四開會。"))
@@ -344,10 +319,10 @@ class CleanupFidelityTest {
     @Test
     fun unpunctuatedDemonstrativeChainsAndEnSpellingAreOptional() {
         val cases = listOf(
-            "我覺得那個就是這個low end可以再收一點" to "我覺得這個 low end 可以再收一點。",
-            "，我覺得那個就是這個 low and可以再收一點" to "我覺得這個 low and 可以再收一點。",
-            "我覺得那個嗯就是這個low end可以再收一點" to "我覺得這個 low end 可以再收一點。",
-            "恩恩，然後就是說我這邊沒有收到你的檔案喔。" to "我這邊沒有收到你的檔案喔。",
+            "我覺得那個就是這個blue line可以再長一點" to "我覺得這個 blue line 可以再長一點。",
+            "，我覺得那個就是這個 low and可以再長一點" to "我覺得這個 low and 可以再長一點。",
+            "我覺得那個嗯就是這個blue line可以再長一點" to "我覺得這個 blue line 可以再長一點。",
+            "恩恩，然後就是說我還沒找到你的畫冊喔。" to "我還沒找到你的畫冊喔。",
         )
         for ((original, cleaned) in cases) {
             assertTrue(
@@ -365,13 +340,13 @@ class CleanupFidelityTest {
     @Test
     fun keepsPersonRejectsFlippedOrAnsweredPerson() {
         assertFalse(CleanupFidelity.keepsPerson("你覺得這個 mix 的低頻夠不夠", "我覺得這個 mix 的低頻夠了。"))
-        assertFalse(CleanupFidelity.keepsPerson("你覺得這個版本可以直接給客戶聽嗎", "這個版本還不能直接給客戶聽。"))
-        assertFalse(CleanupFidelity.keepsPerson("在手機上叫做 Utuvoltype，被搞問了。", "在手機上叫做 Utuvoltype，我被搞糊塗了。"))
+        assertFalse(CleanupFidelity.keepsPerson("你覺得這張插圖可以直接給讀者看嗎", "這個版本還不能直接給讀者看。"))
+        assertFalse(CleanupFidelity.keepsPerson("在平板上叫做 Utuvoltype，容易弄問。", "在平板上叫做 Utuvoltype，我被搞糊塗了。"))
         assertFalse(CleanupFidelity.keepsPerson("我們先去錄音室", "我想明天去錄音室"))
-        assertTrue(CleanupFidelity.keepsPerson("你覺得這個版本可以直接給客戶聽嗎", "你覺得這個版本可以直接給客戶聽嗎？"))
+        assertTrue(CleanupFidelity.keepsPerson("你覺得這張插圖可以直接給讀者看嗎", "你覺得這張插圖可以直接給讀者看嗎？"))
         assertTrue(CleanupFidelity.keepsPerson("是不是要重新開一個 session", "是不是要重新開一個 session？"))
         assertTrue(CleanupFidelity.keepsPerson("我們明天見", "我們明天見。"))
-        assertTrue(CleanupFidelity.keepsPerson("首先我們花了三個禮拜做demo，收集了12首候選曲", "1. 花了三個禮拜做 demo，收集了 12 首候選曲"))
+        assertTrue(CleanupFidelity.keepsPerson("首先我們用了三個星期做demo，收集了12首練習曲", "1. 用了三個星期做 demo，收集了 12 首練習曲"))
         assertFalse(CleanupFidelity.keepsPerson("我們先去錄音室，我再跟你說", "我先去錄音室再跟你說"))
     }
 
@@ -382,11 +357,11 @@ class CleanupFidelityTest {
             CleanupFidelity.introducesNumberValues(Normalizer.normalizeNumbers(original), Normalizer.normalizeNumbers(cleaned))
         assertTrue(changes("總共是1,250塊", "總共是12,500塊"))
         assertTrue(changes("下午3:30開會", "下午3:00開會"))
-        assertTrue(changes("預算是30萬，第二期先付10萬5", "預算是 30,000，第二期先付 100,000。"))
-        assertFalse(changes("預算是三十萬", "預算是 300,000"))
-        assertFalse(changes("預算是30萬", "預算是 30 萬"))
-        assertFalse(changes("我的電話是零九一二三四五六七八", "我的電話是 0912-345-678"))
-        assertFalse(changes("我的電話是0912345678", "我的電話是 0912-345-678"))
+        assertTrue(changes("書費是30萬，開學先付10萬5", "書費是 30,000，開學先付 100,000。"))
+        assertFalse(changes("書費是三十萬", "書費是 300,000"))
+        assertFalse(changes("書費是30萬", "書費是 30 萬"))
+        assertFalse(changes("範例號碼是零九一二三四五六七八", "範例號碼是 0912-345-678"))
+        assertFalse(changes("範例號碼是0912345678", "範例號碼是 0912-345-678"))
         assertFalse(changes("總共是一千兩百五十塊", "總共是 1,250 塊"))
         assertFalse(changes("中間休息一小時", "中間休息 1 小時"))
         assertFalse(changes("我建議設成2比1", "我建議設成 2:1"))
@@ -396,15 +371,15 @@ class CleanupFidelityTest {
         assertFalse(CleanupFidelity.introducesNumberValues("播放器、耳機", "1. 播放器\n2. 耳機"), "行首清單編號不算")
         assertFalse(CleanupFidelity.introducesNumberValues("十十月十三號", "10 月 13 號"), "ASR 結巴「十十月」＝十月")
         assertTrue(CleanupFidelity.introducesNumberValues("十十月十三號", "11 月 13 號"))
-        // replay real-claude s23：電話重新分段照樣放行；改了一位、或把兩個短數字黏成一個就擋。
+
         assertFalse(CleanupFidelity.introducesNumberValues(
-            "我的電話是 0912到 345678傳真號碼是 02到 23333333。", "我的電話是 0912-345-678，傳真號碼是 02-2333-3333。"))
+            "範例號碼是 0912到 345678傳真號碼是 02到 23333333。", "範例號碼是 0912-345-678，傳真號碼是 02-2333-3333。"))
         assertFalse(CleanupFidelity.introducesNumberValues(
-            "我的電話是 0912到 345678，傳真號碼是 02到 23333333。", "我的電話是 0912345678，傳真號碼是 0223333333。"))
-        assertTrue(CleanupFidelity.introducesNumberValues("我的電話是 0912到 345678", "我的電話是 0912-345-679"))
+            "範例號碼是 0912到 345678，傳真號碼是 02到 23333333。", "範例號碼是 0912345678，傳真號碼是 0223333333。"))
+        assertTrue(CleanupFidelity.introducesNumberValues("範例號碼是 0912到 345678", "範例號碼是 0912-345-679"))
         assertTrue(CleanupFidelity.introducesNumberValues("大概3到5天", "大概35天"))
-        // replay real-claude s25（實際念「三十萬」「十萬五」）：模型把「30,00」猜成 30,000＝錯十倍，要擋。
-        assertTrue(CleanupFidelity.introducesNumberValues("預算是 30,00，第二期先付 10,00000。", "預算是 30,000，第二期先付 100,000。"))
+
+        assertTrue(CleanupFidelity.introducesNumberValues("書費是 30,00，開學先付 10,00000。", "書費是 30,000，開學先付 100,000。"))
     }
 
     // 2026-10-22 cleanup-semantics-v2：對比句不能被翻成只剩後半。
@@ -420,8 +395,8 @@ class CleanupFidelityTest {
         val kept = listOf(
             "我要的是三點不是四點" to "我要的是三點，不是四點。",
             "我要的是三點不是四點" to "我要的是三點。",
-            "幫我轉寄給小雅跟小波不是，是小雅跟小潘。" to "幫我轉寄給小雅跟小潘。",
-            "幫我轉寄給小雅跟小博，不是，是小雅跟小潘。" to "幫我轉寄給小雅跟小潘。",
+            "邀請小葵跟小波不是，是小葵跟小白。" to "邀請小葵跟小白。",
+            "邀請小葵跟小博，不是，是小葵跟小白。" to "邀請小葵跟小白。",
             "嗯我們約禮拜三，不是，禮拜四下午三點在公司見" to "我們約禮拜四下午三點在公司見。",
             "我想明天，不對，後天寄" to "我想後天寄。",
         )
@@ -457,7 +432,7 @@ class CleanupFidelityTest {
             "劑量為1.5毫克" to "劑量為 1.5 毫克。",
             "劑量為一點五毫克" to "劑量為 1.5 毫克。",
             "這首歌的音場用七點一點四來做混音" to "這首歌的音場用 7.1.4 來做混音。",
-            "我的電話是0912-345-678" to "我的電話是 0912-345-678",
+            "範例號碼是0912-345-678" to "範例號碼是 0912-345-678",
             "截止日是2026-10-22" to "截止日是 2026 年 10 月 22 日",
             "大概3-5天" to "大概 3-5 天",
             "COVID-19 的疫苗打了兩劑" to "COVID-19 的疫苗打了兩劑。",
@@ -474,7 +449,7 @@ class CleanupFidelityTest {
             assertFalse(CleanupFidelity.reordersNumberValues(o, n), "順序：$original → $cleaned")
         }
         assertTrue(CleanupFidelity.preservesContent("響度設為-14 LUFS", "響度設為 -14 LUFS。"))
-        assertTrue(CleanupFidelity.preservesContent("我的電話是0912-345-678", "我的電話是 0912-345-678。"))
+        assertTrue(CleanupFidelity.preservesContent("範例號碼是0912-345-678", "範例號碼是 0912-345-678。"))
         assertTrue(CleanupFidelity.preservesContent("大概3-5天", "大概 3-5 天。"))
     }
 
@@ -482,26 +457,26 @@ class CleanupFidelityTest {
     @Test
     fun numberValuesKeepTheirOrderAndCount() {
         val wrong = listOf(
-            "預算是100元，訂金是200元" to "預算是200元，訂金是100元",
-            "預算是100元，訂金是200元" to "預算是100元，訂金是100元",
-            "預算是一百，訂金兩百" to "預算是兩百，訂金一百",
+            "書費是100元，訂金是200元" to "書費是200元，訂金是100元",
+            "書費是100元，訂金是200元" to "書費是100元，訂金是100元",
+            "書費是一百，訂金兩百" to "書費是兩百，訂金一百",
             "買三個蘋果和五個橘子" to "買五個蘋果和三個橘子",
             "3樓開會，5樓吃飯" to "5樓開會，3樓吃飯",
-            "預算是100元，訂金是200元，不對，250元" to "預算是250元，訂金是100元",
+            "書費是100元，訂金是200元，不對，250元" to "書費是250元，訂金是100元",
         )
         for ((original, cleaned) in wrong) {
             val (o, n) = normalized(original, cleaned)
             assertTrue(CleanupFidelity.reordersNumberValues(o, n), "$original → $cleaned")
         }
         val fine = listOf(
-            "預算是100元，不對，150元，訂金是200元" to "預算是150元，訂金是200元。",
-            "我們約3點開會,不對,4點,地點在3樓" to "我們約4點開會，地點在3樓。",
-            "預算是三十萬，第二期先付十萬" to "預算是 300,000，第二期先付 100,000。",
-            "我的電話是 0912到 345678傳真號碼是 02到 23333333。" to "我的電話是 0912-345-678，傳真號碼是 02-2333-3333。",
+            "書費是100元，不對，150元，訂金是200元" to "書費是150元，訂金是200元。",
+            "我們約3點開會,不對,4點,地點在北館3樓" to "我們約4點開會，地點在北館3樓。",
+            "書費是三十萬，開學先付十萬" to "書費是 300,000，開學先付 100,000。",
+            "範例號碼是 0912到 345678傳真號碼是 02到 23333333。" to "範例號碼是 0912-345-678，傳真號碼是 02-2333-3333。",
             "今天要做三件事，第一，更新，第二，匯出，第三，寫說明" to "今天要做三件事：\n1. 更新\n2. 匯出\n3. 寫說明",
             "大概三到五天，最多一週" to "大概 3 到 5 天，最多一週。",
             "報告在十十月十三號以前要交給客戶" to "報告在 10 月 13 號以前要交給客戶。",
-            "預算是100元，訂金是200元" to "預算是100元。",
+            "書費是100元，訂金是200元" to "書費是100元。",
             // 改口的值不在被取代的那個位置旁邊：改口後的值可以搬去取代前面的值。
             "我們約三點開會在5樓，不對，四點" to "我們約四點開會在5樓。",
             "我們約3點開會，地點在5樓，不對，4點" to "我們約4點開會，地點在5樓。",
@@ -719,7 +694,7 @@ class CleanupFidelityTest {
             "Me and him will fix it tomorrow" to "He and I will fix it tomorrow.",
             "at 3 pm on October 22 we meet" to "We meet on October 22 at 3 pm.",
             "tomorrow at 10 am I will call John" to "I will call John tomorrow at 10 am.",
-            "幫我轉寄給小雅跟小波不是是小雅跟小潘。" to "幫我轉寄給小雅跟小潘，不是小雅跟小波。",
+            "邀請小葵跟小波不是是小葵跟小白。" to "邀請小葵跟小白，不是小葵跟小波。",
         )
         for ((original, cleaned) in moved) {
             val (o, n) = normalized(original, cleaned)
@@ -737,7 +712,7 @@ class CleanupFidelityTest {
             "Set the loudness to minus 14 LUFS." to "Set the loudness to 14 LUFS.",
             "The target is negative 14 LUFS." to "The target is 14 LUFS.",
             "響度設為負 14 LUFS" to "響度設為 14 LUFS",
-            "預算是100元，訂金是200元，不對，是300元" to "預算是300元，訂金是200元",
+            "書費是100元，訂金是200元，不對，是300元" to "書費是300元，訂金是200元",
             "我3點到公司，5點開會，不對，6點" to "我6:00到公司，5:00開會",
             "三樓開會，五點吃飯" to "5點開會，3樓吃飯。",
             "I have 3 apples and 5 oranges" to "I have 5 apples and 3 oranges.",

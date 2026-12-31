@@ -28,6 +28,11 @@ enum VoiceLevel {
         }
     }
 
+    // 30 Hz 下約一幀起音，停頓約四幀就收回大半，保留字與字的強弱。
+    static func bloomEnergy(_ current: Float, toward target: Float, dt: Float) -> Float {
+        smooth(current, toward: target, dt: dt, attack: 0.034, release: 0.115)
+    }
+
     /// 一階平滑：上升快、下降慢——講話的起音立刻看得到，字與字之間不會閃。
     static func smooth(_ current: Float, toward target: Float, dt: Float, attack: Float = 0.05, release: Float = 0.22) -> Float {
         let tau = target > current ? attack : release

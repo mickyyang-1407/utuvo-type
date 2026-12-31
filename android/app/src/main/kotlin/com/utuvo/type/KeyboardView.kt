@@ -7,10 +7,14 @@ import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.LinearGradient
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -26,10 +30,11 @@ import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
 import kotlin.math.abs
+import kotlin.math.exp
 
 /**
  * 鍵盤畫面（全部程式建立）。版面對齊 iOS build 14：
- * 語音區＝光球置中、左排 EN／繁／简、右排 ⌫／@／送出，頂列品牌＋字幕帶；
+ * 語音區＝花朵置中、左排 EN／繁／简／Emoji、右排標點／刪除／空白／換行，頂列品牌＋字幕帶；
  * 打字區＝左上「🎙 語音」、候選列、右上循環切版面，下面是鍵。
  */
 @SuppressLint("ViewConstructor")
@@ -39,13 +44,15 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
 
     interface Listener {
         fun onOrbTap()
-        /** 長按光球、滑到語言放開：用這個語言翻譯接下來講的話。 */
+        /** 長按花朵、滑到語言放開：用這個語言翻譯接下來講的話。 */
         fun onTranslatePick(target: Translation.Target)
         fun onTranslateArm()
         fun onTranslateCancel()
         fun onSurfaceChanged(surface: Surface)
         fun onCompose(key: Char)
         fun onInsert(text: String)
+        fun markTarget(): MarkTarget? = null
+        fun replaceMark(target: MarkTarget, symbol: String) {}
         fun onDelete()
         fun onSpace()
         fun onEnter()
@@ -66,35 +73,53 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
         fun onAnswerDismiss() {}
         /** 錄音中或整理中按 ✕：這一次作廢，什麼都不貼（mobile-keyboard-1）。 */
         fun onVoiceCancel() {}
+        fun onOpenSettings() {}
+        fun onPhoneDictation() {}
         /** 頂列「復原」：收回剛才一般聽寫／翻譯貼上的文字（delivery-learning-5）。 */
         fun onInsertUndo() {}
-        /** 按住光球不動、在光球上放開：提示「不用按住，點一下」（mobile-keyboard-2）。 */
+        /** 按住花朵不動、在花朵上放開：提示「不用按住，點一下」（mobile-keyboard-2）。 */
         fun onHoldTip() {}
         // ── 收回（手指滑開超過 20dp、或系統取消觸控時）──
         fun onUndoInsert(text: String)
         fun onUndoCompose()
         fun onUndoDelete()
+        fun onKeyReleased() {}
         fun onUndoSpace()
     }
 
     private val dark = AppTheme.isDark(context)
-    private val bg = if (dark) 0xFF1C1C1E.toInt() else 0xFFD3D5DB.toInt()
+    private val bg = if (dark) 0xFF0B1732.toInt() else 0xFFCDDEF9.toInt()
 
-    private val keyBg = if (dark) 0xFF4A4A4E.toInt() else Color.WHITE
-    private val specialBg = if (dark) 0xFF323235.toInt() else 0xFFAEB2BA.toInt()
+    private val keyBg = if (dark) 0xFF273D68.toInt() else Color.WHITE
+    private val specialBg = if (dark) 0xFF192C52.toInt() else 0xFFACC6F5.toInt()
     private val ink = if (dark) Color.WHITE else 0xFF111111.toInt()
-    private val ink2 = if (dark) 0xFFAAAAAA.toInt() else 0xFF5E5650.toInt()
-    private val accent = 0xFFE8620C.toInt()
+    private val ink2 = if (dark) 0xFFAAAAAA.toInt() else 0xFF344B70.toInt()
+    private val accent = context.getColor(R.color.royal_blue)
 
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics)
     private fun dpi(v: Int) = dp(v.toFloat()).toInt()
 
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean = try {
+        super.dispatchTouchEvent(event)
+    } finally {
+        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL)
+            listener.onKeyReleased()
+    }
+
     private var surface = Surface.VOICE
+    val activeSurface: Surface get() = surface
     /** 打字鍵盤增刪排序（[TypingSurfaces]）：目前啟用的、照使用者排的順序。 */
     private var enabledTyping: List<TypingSurfaces.Kind> = TypingSurfaces.DEFAULT_ORDER
     private val sideKeys = mutableMapOf<TypingSurfaces.Kind, TextView>()
-    private val sideStepDp = 50
-    private val sideCenterYDp = 58 + 60
+    private val leftKeys = LinearLayout(context).apply { orientation = VERTICAL }
+    private val rightKeys = LinearLayout(context).apply { orientation = VERTICAL }
+    private val smile = TextView(context)
+    private var picker: VoiceSymbolPanel? = null
+    private var voiceLanguage = DictationLanguage.current(context)
+    private val sideCenterYDp = 110
+    private val orbSizeDp = 108
+    private val actionsTopDp = if (resources.configuration.fontScale > 1.3f) 200 else 188
+    private val hintTopDp = sideCenterYDp + orbSizeDp / 2 + 2
     private var hantPinyin = false
     private var enterLabel = context.getString(R.string.key_return)
     /** Shift 三態（同 iOS）：關／下一個字大寫／鎖住大寫。 */
@@ -109,7 +134,17 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
     private val brand = TextView(context)
     private val transcript = TextView(context)
     private val orb = OrbView(context)
+    private companion object {
+        const val HINT_SP = 13f
+        /** 螢幕高度不到這麼多就是橫著拿的手機（平板和直拿的手機都超過）。 */
+        const val SHORT_SCREEN_DP = 480
+    }
     private val hint = TextView(context)
+    private val settingsLink = android.widget.Button(context)
+    private val phoneOnce = android.widget.Button(context)
+    private var fullHint = false
+    /** 提示正在用「高度不變、字縮小」的排法（[applyHintBounds]）。 */
+    private var hintShrinks = false
     private val switchKey = TextView(context)
     /** 語音區右上的聽寫語言徽章（同 iOS `languageButton`）。 */
     private val langBadge = TextView(context)
@@ -125,6 +160,8 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
     /** 回答卡（Ask anything 的結果）：可捲動的文字 ＋ 插入／複製／關閉。 */
     private val answerCard = LinearLayout(context)
     private val answerText = TextView(context)
+    /** 沒做成的原因，寫在卡片裡面：不會被卡片蓋住，也不會被待機提示換掉。 */
+    private val answerNote = TextView(context)
     private var answerContent = ""
     private var answerInsertBtn: TextView? = null
     private var answerCopyBtn: TextView? = null
@@ -140,7 +177,7 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
     /** 鍵盤收起（視窗隱藏或拆掉）時把語言選單一起關掉，不讓它殘留在下一個 app 上。 */
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
-        if (visibility != VISIBLE) { languageMenu?.dismiss(); languageMenu = null }
+        if (visibility != VISIBLE) { closeSymbols(); languageMenu?.dismiss(); languageMenu = null }
     }
 
     override fun onDetachedFromWindow() {
@@ -176,7 +213,8 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
         setBackgroundColor(bg)
         buildVoice()
         buildTyping()
-        addView(voice, LayoutParams(LayoutParams.MATCH_PARENT, dpi(260)))
+        addView(voice, LayoutParams(LayoutParams.MATCH_PARENT, dpi(actionsTopDp + 34 + 10)))
+        applyModeRowVisibility()
         typingHost.addView(typing, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         typingHost.addView(panel, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(typingHost, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -185,19 +223,26 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
         show(Surface.VOICE, false)
         // Android 15 起鍵盤視窗也是 edge-to-edge：系統會在最下面疊一條導覽列（收起鍵盤 ⌄、切換鍵盤 🌐）。
         // 不讓出這段高度，底排的鍵會被蓋住，按「拼」其實按到「收起鍵盤」（Pixel 7／Android 17 實測）。
-        setOnApplyWindowInsetsListener { _, insets ->
-            val nav = insets.getInsets(WindowInsets.Type.navigationBars())
-            setPadding(nav.left, 0, nav.right, nav.bottom)
-            insets
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            setOnApplyWindowInsetsListener { _, insets ->
+                val nav = insets.getInsets(WindowInsets.Type.navigationBars())
+                // 橫向用過鍵盤後同時改字級又轉直向，視窗高度會停在還沒讓出導覽列的大小、最下面被切掉：下一輪再量一次。
+                if (paddingBottom != nav.bottom) post { requestLayout() }
+                setPadding(nav.left, 0, nav.right, nav.bottom)
+                insets
+            }
         }
     }
 
     // ── 公開 ──
 
     fun show(s: Surface, hantUsesPinyin: Boolean) {
+        closeSymbols()
         surface = s
         hantPinyin = hantUsesPinyin
         voice.visibility = if (s == Surface.VOICE) VISIBLE else GONE
+        // 語音頁與打字頁各有一顆送出鍵，只讓當前頁面提供這個無障礙名稱。
+        voiceEnter?.contentDescription = enterLabel.takeIf { s == Surface.VOICE }
         typing.visibility = if (s == Surface.VOICE) GONE else VISIBLE
         hideCandidatePanel()      // 換版面時整頁候選過期（同 iOS setSurface）
         if (s != Surface.VOICE) {
@@ -267,15 +312,12 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
 
     /** 設定頁的「打字鍵盤」：語音面左側只畫啟用的、照順序重新置中。回傳目前的面還在不在（不在＝呼叫端切回語音）。 */
     fun setEnabledTyping(list: List<TypingSurfaces.Kind>): Boolean {
-        enabledTyping = list
-        val offsets = TypingSurfaces.sideOffsets(list.size, sideStepDp)
-        for ((kind, view) in sideKeys) {
-            val index = list.indexOf(kind)
-            view.visibility = if (index >= 0) VISIBLE else GONE
-            if (index >= 0) (view.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-                lp.topMargin = dpi(sideCenterYDp + offsets[index] - 22)
-                view.layoutParams = lp
-            }
+        if (enabledTyping != list || leftKeys.childCount == 0) {
+            enabledTyping = list.toList()
+            val keys = list.mapNotNull { sideKeys[it] }
+            leftKeys.removeAllViews()
+            val all = keys.take(1) + smile + keys.drop(1)
+            all.chunked(2).forEach { keyRow(leftKeys, it) }
         }
         return kindOf(surface)?.let { it in list } ?: true
     }
@@ -403,19 +445,57 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
     fun setEnterLabel(label: String) {
         enterLabel = label
         if (surface != Surface.VOICE) buildRows()
-        voiceEnter?.text = label
+        voiceEnter?.apply {
+            text = label
+            contentDescription = label.takeIf { surface == Surface.VOICE }
+        }
     }
 
     fun showSwitchKey(show: Boolean) { switchKey.visibility = if (show) VISIBLE else GONE }
 
-    fun setHint(text: String, error: Boolean) {
+    fun setHint(text: String, error: Boolean, offerSettings: Boolean = false, offerPhone: Boolean = false) {
         hint.text = text
-        hint.setTextColor(if (error) 0xFFD32F2F.toInt() else ink2)
+        hint.setTextColor(if (error) (if (dark) 0xFFFF9A92.toInt() else 0xFFAE2828.toInt()) else ink2)
+        settingsLink.visibility = if (offerSettings) VISIBLE else GONE
+        phoneOnce.visibility = if (offerSettings && offerPhone) VISIBLE else GONE
+        langBadge.visibility = if (phoneOnce.visibility == VISIBLE || isCancelVisible()) GONE else VISIBLE
+        brand.visibility = if (!offerSettings && transcript.visibility != VISIBLE) VISIBLE else GONE
+        // 卡片和選取範圍會暫時縮回提示列。連續兩個錯誤也要按現在的版面重算。
+        fullHint = error
+        if (!isAnswerCardVisible()) applyModeRowVisibility()
+    }
+
+    fun recordingHintText() = hint.text.toString()
+
+    /** 整個鍵盤在畫面上還不夠，必須同時看得到辨識去向和取消鍵。 */
+    fun recordingControlsVisible(): Boolean {
+        fun shown(v: View): Boolean {
+            val rect = android.graphics.Rect()
+            return v.isShown && v.alpha > 0f && v.getGlobalVisibleRect(rect) && rect.width() > 0 && rect.height() > 0
+        }
+        return surface == Surface.VOICE && picker == null && shown(voice) && shown(hint) && shown(cancelKey) &&
+            hint.text.isNotBlank() && !isAnswerCardVisible()
+    }
+
+    // 在可見鍵盤上錄音或剛輸入尚未選字時，避免換到外螢幕的瞬間自動休眠。
+    // 不取得喚醒鎖，不喚醒已鎖的手機，電源鍵、隱藏和離開欄位仍照常停止。
+    private val endTyping = Runnable { keepScreenOn = orb.listening }
+
+    fun holdCompositionUntil(deadline: Long) {
+        removeCallbacks(endTyping)
+        val remaining = deadline - android.os.SystemClock.uptimeMillis()
+        keepScreenOn = orb.listening || remaining > 0
+        if (remaining > 0) postDelayed(endTyping, remaining)
     }
 
     fun setListening(on: Boolean) {
+        removeCallbacks(endTyping)
+        keepScreenOn = on
+        if (on) {
+            closeSymbols()
+            if (settingsLink.visibility == VISIBLE || fullHint) setHint(context.getString(R.string.hint_idle), false)
+        }
         orb.listening = on
-        if (!on) orb.level = 0f
         applyModeRowVisibility()
     }
 
@@ -425,8 +505,8 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
      */
     fun setCancelVisible(on: Boolean) {
         cancelKey.visibility = if (on) VISIBLE else GONE
-        langBadge.visibility = if (on) GONE else VISIBLE
-        if (on) undoChip.visibility = GONE
+        langBadge.visibility = if (on || phoneOnce.visibility == VISIBLE) GONE else VISIBLE
+        if (on) { closeSymbols(); undoChip.visibility = GONE }
     }
 
     fun isCancelVisible(): Boolean = cancelKey.visibility == VISIBLE
@@ -438,16 +518,17 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
 
     fun isInsertUndoVisible(): Boolean = undoChip.visibility == VISIBLE
 
-    /** 說出要怎麼改：光球轉薰衣草（同 iOS `micButton.setTint(edit:)`）。 */
+    /** 說出要怎麼改：花朵轉薰衣草（同 iOS `micButton.setTint(edit:)`）。 */
     fun setEditMode(on: Boolean) { orb.editPalette = on }
 
-    fun setLevel(rmsDb: Float) { orb.level = ((rmsDb + 2f) / 12f).coerceIn(0f, 1f) }
+    fun setLevel(rmsDb: Float) { orb.receiveLevel((rmsDb + 1f) / 10f) }
+    fun setCloudLevel(energy: Float) { orb.receiveLevel(energy) }
 
     /** 字幕帶：有字就顯示逐字稿、沒字就回到品牌。 */
     fun showTranscript(text: String) {
         transcript.text = text
         transcript.visibility = if (text.isEmpty()) GONE else VISIBLE
-        brand.visibility = if (text.isEmpty()) VISIBLE else GONE
+        brand.visibility = if (text.isEmpty() && settingsLink.visibility != VISIBLE) VISIBLE else GONE
     }
 
     // ── 語音模式切換列 ──
@@ -461,11 +542,10 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
         }
         return TextView(context).apply {
             text = label
-            textSize = 12f
             gravity = Gravity.CENTER
-            maxLines = 1
-            isSingleLine = true
+            maxLines = 1   // 不用isSingleLine：那樣系統不會照寬度縮字
             typeface = Typeface.DEFAULT_BOLD
+            shrinkToFit(9, 12f)
             val pad = dpi(8)
             setPadding(pad, 0, pad, 0)
             contentDescription = label
@@ -491,15 +571,15 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
     }
 
     /**
-     * 目前選的語音模式（決定光球顏色、提示、接下來送到模型的是哪一種）。
+     * 目前選的語音模式（決定花朵顏色、提示、接下來送到模型的是哪一種）。
      * 鍵盤只是畫出來，選取邏輯在 [com.utuvo.type.core.VoiceMode]。
      */
     fun setVoiceMode(mode: com.utuvo.type.core.VoiceMode) {
         for ((m, chip) in modeChips) {
             val on = m == mode
             chip.background = roundedRect(
-                if (on) accent else (if (dark) 0xFF323235.toInt() else 0xFFEBEDF2.toInt()),
-                dpi(15)
+                if (on) accent else (if (dark) 0xFF192C52.toInt() else 0xFFEAF1FF.toInt()),
+                dpi(8)
             )
             chip.setTextColor(if (on) Color.WHITE else ink2)
         }
@@ -511,19 +591,68 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
 
     fun showModeRow(show: Boolean) {
         modeRowWanted = show
-        if (show) { answerCard.visibility = GONE; scopeRow.visibility = GONE }
+        if (show) { setAnswerCardShown(false); scopeRow.visibility = GONE }
         applyModeRowVisibility()
     }
 
     /**
-     * 錄音中藏起模式列（講到一半不會換模式），提示文字可以用兩行（例如雲端辨識的隱私說明）；
-     * 閒置時模式列在，提示只留一行，不然第二行會被模式列蓋住。
+     * 錄音中藏起模式列（講到一半不會換模式），提示放寬到整列、不限行數並撐開語音區高度，
+     * 讓 320dp 寬度與 200% 字級下也能完整看見音訊去向；閒置時維持原本 200dp 與 232dp 高度，不改變一般畫面任何像素。
      */
     private fun applyModeRowVisibility() {
-        val show = modeRowWanted && !orb.listening
+        val listening = orb.listening
+        val show = modeRowWanted && !listening && !fullHint && scopeRow.visibility != VISIBLE
         modeRow.visibility = if (show) VISIBLE else GONE
-        hint.maxLines = if (show) 1 else 2
-        hint.ellipsize = if (show) android.text.TextUtils.TruncateAt.END else null
+        hint.maxLines = if (show) 1 else Int.MAX_VALUE
+        hint.ellipsize = null
+        applyHintBounds(expanded = listening || fullHint)
+    }
+
+    /**
+     * 橫著拿的手機畫面很矮，語音區一長高，上面的打字欄位就被擠出去。
+     * 那時高度不動，改把字縮到放得下，最小不低於系統字 100% 時的大小。
+     */
+    private fun applyHintBounds(expanded: Boolean) {
+        val baseHeight = dpi(actionsTopDp + 34 + 10)
+        val shrink = expanded && resources.configuration.screenHeightDp < SHORT_SCREEN_DP
+        val grow = expanded && !shrink
+        val autoSize = !grow
+        if (autoSize != hintShrinks) {
+            hintShrinks = autoSize
+            if (autoSize) hint.shrinkToFit(10, HINT_SP)
+            else {
+                hint.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE)
+                hint.textSize = HINT_SP
+            }
+        }
+        (hint.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            val wantedWidth = if (expanded) LayoutParams.MATCH_PARENT else dpi(200)
+            val wantedHeight = when {
+                shrink -> baseHeight - lp.topMargin - dpi(4)
+                grow -> LayoutParams.WRAP_CONTENT
+                else -> dpi(actionsTopDp - hintTopDp)
+            }
+            val wantedSide = if (expanded) dpi(12) else 0
+            val wantedBottom = if (grow) dpi(10) else 0
+            if (lp.width != wantedWidth || lp.height != wantedHeight || lp.leftMargin != wantedSide ||
+                lp.rightMargin != wantedSide || lp.bottomMargin != wantedBottom) {
+                lp.width = wantedWidth
+                lp.height = wantedHeight
+                lp.leftMargin = wantedSide
+                lp.rightMargin = wantedSide
+                lp.bottomMargin = wantedBottom
+                hint.layoutParams = lp
+            }
+        }
+        val wantedMin = if (grow) baseHeight else 0
+        if (voice.minimumHeight != wantedMin) voice.minimumHeight = wantedMin
+        (voice.layoutParams as? LayoutParams)?.let { vp ->
+            val wantedHeight = if (grow) LayoutParams.WRAP_CONTENT else baseHeight
+            if (vp.height != wantedHeight) {
+                vp.height = wantedHeight
+                voice.layoutParams = vp
+            }
+        }
     }
 
     // ── 改寫範圍選擇（這一段／全部文字）──
@@ -531,11 +660,12 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
     private fun scopeButton(label: String, scope: com.utuvo.type.core.EditScope): TextView =
         TextView(context).apply {
             text = label
-            textSize = 13f
+            maxLines = 1
+            shrinkToFit(10, 13f)
             gravity = Gravity.CENTER
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(ink)
-            background = roundedRect(if (dark) 0xFF4A4A4E.toInt() else Color.WHITE, dpi(10))
+            background = roundedRect(if (dark) 0xFF273D68.toInt() else Color.WHITE, dpi(10))
             contentDescription = label
             val pad = dpi(10)
             setPadding(pad, 0, pad, 0)
@@ -558,8 +688,8 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
      * （[android.view.inputmethod.ExtractedText] 為 null 或被截斷），「全部文字」就不給。
      */
     fun showScopePicker(allAvailable: Boolean) {
-        answerCard.visibility = GONE
-        modeRow.visibility = GONE; hint.maxLines = 1; hint.ellipsize = android.text.TextUtils.TruncateAt.END
+        setAnswerCardShown(false)
+        modeRow.visibility = GONE; applyHintBounds(expanded = false)
         val inner = scopeRow.getChildAt(0) as? LinearLayout ?: return
         val paragraph = inner.getChildAt(0) ?: return
         val all = inner.getChildAt(1) ?: return
@@ -571,9 +701,12 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
         scopeRow.visibility = VISIBLE
     }
 
-    fun hideScopePicker() { scopeRow.visibility = GONE }
+    fun hideScopePicker() {
+        scopeRow.visibility = GONE
+        applyModeRowVisibility()
+    }
 
-    /** 範圍選擇是不是正顯示（光球在這個狀態下是「取消」，不是「開始錄音」）。 */
+    /** 範圍選擇是不是正顯示（花朵在這個狀態下是「取消」，不是「開始錄音」）。 */
     fun isScopePickerVisible(): Boolean = scopeRow.visibility == VISIBLE
 
     // ── 回答卡（Ask anything）──
@@ -581,30 +714,46 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
     private fun answerButton(label: String, desc: String, onClick: () -> Unit): TextView =
         TextView(context).apply {
             text = label
-            textSize = 13f
+            maxLines = 1
+            shrinkToFit(10, 13f)
             gravity = Gravity.CENTER
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(ink)
-            background = roundedRect(if (dark) 0xFF4A4A4E.toInt() else Color.WHITE, dpi(10))
+            background = roundedRect(if (dark) 0xFF273D68.toInt() else Color.WHITE, dpi(10))
             contentDescription = desc
             val pad = dpi(10)
             setPadding(pad, 0, pad, 0)
             setOnClickListener { onClick() }
         }
 
+    /** 字平常是[normalSp]，放不下就縮，最小[smallestDp]。上限一定要比下限大，不然系統會丟例外：字級調到0.75時，13sp比10dp還小。 */
+    private fun TextView.shrinkToFit(smallestDp: Int, normalSp: Float) {
+        val smallest = dpi(smallestDp)
+        val normal = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, normalSp, resources.displayMetrics).toInt()
+        setAutoSizeTextTypeUniformWithConfiguration(smallest, maxOf(normal, smallest + 1), 1, TypedValue.COMPLEX_UNIT_PX)
+    }
+
     private fun buildAnswerCard() {
         answerCard.orientation = VERTICAL
-        answerCard.setBackgroundColor(if (dark) 0xFF2C2C2E.toInt() else 0xFFF7F8FA.toInt())
+        answerCard.setBackgroundColor(if (dark) 0xFF14233C.toInt() else 0xFFF7F8FA.toInt())
+        answerNote.apply {
+            setTextColor(if (dark) 0xFFFF8A80.toInt() else 0xFFD32F2F.toInt())
+            gravity = Gravity.CENTER_VERTICAL
+            // 高度固定、字自己縮到放得下：系統字放到最大時，下面還留得住講過的話和按鈕。
+            shrinkToFit(10, 13f)
+            visibility = GONE
+        }
+        answerCard.addView(answerNote, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dpi(40)).apply {
+            setMargins(dpi(10), dpi(4), dpi(10), 0)
+        })
         answerText.apply {
             setTextColor(ink)
             textSize = 14f
-            maxLines = 3
-            ellipsize = android.text.TextUtils.TruncateAt.END
             contentDescription = context.getString(R.string.answer_card)
         }
-        answerCard.addView(answerText, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply {
-            setMargins(dpi(10), dpi(8), dpi(10), 0)
-        })
+        // 字放大或內容很長時捲動看，不會切掉半行、也不會把原因或按鈕擠出去。
+        answerCard.addView(android.widget.ScrollView(context).apply { addView(answerText) },
+            LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { setMargins(dpi(10), dpi(6), dpi(10), 0) })
         val buttons = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         answerInsertBtn = answerButton(context.getString(R.string.answer_insert), context.getString(R.string.answer_insert)) {
             listener.onAnswerInsert(answerContent)
@@ -616,22 +765,38 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
             listener.onAnswerDismiss()
         }.also { buttons.addView(it, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)) }
         answerCard.addView(buttons, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-            setMargins(dpi(10), dpi(6), dpi(10), dpi(8))
+            setMargins(dpi(10), dpi(6), dpi(10), dpi(6))
         })
-        answerCard.visibility = GONE
+        setAnswerCardShown(false)
+        // 點卡片上的字不能穿過去按到底下的花朵（會在卡片蓋著的時候開始錄音）；左右滑照樣換版面。
+        attachSwipe(answerCard)
+    }
+
+    /** 卡片蓋住花朵和下面的提示，所以提示一起藏起來；要說的話放在卡片裡（[answerNote]）。 */
+    private fun setAnswerCardShown(on: Boolean) {
+        answerCard.visibility = if (on) VISIBLE else GONE
+        hint.visibility = if (on) INVISIBLE else VISIBLE
+    }
+
+    private fun setAnswer(text: String, note: String?) {
+        answerContent = text
+        answerText.text = text
+        (answerText.parent as? android.widget.ScrollView)?.scrollTo(0, 0)
+        answerNote.text = note
+        answerNote.visibility = if (note == null) GONE else VISIBLE
     }
 
     /**
-     * 顯示回答卡（Ask anything 的結果）。回答比三行長時中間省略——要看全文就插入或複製。
+     * 顯示回答卡（Ask anything 的結果；沒做成時是使用者講過的話，[note]＝原因）。比較長的內容可以捲動。
      * 顯示回答卡時把模式切換列收起來，兩個面板不會疊在一起。
      */
-    fun showAnswerCard(text: String) {
-        answerContent = text
-        answerText.text = text
+    fun showAnswerCard(text: String, note: String? = null) {
+        closeSymbols()
+        setAnswer(text, note)
         resetAnswerButtons()
-        modeRow.visibility = GONE; hint.maxLines = 1; hint.ellipsize = android.text.TextUtils.TruncateAt.END
+        modeRow.visibility = GONE; applyHintBounds(expanded = false)
         scopeRow.visibility = GONE
-        answerCard.visibility = VISIBLE
+        setAnswerCardShown(true)
     }
 
     /**
@@ -639,15 +804,15 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
      * 幫我寫與改寫都已經把文字插進欄位了，這裡唯一的用途就是讓使用者收回去。
      */
     fun showUndoCard(text: String) {
-        answerContent = text
-        answerText.text = text
+        closeSymbols()
+        setAnswer(text, note = null)
         answerInsertBtn?.visibility = GONE
         // 「複製」這個位置改成「復原」：空字串代表復原，不是插入
         labelAnswerButton(answerCopyBtn, R.string.answer_undo) { listener.onAnswerInsert("") }
         labelAnswerButton(answerCloseBtn, R.string.answer_close) { listener.onAnswerDismiss() }
-        modeRow.visibility = GONE; hint.maxLines = 1; hint.ellipsize = android.text.TextUtils.TruncateAt.END
+        modeRow.visibility = GONE; applyHintBounds(expanded = false)
         scopeRow.visibility = GONE
-        answerCard.visibility = VISIBLE
+        setAnswerCardShown(true)
     }
 
     /** 從「復原卡」回到一般回答卡的按鈕設定（同一組元件會被重複使用）。 */
@@ -667,10 +832,19 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
         button.setOnClickListener { onClick() }
     }
 
+    /** 複製好了：直接標在按鈕上，原因那一行留著。 */
+    fun markAnswerCopied() {
+        answerCopyBtn?.apply {
+            text = "✓ " + context.getString(R.string.answer_copy)
+            contentDescription = context.getString(R.string.answer_copied)
+        }
+    }
+
     fun hideAnswerCard() {
-        answerCard.visibility = GONE
+        setAnswerCardShown(false)
         answerContent = ""
         resetAnswerButtons()
+        applyModeRowVisibility()
     }
 
     fun isAnswerCardVisible(): Boolean = answerCard.visibility == VISIBLE
@@ -683,7 +857,9 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
         val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         brand.apply {
             text = context.getString(R.string.app_name)
-            setTextColor(ink); textSize = 17f; typeface = Typeface.DEFAULT_BOLD
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.CENTER_VERTICAL
+            setTextColor(ink); typeface = Typeface.DEFAULT_BOLD
+            shrinkToFit(10, 17f)
             val icon = context.getDrawable(R.mipmap.ic_launcher)?.apply { setBounds(0, 0, dpi(28), dpi(28)) }
             setCompoundDrawables(icon, null, null, null)
             compoundDrawablePadding = dpi(8)
@@ -693,7 +869,32 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
             ellipsize = android.text.TextUtils.TruncateAt.START
             visibility = GONE
         }
-        top.addView(brand, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        settingsLink.apply {
+            text = context.getString(R.string.keyboard_open_settings)
+            fitLabel()
+            setTextColor(Color.WHITE)
+            setTypeface(Typeface.DEFAULT_BOLD)
+            background = roundedRect(accent, dpi(10))
+            setPadding(dpi(8), 0, dpi(8), 0)
+            setOnClickListener { listener.onOpenSettings() }
+            visibility = GONE
+        }
+        phoneOnce.apply {
+            text = context.getString(R.string.keyboard_phone_once)
+            isAllCaps = false; maxLines = 2; minWidth = 0
+            setHorizontallyScrolling(false)
+            includeFontPadding = false
+            gravity = Gravity.CENTER
+            shrinkToFit(11, 14f)
+            setTextColor(accent)
+            background = roundedRect(if (dark) 0xFF192C52.toInt() else 0xFFEAF1FF.toInt(), dpi(10))
+            setPadding(dpi(3), 0, dpi(3), 0)
+            setOnClickListener { if (isShown && !orb.listening) listener.onPhoneDictation() }
+            visibility = GONE
+        }
+        top.addView(settingsLink, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { rightMargin = dpi(8) })
+        top.addView(phoneOnce, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1.1f))
+        top.addView(brand, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         top.addView(transcript, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         // 聽寫語言徽章（同 iOS 右上）：09-29 真機回報徽章會被擠成直排兩行、按鈕變高。
         // 一律單行、固定寬度（照字量出來），左邊的 brand／transcript 先讓寬度。
@@ -701,8 +902,10 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
             gravity = Gravity.CENTER
             maxLines = 1
             isSingleLine = true
+            includeFontPadding = false
+            isFallbackLineSpacing = false
             setTextColor(ink); textSize = 13f; typeface = Typeface.DEFAULT_BOLD
-            background = roundedRect(if (dark) 0xFF323235.toInt() else 0xFFEBEDF2.toInt(), dpi(15))
+            background = roundedRect(if (dark) 0xFF192C52.toInt() else 0xFFEAF1FF.toInt(), dpi(8))
             contentDescription = context.getString(R.string.key_dictation_language)
         }
         undoChip.apply {
@@ -710,8 +913,9 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
             gravity = Gravity.CENTER
             maxLines = 1
             isSingleLine = true
+            includeFontPadding = false; isFallbackLineSpacing = false   // 中文的行高比較高，字級2.0時「復原」下緣會被切
             setTextColor(accent); textSize = 13f; typeface = Typeface.DEFAULT_BOLD
-            background = roundedRect(if (dark) 0xFF323235.toInt() else 0xFFEBEDF2.toInt(), dpi(15))
+            background = roundedRect(if (dark) 0xFF192C52.toInt() else 0xFFEAF1FF.toInt(), dpi(8))
             setPadding(dpi(12), 0, dpi(12), 0)
             contentDescription = context.getString(R.string.undo_insert_desc)
             visibility = GONE
@@ -727,7 +931,7 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
             text = "✕"
             gravity = Gravity.CENTER
             setTextColor(ink); textSize = 15f; typeface = Typeface.DEFAULT_BOLD
-            background = roundedRect(if (dark) 0xFF323235.toInt() else 0xFFEBEDF2.toInt(), dpi(15))
+            background = roundedRect(if (dark) 0xFF192C52.toInt() else 0xFFEAF1FF.toInt(), dpi(8))
             contentDescription = context.getString(R.string.key_cancel_voice)
             visibility = GONE
             KeyFeedback.attach(this, KeyFeedback.Kind.SPECIAL)
@@ -735,7 +939,7 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
         }
         top.addView(cancelKey, LinearLayout.LayoutParams(dpi(52), dpi(30)).apply { rightMargin = dpi(6) })
         switchKey.apply {
-            text = "🌐"; textSize = 18f; gravity = Gravity.CENTER
+            text = "🌐"; gravity = Gravity.CENTER; maxLines = 1; shrinkToFit(10, 18f)
             setOnClickListener { listener.onSwitchKeyboard() }
             contentDescription = context.getString(R.string.key_switch)
         }
@@ -761,7 +965,7 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
         var orbSwiped = false
         orb.setOnTouchListener { v, e ->
             if (!arcVisible) {
-                // 光球上左右滑一樣切換版面（同 iOS：整個鍵盤都有 pan 手勢）；認到滑動就吃掉這次觸控，不會順手觸發點擊。
+                // 花朵上左右滑一樣切換版面（同 iOS：整個鍵盤都有 pan 手勢）；認到滑動就吃掉這次觸控，不會順手觸發點擊。
                 return@setOnTouchListener when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> { orbDownX = e.rawX; orbDownY = e.rawY; orbSwiped = false; false }
                     MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> {
@@ -783,7 +987,7 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
                     when {
                         nearest == null -> {
                             listener.onTranslateCancel()
-                            // 按住不動、在光球上放開＝以為要按住說話：告訴他點一下就好（拖到空白處放開維持一般取消）。
+                            // 按住不動、在花朵上放開＝以為要按住說話：告訴他點一下就好（拖到空白處放開維持一般取消）。
                             if (com.utuvo.type.core.ArcPick.showsHoldTip(null, onOrb, e.eventTime - e.downTime)) {
                                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                                 listener.onHoldTip()
@@ -808,65 +1012,122 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
             true
         }
         orb.contentDescription = context.getString(R.string.orb)
-        voice.addView(orb, FrameLayout.LayoutParams(dpi(120), dpi(120), Gravity.CENTER_HORIZONTAL).apply { topMargin = dpi(58) })
+        voice.addView(orb, FrameLayout.LayoutParams(dpi(orbSizeDp), dpi(orbSizeDp), Gravity.CENTER_HORIZONTAL).apply { topMargin = dpi(sideCenterYDp - orbSizeDp / 2) })
         buildArc()
         topBand = top
 
         hint.apply {
-            text = context.getString(R.string.hint_idle); textSize = 13f; setTextColor(ink2); gravity = Gravity.CENTER
+            text = context.getString(R.string.hint_idle); textSize = HINT_SP; setTextColor(ink2); gravity = Gravity.CENTER
+            includeFontPadding = false; isFallbackLineSpacing = false
         }
-        voice.addView(hint, FrameLayout.LayoutParams(dpi(200), LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL).apply { topMargin = dpi(184) })
+        voice.addView(hint, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, dpi(actionsTopDp - hintTopDp)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL; topMargin = dpi(hintTopDp)
+        })
 
-        // 三個面板共用同一個位置（206dp 起），任一時間只有一個可見：模式列／範圍選擇／回答卡。
+        // 三個面板共用同一個位置，任一時間只有一個可見：模式列／範圍選擇／回答卡。
         buildModeRow()
         voice.addView(modeRow, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, dpi(34)).apply {
-            leftMargin = dpi(16); rightMargin = dpi(16); topMargin = dpi(206)
+            leftMargin = dpi(16); rightMargin = dpi(16); topMargin = dpi(actionsTopDp)
         })
 
         buildScopeRow()
         voice.addView(scopeRow, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, dpi(34)).apply {
-            leftMargin = dpi(16); rightMargin = dpi(16); topMargin = dpi(206)
+            leftMargin = dpi(16); rightMargin = dpi(16); topMargin = dpi(actionsTopDp)
         })
 
-        // 回答卡蓋住光球那一塊：結果比光球重要，看得到回答才需要再按一次光球。
+        // 回答卡蓋住花朵那一整塊：結果比花朵重要，看得到回答才需要再按一次花朵。
+        // 底部停在212dp：再往下，按鈕會跟系統的「收起鍵盤」「切換鍵盤」疊在一起。
         buildAnswerCard()
-        voice.addView(answerCard, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, dpi(128)).apply {
+        voice.addView(answerCard, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, dpi(160)).apply {
             leftMargin = dpi(12); rightMargin = dpi(12); topMargin = dpi(52)
         })
 
-        // 兩側對稱圓鈕：44dp、邊距 16dp、上下間距 50dp（同 iOS）
-        val step = 50
-        val centerY = 58 + 60
-        fun side(label: String, desc: String, left: Boolean, offset: Int, bold: Boolean = true, color: Int = ink,
-                 repeatMs: Long? = null, onUndo: () -> Unit = {}, action: () -> Unit): TextView =
-            TextView(context).apply {
-                text = label; textSize = 16f; gravity = Gravity.CENTER; setTextColor(color)
-                if (bold) typeface = Typeface.DEFAULT_BOLD
-                val normal = round(keyBg)
-                val pressed = round(specialBg)
-                background = normal
-                contentDescription = desc
-                val press: (Boolean) -> Unit = { down -> background = if (down) pressed else normal }
-                if (repeatMs != null) KeyFeedback.bindRepeatKey(this, KeyFeedback.Kind.SPECIAL, repeatMs,
-                    onUndo = onUndo, onSwipe = { s -> swipeSurface(s) }, onPress = press) { action() }
-                else KeyFeedback.bindUndoKey(this, KeyFeedback.Kind.SPECIAL,
-                    onUndo = onUndo, onSwipe = { s -> swipeSurface(s) }, onPress = press) { action() }
-                voice.addView(this, FrameLayout.LayoutParams(dpi(44), dpi(44), if (left) Gravity.START else Gravity.END).apply {
-                    topMargin = dpi(centerY + offset - 22)
-                    if (left) leftMargin = dpi(16) else rightMargin = dpi(16)
-                })
+        fun side(label: String, desc: String = label, key: TextView = TextView(context)) = key.apply {
+            text = label
+            gravity = Gravity.CENTER
+            maxLines = 1
+            setHorizontallyScrolling(false)
+            shrinkToFit(9, 16f)
+            setPadding(dpi(2), 0, dpi(2), 0)
+            setTextColor(ink)
+            typeface = Typeface.DEFAULT_BOLD
+            background = keyShape(keyBg)
+            contentDescription = desc
+        }
+        fun typingKey(kind: TypingSurfaces.Kind, label: String, description: Int) {
+            sideKeys[kind] = side(label, context.getString(description)).also {
+                KeyFeedback.bindReleaseKey(it, KeyFeedback.Kind.SPECIAL) { listener.onSurfaceChanged(surfaceOf(kind)) }
             }
-        sideKeys[TypingSurfaces.Kind.EN] = side("EN", context.getString(R.string.kb_english), true, -step) { listener.onSurfaceChanged(Surface.EN) }
-        sideKeys[TypingSurfaces.Kind.HANT] = side("繁", context.getString(R.string.kb_hant), true, 0) { listener.onSurfaceChanged(Surface.HANT) }
-        sideKeys[TypingSurfaces.Kind.HANS] = side("简", context.getString(R.string.kb_hans), true, step) { listener.onSurfaceChanged(Surface.HANS) }
+        }
+        typingKey(TypingSurfaces.Kind.EN, "EN", R.string.kb_english)
+        typingKey(TypingSurfaces.Kind.HANT, "繁", R.string.kb_hant)
+        typingKey(TypingSurfaces.Kind.HANS, "简", R.string.kb_hans)
+        side("☺︎", "Emoji", smile)
+        smile.setAutoSizeTextTypeUniformWithConfiguration(16, 27, 1, TypedValue.COMPLEX_UNIT_DIP)
+        KeyFeedback.bindReleaseKey(smile, KeyFeedback.Kind.SPECIAL) { openSymbols(true) }
         setEnabledTyping(enabledTyping)
-        // 語音區的 ⌫：長按每 0.08 秒刪一次（同 iOS `deleteLongPress`），滑開把剛刪掉的字補回來。
-        side("⌫", context.getString(R.string.key_delete), false, -step, bold = false,
-            repeatMs = 80L, onUndo = { listener.onUndoDelete() }) { listener.onDelete() }
-        side("@", "@", false, 0, bold = false, onUndo = { listener.onUndoInsert("@") }) { listener.onInsert("@") }
-        voiceEnter = side(enterLabel, enterLabel, false, step, color = accent) { listener.onEnter() }.apply { textSize = 12f }
+        val marks = side(context.getString(R.string.voice_marks), context.getString(R.string.voice_punctuation))
+        KeyFeedback.bindReleaseKey(marks, KeyFeedback.Kind.SPECIAL) { openSymbols(false) }
+        val delete = side("⌫", context.getString(R.string.key_delete))
+        delete.setAutoSizeTextTypeUniformWithConfiguration(14, 24, 1, TypedValue.COMPLEX_UNIT_DIP)
+        KeyFeedback.bindRepeatKey(delete, KeyFeedback.Kind.SPECIAL, 80L,
+            onUndo = listener::onUndoDelete, onSwipe = ::swipeSurface, action = listener::onDelete)
+        val space = side(context.getString(R.string.key_space))
+        KeyFeedback.bindUndoKey(space, KeyFeedback.Kind.SPECIAL, onUndo = listener::onUndoSpace,
+            onSwipe = ::swipeSurface, action = listener::onSpace)
+        val enter = side(enterLabel)
+        voiceEnter = enter
+        KeyFeedback.bindReleaseKey(enter, KeyFeedback.Kind.SPECIAL, listener::onEnter)
+        keyRow(rightKeys, listOf(marks, delete))
+        keyRow(rightKeys, listOf(space, enter))
+        for (group in listOf(leftKeys, rightKeys)) {
+            group.gravity = Gravity.CENTER_VERTICAL
+            val edge = if (group === leftKeys) Gravity.START else Gravity.END
+            voice.addView(group, FrameLayout.LayoutParams(dpi(100), dpi(112), edge).apply {
+                leftMargin = dpi(8); rightMargin = dpi(8); topMargin = dpi(sideCenterYDp - 56)
+            })
+        }
+        answerCard.bringToFront()
         attachSwipe(voice)
         attachSwipe(top)
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val available = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+        val groupWidth = ((available - dpi(orbSizeDp + 16)) / 2).coerceIn(1, dpi(158))
+        leftKeys.layoutParams.width = groupWidth
+        rightKeys.layoutParams.width = groupWidth
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    private fun keyRow(group: LinearLayout, keys: List<TextView>) {
+        val row = LinearLayout(context)
+        for (key in keys) {
+            (key.parent as? ViewGroup)?.removeView(key)
+            row.addView(key, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply {
+                setMargins(dpi(3), dpi(3), dpi(3), dpi(3))
+            })
+        }
+        group.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, dpi(56)))
+    }
+
+    private fun openSymbols(emoji: Boolean) {
+        if (picker != null || orb.listening || isCancelVisible() || arcVisible) return
+        val panel = VoiceSymbolPanel(context, listener, ink, keyBg, specialBg, accent, ::closeSymbols)
+        if (emoji) panel.emoji() else panel.marks(voiceLanguage)
+        panel.setBackgroundColor(bg)
+        picker = panel
+        voice.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        voice.visibility = GONE
+        addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, dpi(actionsTopDp + 44)))
+    }
+
+    fun closeSymbols() {
+        val panel = picker ?: return
+        picker = null
+        removeView(panel)
+        voice.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        voice.visibility = if (surface == Surface.VOICE) VISIBLE else GONE
     }
 
     // ── 長按翻譯的語言弧 ──
@@ -876,11 +1137,13 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
         val label = context.getString(language.shortRes)
         langBadge.text = label
         val w = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        val h = View.MeasureSpec.makeMeasureSpec(dpi(30), View.MeasureSpec.EXACTLY)
+        val height = dpi(if (resources.configuration.fontScale > 1.3f) 40 else 30)
+        val h = View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
         langBadge.measure(w, h)
         val width = maxOf(dpi(52), langBadge.measuredWidth + dpi(20))
         (langBadge.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             lp.width = width
+            lp.height = height
             langBadge.layoutParams = lp
         }
         langBadge.contentDescription =
@@ -889,6 +1152,7 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
 
     /** 徽章選完：換聽寫語言，順便把弧重畫（來源變了，弧上的預設語言也變）。 */
     fun setDictationLanguage(language: DictationLanguage) {
+        voiceLanguage = language
         setLanguageBadge(language)
         arcTargets = Translation.quickPick(context)
         rebuildArc()
@@ -900,8 +1164,8 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
         val labels = DictationLanguage.all.map { context.getString(it.labelRes) }.toTypedArray()
         val checked = DictationLanguage.all.indexOf(current)
         val list = ListView(context).apply {
-            // 10-10 Micky：深色模式這個選單幾乎看不到字——系統樣式在鍵盤服務裡是深色字，背景卻是深灰。
-            // 文字跟著鍵盤的 ink、勾選記號用橘色，深淺色都看得清楚。
+            // 10-10 使用者：深色模式這個選單幾乎看不到字——系統樣式在鍵盤服務裡是深色字，背景卻是深灰。
+            // 文字跟著鍵盤的 ink、勾選記號用藍色，深淺色都看得清楚。
             adapter = object : ArrayAdapter<String>(context, android.R.layout.simple_list_item_single_choice, labels) {
                 override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
                     super.getView(position, convertView, parent).also { row ->
@@ -930,7 +1194,7 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
             width = dpi(200)                        // PopupWindow 的寬高是像素值，不是 MeasureSpec
             height = minOf(labels.size * dpi(48), dpi(300))
             isOutsideTouchable = true
-            setBackgroundDrawable(roundedRect(if (dark) 0xFF2A2A2E.toInt() else Color.WHITE, dpi(12)))
+            setBackgroundDrawable(roundedRect(if (dark) 0xFF192948.toInt() else Color.WHITE, dpi(12)))
         }
         languageMenu = popup
         popup.showAsDropDown(langBadge, 0, -dpi(4))
@@ -943,12 +1207,12 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
     }
 
 
-    /** 語言點＋最後一顆「＋新增語言」排在光球上方的半圓弧（半徑 86dp、左右各 70°）。 */
+    /** 語言點＋最後一顆「＋新增語言」排在花朵上方的半圓弧（半徑 86dp、左右各 70°）。 */
     private fun buildArc() {
         val n = arcTargets.size + 1
         if (n < 2) { highlight(null); return }
         val radius = 86.0
-        val orbCenterY = 58 + 60
+        val orbCenterY = sideCenterYDp
         for (i in 0 until n) {
             val deg = -160.0 + 140.0 * i / (n - 1)          // -160°（左下）→ -20°（右下），往上拱
             val rad = Math.toRadians(deg)
@@ -979,6 +1243,8 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
 
     private fun setArcVisible(visible: Boolean) {
         arcVisible = visible
+        leftKeys.alpha = if (visible) 0f else 1f
+        rightKeys.alpha = leftKeys.alpha
         arcDots.forEach { it.visibility = if (visible) VISIBLE else GONE }
         topBand?.alpha = if (visible) 0f else 1f
         if (visible) setHint(context.getString(R.string.hint_translate_arm), error = false)
@@ -1003,7 +1269,7 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
         }
         if (!arcVisible || !changed) return
         // 按住期間還沒在錄音：提示講「放開就翻成X」，不是錄音中的「再點一下完成」（mobile-keyboard-2）。
-        // 手指移回光球或弧外（沒選到）→ 回到「滑到語言…」。
+        // 手指移回花朵或弧外（沒選到）→ 回到「滑到語言…」。
         when {
             index == null -> setHint(context.getString(R.string.hint_translate_arm), error = false)
             index == arcTargets.size -> setHint(context.getString(R.string.translate_add_language), error = false)
@@ -1045,7 +1311,7 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
             width = dpi(220)
             height = minOf(labels.size * dpi(48), dpi(280))
             isOutsideTouchable = true
-            setBackgroundDrawable(roundedRect(if (dark) 0xFF2A2A2E.toInt() else Color.WHITE, dpi(12)))
+            setBackgroundDrawable(roundedRect(if (dark) 0xFF192948.toInt() else Color.WHITE, dpi(12)))
         }
         languageMenu = popup
         popup.showAtLocation(this, Gravity.CENTER, 0, 0)
@@ -1053,8 +1319,8 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
 
 
     /**
-     * 手指選到哪一顆（規則在 core [com.utuvo.type.core.ArcPick]）：在光球圓內、或離所有點都超過 56dp 就是 null＝放開取消。
-     * 以前沒有「光球圓內」這一條：手指留在光球上緣也會選到最近那顆。
+     * 手指選到哪一顆（規則在 core [com.utuvo.type.core.ArcPick]）：在花朵圓內、或離所有點都超過 56dp 就是 null＝放開取消。
+     * 以前沒有「花朵圓內」這一條：手指留在花朵上緣也會選到最近那顆。
      */
     private fun nearestDot(rawX: Float, rawY: Float): Int? {
         val loc = IntArray(2)
@@ -1069,13 +1335,13 @@ class KeyboardView(context: Context, private val listener: Listener) : LinearLay
             dp(com.utuvo.type.core.ArcPick.MAX_DISTANCE_DP))
     }
 
-    /** 手指是不是在光球畫出來的圓裡（螢幕座標）。 */
+    /** 手指是不是在花朵畫出來的圓裡（螢幕座標）。 */
     private fun fingerOnOrb(rawX: Float, rawY: Float): Boolean {
         val (center, radius) = orbCircle()
         return com.utuvo.type.core.ArcPick.insideOrb(com.utuvo.type.core.ArcPick.Point(rawX, rawY), center, radius)
     }
 
-    /** 光球圓心（螢幕座標）與畫出來的半徑。按下時光球縮到 0.93 倍，半徑照縮放後的大小算。 */
+    /** 花朵圓心（螢幕座標）與畫出來的半徑。按下時花朵縮到 0.93 倍，半徑照縮放後的大小算。 */
     private fun orbCircle(): Pair<com.utuvo.type.core.ArcPick.Point, Float> {
         val loc = IntArray(2)
         orb.getLocationOnScreen(loc)
@@ -1326,7 +1592,7 @@ class CandidatePanelView(context: Context) : FrameLayout(context) {
 
     init {
         visibility = GONE
-        setBackgroundColor(0xFFF2F2F7.toInt())
+        setBackgroundColor(0xFFF0F6FF.toInt())
         contentDescription = context.getString(R.string.candidate_panel)
         // 同 iOS CandidatePanelView.layoutSubviews：外框 8、間距 6、每格至少 52 寬、字左右各 12。
         dp(8f).toInt().let { wrap.setPadding(it, it, it, it) }
@@ -1409,42 +1675,112 @@ class WrapLayout(context: Context) : ViewGroup(context) {
     }
 }
 
-/** 光球：橘色漸層圓，錄音時跟著音量縮放。（iOS 的流體 Metal shader 之後用 AGSL 做。） */
-class OrbView(context: Context) : View(context) {
+/** 語音花朵。音量只影響繪製，不改動觸控範圍。 */
+class OrbView(context: Context, private val clock: () -> Long = SystemClock::uptimeMillis) : View(context) {
     var listening = false
-        set(v) { field = v; if (v) pulse.start() else { pulse.cancel(); scale = 1f; invalidate() } }
-    var level = 0f
-        set(v) { field = v; invalidate() }
-    /** 說出要怎麼改：光球轉薰衣草，一眼看出現在講的是指示（同 iOS `setTint(edit:)`）。 */
+        set(v) {
+            if (field == v) return
+            field = v
+            target = 0f
+            level = 0f
+            lastInput = 0L
+            lastFrame = clock()
+            invalidate()
+        }
+    private var target = 0f
+    private var lastInput = 0L
+    private var lastFrame = 0L
+    private var level = 0f
+
+    fun receiveLevel(value: Float) {
+        if (!listening) return
+        target = if (value.isFinite()) value.coerceIn(0f, 1f) else 0f
+        lastInput = clock()
+        invalidate()
+    }
+
+    // 跟 iOS 共用起音與收尾時間。辨識器停止回報時，最後一拍也會自然淡出。
+    private fun advance(now: Long) {
+        val next = if (now - lastInput < 190) target else 0f
+        val dt = (now - lastFrame).coerceIn(1, 40).toFloat()
+        lastFrame = now
+        level += (next - level) * (1f - exp(-dt / if (next > level) 34f else 115f))
+        if (abs(next - level) < .002f) level = next
+        if (level != next || next > 0f) postInvalidateOnAnimation()
+    }
+
+    /** 說出要怎麼改：花朵轉薰衣草，一眼看出現在講的是指示（同 iOS `setTint(edit:)`）。 */
     var editPalette = false
         set(v) { if (field != v) { field = v; invalidate() } }
-    private var scale = 1f
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val pulse = ValueAnimator.ofFloat(0.98f, 1.02f).apply {
-        duration = 1500; repeatMode = ValueAnimator.REVERSE; repeatCount = ValueAnimator.INFINITE
-        addUpdateListener { scale = it.animatedValue as Float; invalidate() }
-    }
 
     init { isClickable = true }
 
-    /** 沒在錄音時畫出來的圓半徑（view 自己的座標；長按選語言用它判斷手指還在不在光球上）。 */
+    /** 待機時的花朵半徑（view 自己的座標；長按選語言用它判斷手指還在不在花朵上）。 */
     val visualRadius: Float get() = minOf(width, height) / 2f * RADIUS_RATIO
 
+    // Same five notched petals, staggered outer petals and 56-unit grid as VoiceBloomView.
+    private val front = Path().apply {
+        moveTo(0f, 0f)
+        cubicTo(-9f, -6f, -13f, -20f, -2.5f, -21.4f)
+        quadTo(-1.3f, -21.5f, 0f, -18.5f)
+        quadTo(1.3f, -21.5f, 2.5f, -21.4f)
+        cubicTo(13f, -20f, 9f, -6f, 0f, 0f)
+        close()
+    }
+    private val back = Path().apply {
+        moveTo(0f, 0f)
+        cubicTo(-10f, -8f, -7f, -22f, 0f, -22f)
+        cubicTo(7f, -22f, 10f, -8f, 0f, 0f)
+        close()
+    }
+    private fun gradient(vararg colors: Int) = LinearGradient(-7f, -22f, 5f, 0f, colors,
+        floatArrayOf(0f, .3f, .75f, 1f), Shader.TileMode.CLAMP)
+    private val blue = gradient(0xff5cc7ff.toInt(), 0xff1c62ff.toInt(), 0xff0531d1.toInt(), 0xff3ba3ff.toInt())
+    private val lavender = gradient(0xffaaa0ff.toInt(), 0xff8862ff.toInt(), 0xff6032d1.toInt(), 0xffb197ff.toInt())
+    private val outer = gradient(0xffbbfaff.toInt(), 0xff42ccff.toInt(), 0xff155dff.toInt(), 0xff1034d8.toInt())
+    private val halo = RadialGradient(0f, 0f, 28f, 0xff56dfff.toInt(), 0x002643ff, Shader.TileMode.CLAMP)
+    private val center = RadialGradient(0f, 0f, 3.5f, Color.WHITE, 0xff57ccff.toInt(), Shader.TileMode.CLAMP)
+
     override fun onDraw(canvas: Canvas) {
-        val cx = width / 2f
-        val cy = height / 2f
-        val r = minOf(width, height) / 2f * RADIUS_RATIO * scale * (1f + level * 0.06f)
-        paint.shader = RadialGradient(cx - r * 0.35f, cy - r * 0.4f, r * 1.6f,
-            if (editPalette) LAVENDER else VOICE,
-            floatArrayOf(0f, 0.35f, 0.7f, 1f), Shader.TileMode.CLAMP)
-        canvas.drawCircle(cx, cy, r, paint)
+        if (listening) advance(clock())
+        val moving = listening && ValueAnimator.areAnimatorsEnabled()
+        val bloom = if (moving) level else 0f
+        val unit = minOf(width, height) / 56f
+        canvas.save()
+        canvas.translate(width / 2f, height / 2f)
+        canvas.scale(unit, unit)
+        if (listening) {
+            paint.shader = halo
+            paint.alpha = (level * if (moving) 225f else 125f).toInt()
+            canvas.drawCircle(0f, 0f, 28f, paint)
+        }
+        paint.shader = if (editPalette) lavender else outer
+        for (i in 0..4) {
+            val open = ((bloom - i * .035f) * 1.25f).coerceIn(0f, 1f)
+            if (open == 0f) continue
+            paint.alpha = (510 * open).toInt().coerceAtMost(255)
+            canvas.save()
+            canvas.rotate(72f * i + 36f)
+            canvas.scale(.50f + .35f * open, .54f + .50f * open)
+            canvas.drawPath(back, paint)
+            canvas.restore()
+        }
+        paint.alpha = 255
+        paint.shader = if (editPalette) lavender else blue
+        for (i in 0..4) {
+            canvas.save()
+            canvas.rotate(72f * i + 7.5f * bloom)
+            canvas.scale(.85f + .12f * bloom, .94f + .10f * bloom)
+            canvas.drawPath(front, paint)
+            canvas.restore()
+        }
+        paint.shader = center
+        canvas.drawCircle(0f, 0f, 3.5f, paint)
+        canvas.restore()
     }
 
-    private companion object {
-        const val RADIUS_RATIO = 0.82f
-        val VOICE = intArrayOf(0xFFFFD08A.toInt(), 0xFFFB8B24.toInt(), 0xFFE8620C.toInt(), 0xFFC2410C.toInt())
-        val LAVENDER = intArrayOf(0xFFE4DBFB.toInt(), 0xFFB49BEE.toInt(), 0xFF8A6BD1.toInt(), 0xFF5F44A0.toInt())
-    }
+    private companion object { const val RADIUS_RATIO = 0.82f }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.action == MotionEvent.ACTION_DOWN) animate().scaleX(0.93f).scaleY(0.93f).setDuration(120).start()

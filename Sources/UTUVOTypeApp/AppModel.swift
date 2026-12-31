@@ -72,9 +72,11 @@ final class AppModel: ObservableObject {
         let token: UUID
         let pcmBytes: Int
         let asr: Task<String?, Never>
-        var cleanup: (raw: String, config: CleanupConfig, task: Task<String?, Never>)?
+        var waitTask: Task<Void, Never>?
+        var cleanup: (raw: String, config: CleanupConfig, task: Task<SmartCleanup.CleanupResult, Never>)?
     }
     private var speculation: Speculation?
+    private var capturedFallbackSetting: (token: UUID, setting: String)?
     private var activeMode: FormatterMode = .fast
     private var selectedContext: LimitedAppContext?
     private var operationToken = UUID()
@@ -259,7 +261,9 @@ final class AppModel: ObservableObject {
     let editWatcher = EditWatcher()
 
     private func watchEdits(_ inserted: String) {
-        guard preferences.learnFromEdits, preferences.isolation == nil else { return }
+        guard preferences.learnFromEdits, preferences.isolation == nil,
+              capturedContext?.context.contextBlocked != true,
+              capturedContext?.context.focusedFieldRole != "AXSecureTextField" else { return }
         // 過得了讀音／拼法關的自動加進字典、其他留建議；學到什麼都跳一個不搶焦點的小提示（delivery-learning-4）。
         editWatcher.onSuggestions = { [weak self] found in
             guard let self else { return }
@@ -270,9 +274,23 @@ final class AppModel: ObservableObject {
     var captureDestination: (Int32?) -> (any DictationDestination)?
     /// 開始聽寫當下抓 App 脈絡（context-awareness-v1）；測試注入，隔離模式回空。
     var captureContext: (_ includeSurrounding: Bool, _ blockedSites: [String]) -> LimitedAppContext
-    var cleanupRunner: @Sendable (String, CleanupConfig) async -> String?
+    var cleanupRunner: @Sendable (String, CleanupConfig) async -> String? {
+        didSet { hasCustomCleanupRunner = true }
+    }
+    private var hasCustomCleanupRunner = false
+    var customCleanupResultRunner: (@Sendable (String, CleanupConfig) async -> SmartCleanup.CleanupResult)?
+    var cleanupTransport: CleanupTransport {
+        didSet { usesCustomCleanupTransportInIsolation = true }
+    }
+    private var usesCustomCleanupTransportInIsolation = false
     /// 整理服務的 key（測試注入；隔離模式一律空，不碰 Keychain）。
     var cleanupKeyLookup: (SmartCleanup.Provider) -> String
+    var cloudASRTransport: CleanupTransport {
+        didSet { usesCustomCloudASRInIsolation = true }
+    }
+    private var usesCustomCloudASRInIsolation = false
+    var cloudASRKeyLookup: (MacCloudASR.Provider) -> String
+    var bailianTransport = BailianTransport()
     /// 語音翻譯的雲端那一步：(system, 文字, 服務) → 譯文（modes-1）。測試注入；production 走 SmartCleanup.ask。
     var cloudTranslationRunner: @Sendable (_ system: String, _ text: String,
                                            _ route: DictationTranslation.CloudRoute) async throws -> String
@@ -300,7 +318,11 @@ final class AppModel: ObservableObject {
             captureDestination = { _ in nil }
             captureContext = { _, _ in LimitedAppContext() }
             cleanupRunner = { _, _ in nil }
+            cleanupTransport = OfflineIsolationTransport()
             cleanupKeyLookup = { _ in "" }
+            cloudASRTransport = OfflineIsolationTransport()
+            cloudASRKeyLookup = { _ in "" }
+            bailianTransport.credential = { nil }
             cloudTranslationRunner = { _, _, _ in throw URLError(.notConnectedToInternet) }
             cloudEditRunner = { _, _, _ in throw URLError(.notConnectedToInternet) }
             systemTranslationRunner = { _, _, _ in nil }
@@ -314,20 +336,29 @@ final class AppModel: ObservableObject {
             }
             captureContext = { AccessibilitySupport.readCurrentContext(includeSurrounding: $0, blockedSites: $1) }
             cleanupRunner = { text, config in await SmartCleanup.clean(text, config: config) }
+            cleanupTransport = StrictCleanupSession.shared
             cleanupKeyLookup = { SmartCleanup.key(for: $0) }
-            let ask: @Sendable (String, String, DictationTranslation.CloudRoute) async throws -> String = { system, text, route in
-                try await SmartCleanup.ask(system: system, user: text, provider: route.provider, key: route.key,
-                                           customEndpoint: route.customEndpoint, customModel: route.customModel,
-                                           transport: StrictCleanupSession.shared)
-            }
+            cloudASRTransport = StrictCleanupSession.shared
+            cloudASRKeyLookup = { MacCloudASR.key(for: $0) }
+            let ask = Self.cloudPromptRunner(transport: cleanupTransport)
             cloudTranslationRunner = ask
             cloudEditRunner = ask
             systemTranslationRunner = { text, source, target in
                 await SystemTranslator.shared.translate(text, sourceRaw: source, targetCode: target)
             }
         }
+        hasCustomCleanupRunner = false
         statusMessage = preferences.tr("準備就緒", "Ready")
         refreshPermissionState()
+    }
+
+    static func cloudPromptRunner(transport: CleanupTransport)
+        -> @Sendable (String, String, DictationTranslation.CloudRoute) async throws -> String {
+        { system, text, route in
+            try await SmartCleanup.ask(system: system, user: text, provider: route.provider, key: route.key,
+                                       customEndpoint: route.customEndpoint, customModel: route.customModel,
+                                       transport: transport)
+        }
     }
 
     /// Display-only scalar; polling does not publish changes or alter recording.
@@ -560,7 +591,7 @@ final class AppModel: ObservableObject {
                                 "The local engine is still installing; dictation works once it finishes. \(step)"))
             return
         }
-        // 2026-11-10 Micky 筆電新裝 0.1.14：引擎沒裝時按快捷鍵完全沒反應，以為壞了。講清楚並打開安裝面板。
+        // 2026-11-10 使用者 筆電新裝 0.1.14：引擎沒裝時按快捷鍵完全沒反應，以為壞了。講清楚並打開安裝面板。
         if localEngineMissing {
             fail(preferences.tr("尚未安裝本機引擎；請在面板按「安裝本機引擎」（約 3 GB，只需一次）",
                                 "The local engine is not installed yet; press “Install local engine” in the panel (about 3 GB, once)"))
@@ -752,6 +783,7 @@ final class AppModel: ObservableObject {
         selectedContext = nil
         retriedHistoryID = nil
         operationToken = UUID()
+        captureFallbackSettingForCurrentToken()
         isProcessing = true
         let retranscribe = decision == .retranscribeFromAudio
         statusMessage = retranscribe
@@ -762,11 +794,12 @@ final class AppModel: ObservableObject {
         historyRetryTask = Task { [weak self] in
             var transcript = record.rawTranscript
             if retranscribe, let self, let audioPath = record.audioPath {
-                let outcome = await self.transcribeRecording(at: URL(fileURLWithPath: audioPath))
+                let outcome = await self.transcribeRecording(at: URL(fileURLWithPath: audioPath), token: token)
                 guard token == self.operationToken else { return }
                 guard let text = outcome.text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                     // 還是辨識不出來：同一筆留著（仍是失敗、錄音還在），原因換成這一次的。
-                    let reason = outcome.failure ?? self.noTranscriptMessage
+                    let reason = self.hintedASRFailure(outcome.failure ?? self.noTranscriptMessage,
+                                                       primary: outcome.failoverEligiblePrimary, token: token)
                     self.preferences.setHistoryNote(id: record.id, note: reason)
                     self.fail(self.preferences.tr("重新辨識沒有成功：\(reason)", "Re-transcription didn't succeed: \(reason)"))
                     return
@@ -806,6 +839,7 @@ final class AppModel: ObservableObject {
         }
         activeMode = .smart
         operationToken = UUID()
+        captureFallbackSettingForCurrentToken()
         isProcessing = true
         statusMessage = preferences.tr("重新整理最後一段…", "Reformatting the last passage…")
         let token = operationToken
@@ -1030,12 +1064,15 @@ final class AppModel: ObservableObject {
             return
         }
 
+        startTranscription(audioStream, groqActive: groqActive)
+        watchRecordingLimits(session, maxDuration: maxRecordingDuration)
+    }
+
+    private func startTranscription(_ audioStream: AsyncThrowingStream<Data, Error>, groqActive: Bool) {
         if preferences.backend == .bailian {
             do {
-                let asr = try BailianASRTranscriber(
-                    endpointString: preferences.bailianASREndpoint,
-                    workspaceID: preferences.bailianWorkspaceID
-                )
+                let asr = try BailianASRTranscriber(endpointString: preferences.bailianASREndpoint,
+                    workspaceID: preferences.bailianWorkspaceID, transport: bailianTransport)
                 let appContext = deliveryContext()
                 let asrContext = ASRContext(
                     languageIdentifier: preferences.transcriptionLanguage.speechLocaleIdentifier,
@@ -1081,13 +1118,19 @@ final class AppModel: ObservableObject {
                         if pauses.feed(chunk) {
                             let snapshot = pcm
                             Task { @MainActor [weak self] in self?.speculate(pcm: snapshot, token: token) }
+                        } else if pauses.resumed {
+                            let offset = pcm.count
+                            Task { @MainActor [weak self] in
+                                guard let self, self.operationToken == token, let pending = self.speculation,
+                                      pending.pcmBytes < offset else { return }
+                                self.cancelUnusedSpeculation()
+                            }
                         }
                     }
                 } catch { }
                 return pcm
             }
         }
-        watchRecordingLimits(session, maxDuration: maxRecordingDuration)
     }
 
     /// 每秒看一次：快到上限、很久沒聲音都先倒數（看得到，不出聲），倒數完照常停止（不是取消）。
@@ -1163,17 +1206,18 @@ final class AppModel: ObservableObject {
     /// 診斷用的雲端辨識引擎名（"groq"／"openai"）。
     private var cloudEngine: String { preferences.cloudASRProvider.rawValue }
 
-    /// 本機優先模式＋開了雲端辨識＋有所選服務（Groq／OpenAI）的 key＋語言是中／英。
+    /// 本機優先模式＋開了雲端辨識＋有所選服務（Groq／OpenAI／Gemini）的 key＋語言是中／英。
     private var groqASRActive: Bool {
         preferences.backend == .local && preferences.cloudASREnabled
             && MacCloudASR.supports(language: preferences.transcriptionLanguage.rawValue)
-            && !MacCloudASR.key(for: preferences.cloudASRProvider).isEmpty
+            && !cloudASRKeyLookup(preferences.cloudASRProvider).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// 停頓點：把目前為止的錄音先辨識；這次會走雲端背景整理的話，拿到文字就用跟停止後**完全相同的輸入**先整理。
     private func speculate(pcm: Data, token: UUID) {
         guard token == operationToken, isRecording, !askActive else { return }
-        speculation?.asr.cancel(); speculation?.cleanup?.task.cancel()
+        if let pending = speculation, pending.pcmBytes >= pcm.count { return }
+        cancelUnusedSpeculation()
         let language = preferences.transcriptionLanguage.rawValue
         let hotwords = asrHints(limit: 80)
         let script = preferences.outputScript
@@ -1181,11 +1225,12 @@ final class AppModel: ObservableObject {
         let asr: Task<String?, Never>
         if pcmEngineIsGroq {
             let provider = preferences.cloudASRProvider
-            let key = MacCloudASR.key(for: provider)
+            let key = cloudASRKeyLookup(provider)
+            let transport = cloudASRTransport
             asr = Task {
                 if case .ok(let text) = await MacCloudASR.transcribe(pcm16: pcm, language: language, hotwords: hotwords,
                                                                      outputScript: script, key: key, provider: provider,
-                                                                     taiwanFixes: taiwanFixes) { return text }
+                                                                     transport: transport, taiwanFixes: taiwanFixes) { return text }
                 return nil
             }
         } else {
@@ -1201,10 +1246,10 @@ final class AppModel: ObservableObject {
                 return text
             }
         }
-        speculation = Speculation(token: token, pcmBytes: pcm.count, asr: asr)
         deliveryLog.info("pause: speculating on \(pcm.count / 32, privacy: .public) ms of audio")
-        Task { [weak self] in
-            guard let text = await asr.value, let self, token == self.operationToken,
+        let waitTask = Task { [weak self] in
+            guard let text = await asr.value, !Task.isCancelled, let self,
+                  self.isRecording, token == self.operationToken,
                   self.speculation?.asr == asr, !self.askActive,
                   self.preferences.cleanupEnabled, self.preferences.postProcessingEnabled,
                   Self.backgroundEligible(mode: self.activeMode, translation: self.activeTranslationTarget,
@@ -1213,10 +1258,17 @@ final class AppModel: ObservableObject {
             let context = self.deliveryContext()
             let dictionary = self.preferences.dictionary
             let original = self.deliveryOriginal(self.normalizedForDelivery(text, dictionary: dictionary))
-            let config = self.cleanupConfig(original: original, context: context, dictionary: dictionary)
-            let run = self.cleanupRunner
-            self.speculation?.cleanup = (text, config, Task { await run(text, config) })
+            let config = self.cleanupConfig(original: original, context: context, dictionary: dictionary, token: token)
+            self.speculation?.cleanup = (text, config, Task { await self.runCleanup(text, config: config, token: token) })
         }
+        speculation = Speculation(token: token, pcmBytes: pcm.count, asr: asr, waitTask: waitTask)
+    }
+
+    private func cancelUnusedSpeculation() {
+        speculation?.waitTask?.cancel()
+        speculation?.asr.cancel()
+        speculation?.cleanup?.task.cancel()
+        speculation = nil
     }
 
     private func localASRClient() -> LocalASRProcessClient {
@@ -1235,20 +1287,57 @@ final class AppModel: ObservableObject {
     func asrHints(limit: Int) -> [String] {
         let script = BuiltInVocabulary.hintScript(language: preferences.transcriptionLanguage.rawValue,
                                                   simplifiedOutput: preferences.outputScript == .simplified)
-        return VocabularyPacks.contextualHints(personal: preferences.dictionary, enabled: preferences.enabledVocabularyPackIDs,
-                                               limit: limit, script: script)
+        let state = preferences.dictionarySync
+        let enabled = preferences.enabledVocabularyPackIDs
+        let snapshot = capturedContext?.token == operationToken ? capturedContext?.context : nil
+        let context = preferences.includeSurroundingContext && snapshot?.contextBlocked == false
+            && snapshot?.focusedFieldRole != "AXSecureTextField" ? snapshot : nil
+        let packs = BuiltInVocabulary.packsInHintOrder(enabled).flatMap(\.terms)
+            + VocabularyPacks.enabledCatalogPacks(enabled: enabled).flatMap(\.seedTerms)
+        let priority = DictationPriority.terms(dictionary: state, packs: packs,
+            before: context?.surroundingText ?? "", after: context?.textAfterCursor ?? "",
+            labels: [context?.windowTitle, context?.appName, context?.fieldPlaceholder].compactMap { $0 })
+        return BuiltInVocabulary.asrHints(personal: priority + VocabularyPacks.personalTerms(state.live),
+            packTerms: packs, script: script, limit: limit, toTraditional: MacCloudASR.taiwanTraditional)
+    }
+
+    private func runCleanup(_ text: String, config: CleanupConfig, token: UUID) async -> SmartCleanup.CleanupResult {
+        if let customCleanupResultRunner {
+            return await customCleanupResultRunner(text, config)
+        }
+        if hasCustomCleanupRunner {
+            let run = cleanupRunner
+            return SmartCleanup.CleanupResult(text: await run(text, config), failoverEligibleFailure: false)
+        }
+        if preferences.isolation != nil && !usesCustomCleanupTransportInIsolation {
+            return SmartCleanup.CleanupResult(text: nil, failoverEligibleFailure: false)
+        }
+        let primaryProvider = SmartCleanup.Provider(rawValue: config.provider.rawValue) ?? .gemini
+        var resolvedKeys: [SmartCleanup.Provider: String] = [primaryProvider: cleanupKeyLookup(primaryProvider)]
+        if effectiveFallbackSetting(for: token) != "off" || preferences.hasDiskFallbackPromptPending() {
+            for candidate in SmartCleanup.Provider.allCases where candidate != primaryProvider { resolvedKeys[candidate] = cleanupKeyLookup(candidate) }
+        }
+        let keysSnapshot = resolvedKeys
+        return await SmartCleanup.cleanResult(
+            text, config: config, transport: cleanupTransport,
+            credentialLookup: { keysSnapshot[$0] ?? "" },
+            fallbackSettingLookup: { [weak self] in await MainActor.run { self?.effectiveFallbackSetting(for: token) ?? "off" } }
+        )
     }
 
     /// 停止後的整理：停頓時已經用同一份（逐字稿＋設定）先跑了就沿用，否則現在跑。
-    private func cleanupWork(raw: String, config: CleanupConfig) -> @Sendable () async -> String? {
+    private func cleanupWorkResult(raw: String, config: CleanupConfig, token: UUID) -> @Sendable () async -> SmartCleanup.CleanupResult {
         if let pending = speculation?.cleanup, pending.raw == raw, pending.config == config {
             speculation = nil
             deliveryLog.info("pause: cleanup reused from pause")
             let task = pending.task
             return { await task.value }
         }
-        let run = cleanupRunner
-        return { await run(raw, config) }
+        cancelUnusedSpeculation()
+        return { @MainActor [weak self] in
+            guard let self else { return SmartCleanup.CleanupResult(text: nil, failoverEligibleFailure: false) }
+            return await self.runCleanup(raw, config: config, token: token)
+        }
     }
 
     private func stopRecording() {
@@ -1368,13 +1457,18 @@ final class AppModel: ObservableObject {
         var asrEngine = "speech"
         var transcript = ""
         var asrError: Error?
+        var cloudASRFailurePrimary: MacCloudASR.Provider?
         var onePassCleaned = false
         if let pcmTask {
             let pcm = await pcmTask.value
             if let pending = speculation, pending.token == token, MacCloudASR.isQuiet(pcm, from: pending.pcmBytes),
                let text = await pending.asr.value {
                 transcript = text; asrEngine = groqTask == nil ? "local-pause" : "\(cloudEngine)-pause"
+            } else {
+                cancelUnusedSpeculation()
             }
+        } else {
+            cancelUnusedSpeculation()
         }
         // Gemini 一段式雲端整理（opt-in）：直接把壓縮音訊＋整理提示一次送給 Gemini，省去第二次往返。
         if let groqTask, transcript.isEmpty, token == operationToken,
@@ -1390,13 +1484,25 @@ final class AppModel: ObservableObject {
                 transcript = cleaned
                 asrEngine = "gemini-one-pass"
                 onePassCleaned = true
+                cancelUnusedSpeculation()
             }
         }
         // 取消之後不再開始任何辨識（尤其不再把錄音送雲端）。
         if let groqTask, transcript.isEmpty, token == operationToken {
             let pcm = await groqTask.value
-            if case .ok(let text) = await groqTranscribe(pcm) { transcript = text; asrEngine = cloudEngine }
-            else { asrEngine = "\(cloudEngine)-failed" }
+            switch await groqTranscribe(pcm, token: token) {
+            case .ok(let text):
+                transcript = text
+                asrEngine = cloudEngine
+            case .failed(let reason):
+                asrEngine = "\(cloudEngine)-failed"
+                asrError = NSError(domain: "UTUVOType.CloudASR", code: 1, userInfo: [NSLocalizedDescriptionKey: reason])
+                if CloudFailoverPolicy.shouldFailoverASR(reason: reason) {
+                    cloudASRFailurePrimary = preferences.cloudASRProvider
+                }
+            case .skipped:
+                asrEngine = "\(cloudEngine)-failed"
+            }
         }
         if let cloudTask {
             do {
@@ -1426,7 +1532,9 @@ final class AppModel: ObservableObject {
         let asrMs = Int(Date().timeIntervalSince(asrStarted) * 1000)
         deliveryLog.info("timing: capture \(captureMs, privacy: .public) ms, asr[\(asrEngine, privacy: .public)] \(asrMs, privacy: .public) ms")
         await concludeCapture(CapturedAudio(result, transcript: transcript, asrError: asrError, origin: origin),
-                              token: token, skipCloudCleanup: onePassCleaned)
+                              token: token,
+                              skipCloudCleanup: onePassCleaned,
+                              cloudASRFailurePrimary: cloudASRFailurePrimary)
     }
 
     /// 按下停止那一刻這段錄音屬於誰：Ask 與否、模式、開始聽寫時抓的 App、要翻成的語言。
@@ -1481,7 +1589,8 @@ final class AppModel: ObservableObject {
     /// - 處理中取消（辨識途中或整理途中）：寫一筆「已取消」，逐字稿（有的話）和錄音留著、可以重試，
     ///   不算使用數據（Typeless 一樣把取消的轉錄留在歷史、提供 retry）。錄音中按 Esc 不在這裡：那個照舊丟掉。
     /// - Ask anything：指令不是聽寫、不能重試，失敗或取消時錄音刪掉。
-    private func concludeCapture(_ audio: CapturedAudio, token: UUID, skipCloudCleanup: Bool = false) async {
+    private func concludeCapture(_ audio: CapturedAudio, token: UUID, skipCloudCleanup: Bool = false,
+                                 cloudASRFailurePrimary: MacCloudASR.Provider? = nil) async {
         let transcript = audio.transcript
         let hasText = !transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         guard token == operationToken else {
@@ -1501,21 +1610,24 @@ final class AppModel: ObservableObject {
             }
             let reason = audio.asrError?.localizedDescription ?? noTranscriptMessage
             let id = UUID()
-            // Ask 的指令不能重試：不留錄音。
+            // Ask 的指令不能重試：不留錄音，也不宣稱有文字或錄音保留。
             guard !audio.origin.isAsk, let path = preferences.storeRecording(from: audio.audioURL, id: id) else {
                 deleteTemporaryRecording(audio.audioURL)
-                fail(reason)
+                fail(hintedASRFailure(reason, primary: cloudASRFailurePrimary, token: token))
                 return
             }
             deleteTemporaryRecording(audio.audioURL)
+            let baseMsg = preferences.tr("辨識沒有成功：\(reason)。錄音已留在歷史紀錄，可按「重試」重新辨識",
+                                         "Transcription didn't succeed: \(reason). The recording is kept in History; press Retry to transcribe it again")
+            let message = hintedASRFailure(baseMsg, primary: cloudASRFailurePrimary, token: token)
+            let note = (message != baseMsg) ? appendBackupHintText(to: reason) : reason
             preferences.appendHistory(HistoryRecord(id: id, rawTranscript: "", output: "", duration: audio.duration,
                 mode: audio.origin.mode, appName: audio.origin.appName, bundleIdentifier: audio.origin.bundleIdentifier,
-                audioPath: path, note: reason, status: .failed,
+                audioPath: path, note: note, status: .failed,
                 translation: HistoryRecord.storedTranslation(audio.origin.translation, mode: audio.origin.mode)),
                 countsTowardStats: false)
             onDeliveryEvent?("asr-failed")
-            fail(preferences.tr("辨識沒有成功：\(reason)。錄音已留在歷史紀錄，可按「重試」重新辨識",
-                                "Transcription didn't succeed: \(reason). The recording is kept in History; press Retry to transcribe it again"))
+            fail(message)
             return
         }
         let historyID = UUID()
@@ -1537,7 +1649,8 @@ final class AppModel: ObservableObject {
             historyID: historyID,
             audioPath: historyAudioPath,
             translation: translation,
-            skipCloudCleanup: skipCloudCleanup
+            skipCloudCleanup: skipCloudCleanup,
+            cloudASRFailurePrimary: cloudASRFailurePrimary
         )
         // 整理途中取消時 formatAndPaste 不寫紀錄：補一筆「已取消」，逐字稿和錄音留著可以重試。
         guard !preferences.historyRecords.contains(where: { $0.id == historyID }) else { return }
@@ -1582,29 +1695,26 @@ final class AppModel: ObservableObject {
     }
 
     /// 雲端辨識（停止錄音後與重新辨識共用同一個呼叫：同一套字典提示、自動壓縮上傳、備援切換、同一套 TranscriptGuard）。
-    private func groqTranscribe(_ pcm: Data) async -> MacCloudASR.Outcome {
-        let fallbackIDs = CloudFailoverPolicy.orderedASRCandidates(
-            primary: preferences.cloudASRProvider.rawValue,
-            fallbackSetting: preferences.cleanupFallbackProvider,
-            hasKey: { id in
-                guard let candidate = MacCloudASR.Provider(rawValue: id) else { return false }
-                return !MacCloudASR.key(for: candidate).isEmpty
-            }
-        ).dropFirst()
-        let fallbacks: [(provider: MacCloudASR.Provider, key: String)] = fallbackIDs.compactMap { id in
-            guard let provider = MacCloudASR.Provider(rawValue: id) else { return nil }
-            let key = MacCloudASR.key(for: provider)
-            return key.isEmpty ? nil : (provider, key)
-        }
+    private func groqTranscribe(_ pcm: Data, token: UUID) async -> MacCloudASR.Outcome {
+        let primary = preferences.cloudASRProvider
         return await MacCloudASR.transcribe(
-            pcm16: pcm,
-            language: preferences.transcriptionLanguage.rawValue,
-            hotwords: asrHints(limit: 80),
-            outputScript: preferences.outputScript,
-            key: MacCloudASR.key(for: preferences.cloudASRProvider),
-            provider: preferences.cloudASRProvider,
-            taiwanFixes: preferences.effectiveLanguageVariant.appliesTaiwanFixes,
-            fallbackProviders: fallbacks)
+            pcm16: pcm, language: preferences.transcriptionLanguage.rawValue, hotwords: asrHints(limit: 80),
+            outputScript: preferences.outputScript, key: cloudASRKeyLookup(primary), provider: primary,
+            transport: cloudASRTransport, taiwanFixes: preferences.effectiveLanguageVariant.appliesTaiwanFixes,
+            fallbackProvidersLookup: { [weak self] in
+                await MainActor.run {
+                    guard let self else { return [] }
+                    let setting = self.effectiveFallbackSetting(for: token)
+                    return CloudFailoverPolicy.orderedASRCandidates(primary: primary.rawValue, fallbackSetting: setting) { id in
+                        MacCloudASR.Provider(rawValue: id).map { !self.cloudASRKeyLookup($0).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? false
+                    }.dropFirst().compactMap { id in
+                        guard let p = MacCloudASR.Provider(rawValue: id) else { return nil }
+                        let k = self.cloudASRKeyLookup(p).trimmingCharacters(in: .whitespacesAndNewlines)
+                        return k.isEmpty ? nil : (p, k)
+                    }
+                }
+            }
+        )
     }
 
     private func geminiOnePassTranscribeAndClean(_ pcm: Data) async -> MacCloudASR.Outcome {
@@ -1625,33 +1735,44 @@ final class AppModel: ObservableObject {
             language: preferences.transcriptionLanguage.rawValue,
             hotwords: asrHints(limit: 80),
             outputScript: preferences.outputScript,
-            key: MacCloudASR.key(for: .gemini),
+            key: cloudASRKeyLookup(.gemini),
             style: preferences.cleanupStyle,
             autoList: preferences.cleanupAutoList,
             variant: preferences.effectiveLanguageVariant,
             presetInstruction: preferences.activeCleanupPreset.instruction,
             context: promptContext,
+            transport: cloudASRTransport,
             taiwanFixes: preferences.effectiveLanguageVariant.appliesTaiwanFixes
         )
     }
 
     /// 重新辨識存下來的錄音（delivery-learning-1）：跟停止錄音後同一個順序——Groq（.caf 用錄音時同一條整流＋
     /// 轉換鏈轉成 16 kHz PCM）→ 本機 Qwen（直接讀 .caf）。不用 Apple 語音預覽（它只在錄音當下有）。
-    private func transcribeRecording(at url: URL) async -> (text: String?, failure: String?) {
-        if let recordingTranscriber { return await recordingTranscriber(url) }
-        guard preferences.isolation == nil else {
-            return (nil, preferences.tr("隔離模式不辨識", "Isolated mode does not transcribe"))
+    private func transcribeRecording(at url: URL, token: UUID) async -> (text: String?, failure: String?, failoverEligiblePrimary: MacCloudASR.Provider?) {
+        if let recordingTranscriber {
+            let result = await recordingTranscriber(url)
+            return (result.text, result.failure, nil)
+        }
+        guard preferences.isolation == nil || usesCustomCloudASRInIsolation else {
+            return (nil, preferences.tr("隔離模式不辨識", "Isolated mode does not transcribe"), nil)
         }
         var failure: String?
+        var failoverPrimary: MacCloudASR.Provider?
         if groqASRActive {
             let channel = preferences.inputChannel
             do {
                 let pcm = try await Task.detached(priority: .userInitiated) {
                     try AudioCaptureSession.pcm16Mono16k(fromRecording: url, inputChannel: channel)
                 }.value
-                switch await groqTranscribe(pcm) {
-                case .ok(let text): return (text, nil)
-                case .skipped(let why), .failed(let why):
+                switch await groqTranscribe(pcm, token: token) {
+                case .ok(let text): return (text, nil, nil)
+                case .failed(let why):
+                    let name = preferences.cloudASRProvider.displayName
+                    failure = preferences.tr("\(name) 雲端辨識沒有結果（\(why)）", "\(name) cloud transcription returned nothing (\(why))")
+                    if CloudFailoverPolicy.shouldFailoverASR(reason: why) {
+                        failoverPrimary = preferences.cloudASRProvider
+                    }
+                case .skipped(let why):
                     let name = preferences.cloudASRProvider.displayName
                     failure = preferences.tr("\(name) 雲端辨識沒有結果（\(why)）", "\(name) cloud transcription returned nothing (\(why))")
                 }
@@ -1662,12 +1783,12 @@ final class AppModel: ObservableObject {
         if !preferences.localASRCommand.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             do {
                 let text = try await localASRClient().transcribe(audioURL: url)
-                if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return (text, nil) }
+                if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return (text, nil, nil) }
             } catch {
                 failure = error.localizedDescription
             }
         }
-        return (nil, failure ?? noTranscriptMessage)
+        return (nil, failure ?? noTranscriptMessage, failoverPrimary)
     }
 
     // MARK: - 選字白話解釋／翻譯（2026-10-19，帶進 UTUVO Explain）
@@ -1675,13 +1796,14 @@ final class AppModel: ObservableObject {
     /// 選好文字按快捷鍵：不錄音，直接把選取文字送整理服務，答案出現在回答卡（翻譯可插回原處取代選取）。
     func explainSelectionPressed(_ action: ExplainSelection) {
         guard !isRecording, !isProcessing else { return }
-        guard AccessibilitySupport.isTrusted() else {
+        let isolated = preferences.isolation != nil
+        guard isolated || AccessibilitySupport.isTrusted() else {
             fail(preferences.tr("要先在「系統設定 → 隱私權與安全性 → 輔助使用」允許 UTUVO Type，才讀得到選取的文字",
                                 "Allow UTUVO Type in System Settings → Privacy & Security → Accessibility to read the selection"))
             return
         }
         // modes-3：Electron／Chromium 的 App 剛打開 AXManualAccessibility，樹還沒建好——稍等再讀一次。
-        if ChromiumAccessibility.shared.enableForFrontmostApp() {
+        if !isolated && ChromiumAccessibility.shared.enableForFrontmostApp() {
             Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(300))
                 self?.explainSelectionPressed(action)
@@ -1696,7 +1818,7 @@ final class AppModel: ObservableObject {
         }
         let selected = context.selectedText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let provider = SmartCleanup.Provider(rawValue: preferences.cleanupProvider.rawValue) ?? .groq
-        let key = SmartCleanup.key(for: provider)
+        let key = cleanupKeyLookup(provider)
         guard !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             fail(preferences.tr("白話解釋／翻譯要用你的整理服務 key：到設定 → 智慧整理填一把 key",
                                 "Explain / Translate uses your cleanup key: add one in Settings → Smart Cleanup"))
@@ -1704,13 +1826,15 @@ final class AppModel: ObservableObject {
         }
         let truncated = selected.count > ExplainSelection.maxCharacters
         let text = truncated ? String(selected.prefix(ExplainSelection.maxCharacters)) : selected
-        let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        let element = AccessibilitySupport.focusedElement()
+        let pid = isolated ? nil : NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let element = isolated ? nil : AccessibilitySupport.focusedElement()
         let range = element.flatMap(AccessibilitySupport.selectedRange(of:))
-        AnswerCardController.shared.close()
+        if !isolated { AnswerCardController.shared.close() }
         statusMessage = preferences.tr("\(action.cardTitle(zh: true))中…", "\(action.cardTitle(zh: false))…")
         notify()
         let zh = preferences.isChineseUI
+        let token = operationToken
+        let transport = cleanupTransport
         Task { [weak self] in
             guard let self else { return }
             let answer: String
@@ -1719,10 +1843,12 @@ final class AppModel: ObservableObject {
                     system: action.systemPrompt(for: text), user: ExplainSelection.userMessage(text), provider: provider, key: key,
                     customEndpoint: provider == .dashscope ? self.preferences.bailianFormatterEndpoint : self.preferences.customCleanupEndpoint,
                     customModel: self.preferences.customCleanupModel,
-                    transport: StrictCleanupSession.shared).trimmingCharacters(in: .whitespacesAndNewlines)
+                    transport: transport).trimmingCharacters(in: .whitespacesAndNewlines)
             } catch {
-                self.fail(self.preferences.tr("\(action.cardTitle(zh: true))沒有完成：\(error.localizedDescription)",
-                                              "\(action.cardTitle(zh: false)) didn't finish: \(error.localizedDescription)"))
+                var msg = self.preferences.tr("\(action.cardTitle(zh: true))沒有完成：\(error.localizedDescription)",
+                                              "\(action.cardTitle(zh: false)) didn't finish: \(error.localizedDescription)")
+                if SmartCleanup.isFailoverEligibleError(error) { msg = self.hintedCleanupFailure(msg, primary: provider, token: token) }
+                self.fail(msg)
                 return
             }
             guard !answer.isEmpty else { self.fail(self.preferences.tr("服務沒有回傳內容", "The service returned nothing")); return }
@@ -1731,6 +1857,7 @@ final class AppModel: ObservableObject {
             self.lastOutput = plain
             self.statusMessage = self.preferences.tr("已顯示\(action.cardTitle(zh: true))", "\(action.cardTitle(zh: false)) shown")
             self.notify()
+            guard !isolated else { return }
             let preview = String(text.prefix(80)) + (text.count > 80 || truncated ? "…" : "")
             // 翻譯可以「插入」＝回原 App、選取還在就取代它；解釋只提供複製。
             let insert: (() -> Void)? = action == .translate ? { [weak self] in
@@ -1794,13 +1921,47 @@ final class AppModel: ObservableObject {
         if !isRecording && !isProcessing && lastErrorMessage != nil { askActive = false }
     }
 
+    #if DEBUG
+    func startIsolatedStreamingASR() -> Task<String, Error>? {
+        guard preferences.isolation != nil else { return nil }
+        startTranscription(AsyncThrowingStream { $0.finish() }, groqActive: false)
+        return cloudASRTask
+    }
+
+    func finishIsolatedCloudCapture(_ result: AudioCaptureResult, pcm: Data) async {
+        guard preferences.isolation != nil, usesCustomCloudASRInIsolation else { return }
+        let audio = Task { pcm }
+        await finishCapture(result, cloudTask: nil, pcmTask: audio, groqTask: audio,
+                            capture: AudioCaptureSession(), token: operationToken, origin: captureOrigin())
+    }
+
+    func triggerPauseSpeculationForTesting(pcm: Data) { isRecording = true; pcmEngineIsGroq = true; speculate(pcm: pcm, token: operationToken) }
+    func finishPauseSpeculationForTesting(hasNewSpeech: Bool, resumeReply: () -> Void) async -> SmartCleanup.CleanupResult? {
+        if !hasNewSpeech { await speculation?.waitTask?.value }
+        // 保留舊任務，取消清空speculation後仍能等它們結束。
+        let pending = speculation
+        isRecording = false
+        if hasNewSpeech { cancelUnusedSpeculation() }
+        resumeReply()
+        _ = await pending?.asr.value
+        await pending?.waitTask?.value
+        return await pending?.cleanup?.task.value
+    }
+    var hasActiveSpeculationForTesting: Bool { speculation != nil }
+    func setAskForTesting(selection: String? = nil, editable: Bool = false) {
+        askActive = true
+        askSelection = selection?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false ? selection : nil
+        askEditable = editable
+    }
+    #endif
+
     private func handleAsk(transcript: String, duration: TimeInterval, historyID: UUID,
                            audioPath: String?, token: UUID) async {
         let selection = askSelection
         askSelection = nil
         let editable = askEditable
         let provider = SmartCleanup.Provider(rawValue: preferences.cleanupProvider.rawValue) ?? .groq
-        let key = SmartCleanup.key(for: provider)
+        let key = cleanupKeyLookup(provider)
         guard !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             fail(preferences.tr("Ask anything 要用你的整理服務 key：到設定 → 雲端（選配）填一把 Groq／Gemini／百鍊 key",
                                 "Ask anything uses your cleanup key: add a Groq / Gemini / Bailian key in Settings → Cloud"))
@@ -1820,16 +1981,18 @@ final class AppModel: ObservableObject {
                 system: system, user: user, provider: provider, key: key,
                 customEndpoint: provider == .dashscope ? preferences.bailianFormatterEndpoint : preferences.customCleanupEndpoint,
                 customModel: preferences.customCleanupModel,
-                transport: StrictCleanupSession.shared)
+                transport: cleanupTransport)
             guard let parsed = AskAnything.parse(raw, hasSelection: hasSelection, editable: editable) else {
-                throw SmartCleanup.Failure.malformed
+                throw EditGuardRejected()
             }
             readOnlyRewrite = !editable && AskAnything.parse(raw, hasSelection: hasSelection)?.action == .replace
             reply = parsed
         } catch {
             guard token == operationToken else { return }
-            fail(preferences.tr("Ask anything 沒有完成：\(error.localizedDescription)",
-                                "Ask anything didn't finish: \(error.localizedDescription)"))
+            var msg = preferences.tr("Ask anything 沒有完成：\(error.localizedDescription)",
+                                     "Ask anything didn't finish: \(error.localizedDescription)")
+            if SmartCleanup.isFailoverEligibleError(error) { msg = hintedCleanupFailure(msg, primary: provider, token: token) }
+            fail(msg)
             return
         }
         guard token == operationToken else { return }
@@ -1850,30 +2013,32 @@ final class AppModel: ObservableObject {
             notify()
             return
         }
-        let pid = askPID
-        AnswerCardController.shared.show(.init(
-            question: transcript, answer: reply.text, zh: preferences.isChineseUI,
-            onInsert: { [weak self] in
-                guard let self else { return }
-                // 只插回原本問問題的那個 App；它關掉了或切不回去，就改成複製（luna-review r1：答案曾可能貼進別的 App）。
-                guard let pid, let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated else {
-                    self.writeClipboard(plain)
-                    self.statusMessage = self.preferences.tr("原本的 App 已關閉；答案已複製", "The original app is gone; the answer was copied")
-                    self.notify()
-                    return
-                }
-                app.activate()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                    guard self.askPID == pid, self.stillAtAskField() else {
+        if preferences.isolation == nil {
+            let pid = askPID
+            AnswerCardController.shared.show(.init(
+                question: transcript, answer: reply.text, zh: preferences.isChineseUI,
+                onInsert: { [weak self] in
+                    guard let self else { return }
+                    // 只插回原本問問題的那個 App；它關掉了或切不回去，就改成複製（luna-review r1：答案曾可能貼進別的 App）。
+                    guard let pid, let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated else {
                         self.writeClipboard(plain)
-                        self.statusMessage = self.preferences.tr("切不回原本的輸入欄位；答案已複製", "Couldn't return to the original field; the answer was copied")
+                        self.statusMessage = self.preferences.tr("原本的 App 已關閉；答案已複製", "The original app is gone; the answer was copied")
                         self.notify()
                         return
                     }
-                    try? ClipboardPaster.paste(plain, method: self.preferences.pasteMethod,
-                                               handling: self.preferences.clipboardHandling)
-                }
-            }))
+                    app.activate()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                        guard self.askPID == pid, self.stillAtAskField() else {
+                            self.writeClipboard(plain)
+                            self.statusMessage = self.preferences.tr("切不回原本的輸入欄位；答案已複製", "Couldn't return to the original field; the answer was copied")
+                            self.notify()
+                            return
+                        }
+                        try? ClipboardPaster.paste(plain, method: self.preferences.pasteMethod,
+                                                   handling: self.preferences.clipboardHandling)
+                    }
+                }))
+        }
         statusMessage = readOnlyRewrite
             ? preferences.tr("選取的文字不能直接修改；改寫結果在回答卡，可複製",
                              "The selected text can't be edited in place; the rewrite is on the card to copy")
@@ -1979,7 +2144,7 @@ final class AppModel: ObservableObject {
     }
 
     /// asr-vocab-2：智慧整理（雲端或本機 editor）通過把關之後、送出之前，補套使用者的「英文專名＋個人字典」
-    /// （Claude 把「DAMI music」寫成「Darmy Music」、「UTUVO Type」寫成「Utuvo Type」）。字典跟本機整理版同一份；
+    /// （Claude 把「DOMI music」寫成「Dormy Music」、「UTUVO Type」寫成「Utuvo Type」）。字典跟本機整理版同一份；
     /// 英文專名用同一份來源，但詞庫包只留多字詞（`VocabularyPacks.latinTermsForCleanedText`）——模型寫對的英文不能被改掉。
     /// 只跑那兩關、冪等：已經寫對的一個字都不動，整理好的格式也不動。
     func applyingVocabulary(_ cleaned: String, dictionary: [String: String]) -> String {
@@ -1993,7 +2158,7 @@ final class AppModel: ObservableObject {
         moodApplies ? SentenceMood.finish(normalized) : normalized
     }
 
-    private func cleanupConfig(original: String, context: LimitedAppContext, dictionary: [String: String]) -> CleanupConfig {
+    private func cleanupConfig(original: String, context: LimitedAppContext, dictionary: [String: String], token: UUID? = nil) -> CleanupConfig {
         let promptContext = preferences.includeSurroundingContext
             ? CleanupPromptContext(
                 appName: context.appName ?? "",
@@ -2005,13 +2170,14 @@ final class AppModel: ObservableObject {
                 fieldPlaceholder: context.fieldPlaceholder ?? ""
             )
             : .init()
+        let fallbackSetting = token.map { effectiveFallbackSetting(for: $0) } ?? effectiveFallbackSetting(for: operationToken)
         return CleanupConfig(enabled: true, provider: preferences.cleanupProvider,
             customEndpoint: preferences.customCleanupEndpoint, customModel: preferences.customCleanupModel,
             language: preferences.transcriptionLanguage.rawValue, personal: dictionary,
             enabledPacks: preferences.enabledVocabularyPackIDs, bailianEndpoint: preferences.bailianFormatterEndpoint,
             context: promptContext, validationSource: original, autoList: preferences.cleanupAutoList,
             variant: preferences.effectiveLanguageVariant, style: preferences.cleanupStyle,
-            fallbackProvider: preferences.cleanupFallbackProvider,
+            fallbackProvider: fallbackSetting,
             presetInstruction: preferences.activeCleanupPreset.instruction)
     }
 
@@ -2040,7 +2206,8 @@ final class AppModel: ObservableObject {
         audioPath: String? = nil,
         translation: TranslationTarget = .off,
         sink: ResultSink = .newEntry(countsTowardStats: true),
-        skipCloudCleanup: Bool = false
+        skipCloudCleanup: Bool = false,
+        cloudASRFailurePrimary: MacCloudASR.Provider? = nil
     ) async {
         guard token == operationToken else { return }
         lastRawTranscript = transcript
@@ -2093,13 +2260,17 @@ final class AppModel: ObservableObject {
                 let original = deliveryOriginal(normalizedText)
                 await pasteWithoutCapture(original: original, originalMark: finishDroppedMark(normalizedText),
                                           raw: transcript, duration: audioDuration,
+                                          asrError: asrError,
+                                          cloudASRFailurePrimary: cloudASRFailurePrimary,
                                           historyID: historyID, audioPath: audioPath, token: token, context: context,
                                           dictionary: dictionary,
-                                          config: cleanupConfig(original: original, context: context, dictionary: dictionary),
+                                          config: cleanupConfig(original: original, context: context, dictionary: dictionary, token: token),
                                           useLocalFormatter: localBackgroundCleanup, sink: sink)
                 return
             }
             await deliverImmediate(normalizedText, raw: transcript, duration: audioDuration,
+                                   asrError: asrError,
+                                   cloudASRFailurePrimary: cloudASRFailurePrimary,
                                    historyID: historyID, audioPath: audioPath, token: token, context: context,
                                    dictionary: dictionary, useLocalFormatter: localBackgroundCleanup,
                                    countsTowardStats: sink.countsTowardStats)
@@ -2118,6 +2289,7 @@ final class AppModel: ObservableObject {
 
         var output = normalizedText
         var formatterSucceeded = false
+        var failoverHintCleanupPrimary: SmartCleanup.Provider?
         var notice = asrError.map {
             preferences.tr("ASR fallback：\($0.localizedDescription)", "ASR fallback: \($0.localizedDescription)")
         }
@@ -2142,13 +2314,16 @@ final class AppModel: ObservableObject {
                                                         EditSelectionPrompt.userMessage(original: selection, instruction: transcript),
                                                         editRoute)
                     guard let safe = FormatterOutputGuard.sanitize(raw, source: transcript, mode: .editSelection) else {
-                        throw SmartCleanup.Failure.malformed
+                        throw EditGuardRejected()
                     }
                     output = safe
                     formatterSucceeded = true
                 } catch {
                     notice = preferences.tr("整理服務沒有完成：\(error.localizedDescription)",
                                             "The cleanup service didn't finish: \(error.localizedDescription)")
+                    if SmartCleanup.isFailoverEligibleError(error) {
+                        failoverHintCleanupPrimary = editRoute.provider
+                    }
                 }
             }
         } else if preferences.postProcessingEnabled && !decision.skipLLM && !cloudTranslates {
@@ -2164,7 +2339,8 @@ final class AppModel: ObservableObject {
                 } else {
                     switch preferences.backend {
                     case .bailian:
-                        let client = try BailianFormatterClient(endpointString: preferences.bailianFormatterEndpoint)
+                        let client = try BailianFormatterClient(endpointString: preferences.bailianFormatterEndpoint,
+                                                                transport: bailianTransport)
                         let models = uniqueModels(from: decision)
                         for model in models {
                             do {
@@ -2251,7 +2427,7 @@ final class AppModel: ObservableObject {
             case .translated(let translated, let engine):
                 output = translated
                 deliveryLog.info("translation: \(engine.rawValue, privacy: .public)")
-            case .failed(let source, let triedCloud):
+            case .failed(let source, let triedCloud, let cloudFailoverPrimary):
                 // FX-4：重試時翻不出來，這筆原本有結果（之前翻好的譯文）就留著，不拿原文蓋掉；原因照樣寫，
                 // 只是結尾照實講「保留原本的譯文」（重試不貼上，也沒有輸出原文）。
                 var keptPrevious = false
@@ -2266,6 +2442,9 @@ final class AppModel: ObservableObject {
                 if triedCloud {
                     notice = preferences.tr("翻譯未完成（整理服務沒有回應），\(outcomeZh)",
                                             "Translation did not complete (the cleanup service didn't respond); \(outcomeEn)")
+                    if let cloudFailoverPrimary {
+                        failoverHintCleanupPrimary = failoverHintCleanupPrimary ?? cloudFailoverPrimary
+                    }
                 } else if translationPlan.engines.contains(.localEditor) {
                     notice = preferences.tr("翻譯未完成（本機 editor 沒有回應），\(outcomeZh)",
                                             "Translation did not complete (the local editor didn't respond); \(outcomeEn)")
@@ -2279,7 +2458,7 @@ final class AppModel: ObservableObject {
 
         guard token == operationToken else { return }
 
-        // 句尾語氣（2026-10-02 Micky：不要每句都句號）：問句／感嘆改標點、最後一句不加句號。
+        // 句尾語氣（2026-10-02 使用者：不要每句都句號）：問句／感嘆改標點、最後一句不加句號。
         // 翻譯（日文也用「。」）與改選取（取代使用者原文）不動。
         var droppedMark = ""
         if translation == .off && activeMode != .editSelection && moodApplies {
@@ -2287,11 +2466,27 @@ final class AppModel: ObservableObject {
             output = SentenceMood.finish(output)
         }
 
+        if let currentNotice = notice {
+            let hinted = cloudASRFailurePrimary != nil
+                ? hintedASRFailure(currentNotice, primary: cloudASRFailurePrimary, token: token)
+                : hintedCleanupFailure(currentNotice, primary: failoverHintCleanupPrimary, token: token)
+            if hinted != currentNotice { notice = hinted; if historyNote != nil { historyNote = hinted } }
+        }
+
         lastOutput = output
 
         guard commitResult(output: output, raw: transcript, duration: audioDuration, historyID: historyID,
                            audioPath: audioPath, context: context, note: historyNote, translation: translation,
-                           sink: sink) else { return }
+                           sink: sink) else {
+            if let notice {
+                lastErrorMessage = notice
+                if historyNote != nil {
+                    statusMessage = notice
+                    notify()
+                }
+            }
+            return
+        }
 
         if activeMode == .editSelection && !formatterSucceeded {
             // Never replace a user's selected text with the spoken command
@@ -2328,7 +2523,10 @@ final class AppModel: ObservableObject {
         let pasteOutput = joinPrefix + (preferences.appendTrailingSpace ? output + " " : output)
         guard preferences.isolation == nil else {
             isolatedPastePayload = pasteOutput
-            statusMessage = preferences.tr("目的地已變更；可複製最後結果", "Destination changed; copy the last result")
+            lastErrorMessage = notice
+            statusMessage = notice.map {
+                preferences.tr("已貼上 deterministic 結果（\($0)）", "Pasted deterministic result (\($0))")
+            } ?? preferences.tr("目的地已變更；可複製最後結果", "Destination changed; copy the last result")
             return
         }
         let plan = deliveryPlan()
@@ -2475,7 +2673,7 @@ final class AppModel: ObservableObject {
     private enum TranslationOutcome {
         case translated(String, DictationTranslation.Engine)
         /// 全部失敗：`source` 是要改貼的原文（雲端整理過就是整理版）。
-        case failed(source: String, triedCloud: Bool)
+        case failed(source: String, triedCloud: Bool, cloudFailoverPrimary: SmartCleanup.Provider?)
     }
 
     /// 語音翻譯（modes-1）：照 `engines` 的順序試，第一個成功的就用。
@@ -2484,6 +2682,7 @@ final class AppModel: ObservableObject {
                                     engines: [DictationTranslation.Engine], cloud: DictationTranslation.CloudRoute?,
                                     cleanFirst: Bool, token: UUID) async -> TranslationOutcome {
         var source = text
+        var cloudFailoverPrimary: SmartCleanup.Provider?
         for engine in engines {
             guard token == operationToken else { break }
             switch engine {
@@ -2491,15 +2690,24 @@ final class AppModel: ObservableObject {
                 guard let cloud else { continue }
                 // 第一步：照聽寫一樣整理，同一道忠實度把關；被擋或失敗就用本機整理版。譯文本身不過把關。
                 if cleanFirst {
-                    source = await cleanedForTranslation(transcript, original: text, context: context, dictionary: dictionary)
+                    let cleanup = await cleanedForTranslation(transcript, original: text, context: context, dictionary: dictionary, token: token)
+                    source = cleanup.text
+                    if let primary = cleanup.failoverPrimary {
+                        cloudFailoverPrimary = primary
+                    }
                 }
                 guard token == operationToken else { break }
                 let names = DictationTranslation.promptNames(target)
                 let system = TranslatePrompt.system(targetZh: names.zh, targetEn: names.en, targetCode: target.rawValue)
-                if let raw = try? await cloudTranslationRunner(system, TranslatePrompt.user(source), cloud) {
+                do {
+                    let raw = try await cloudTranslationRunner(system, TranslatePrompt.user(source), cloud)
                     let translated = TranslatePrompt.cleanOutput(raw)
                     // 11-17：模型把講的話當問題去回答（一大段）＝不收，換下一條引擎。
                     if TranslatePrompt.accepts(source: source, output: translated, targetCode: target.rawValue) { return .translated(translated, .cloud) }
+                } catch {
+                    if SmartCleanup.isFailoverEligibleError(error) {
+                        cloudFailoverPrimary = cloudFailoverPrimary ?? cloud.provider
+                    }
                 }
             case .system:
                 if let translated = await systemTranslationRunner(source, preferences.transcriptionLanguage.rawValue,
@@ -2512,19 +2720,23 @@ final class AppModel: ObservableObject {
                 }
             }
         }
-        return .failed(source: source, triedCloud: engines.contains(.cloud))
+        return .failed(source: source, triedCloud: engines.contains(.cloud), cloudFailoverPrimary: cloudFailoverPrimary)
     }
 
     /// 翻譯的第一步：整理（同 `pasteWithoutCapture` 的把關：數字寫法先對齊，Claude 用寬鬆把關）。
     private func cleanedForTranslation(_ transcript: String, original: String, context: LimitedAppContext,
-                                       dictionary: [String: String]) async -> String {
-        let config = cleanupConfig(original: original, context: context, dictionary: dictionary)
-        guard let checked = await cleanupRunner(transcript, config).map(Normalizer.normalizeNumbers),
+                                       dictionary: [String: String], token: UUID) async -> (text: String, failoverPrimary: SmartCleanup.Provider?) {
+        let config = cleanupConfig(original: original, context: context, dictionary: dictionary, token: token)
+        let result = await runCleanup(transcript, config: config, token: token)
+        guard let checked = result.text.map(Normalizer.normalizeNumbers),
               SmartCleanup.accepts(original: original, cleaned: checked,
                                    relaxed: SmartCleanup.relaxedGate(style: config.style, provider: config.provider, presetInstruction: config.presetInstruction)) else {
-            return original
+            let primary = (result.text == nil && result.failoverEligibleFailure)
+                ? SmartCleanup.Provider(rawValue: config.provider.rawValue)
+                : nil
+            return (original, primary)
         }
-        return applyingVocabulary(checked, dictionary: dictionary)
+        return (applyingVocabulary(checked, dictionary: dictionary), nil)
     }
 
     static func backgroundEligible(mode: FormatterMode, translation: TranslationTarget, autoSubmit: AutoSubmit, enabled: Bool, language: String) -> Bool {
@@ -2533,6 +2745,7 @@ final class AppModel: ObservableObject {
 
     func prepareDictation(mode: FormatterMode, expectedPID: Int32? = nil) {
         invalidateBackground()
+        captureFallbackSettingForCurrentToken()
         editAnchor = nil
         activeMode = mode
         capturedPID = expectedPID ?? (preferences.isolation == nil ? NSWorkspace.shared.frontmostApplication?.processIdentifier : nil)
@@ -2545,16 +2758,93 @@ final class AppModel: ObservableObject {
 
     private func invalidateBackground() {
         operationToken = UUID()
+        capturedFallbackSetting = nil
         capturedContext = nil
-        speculation?.asr.cancel(); speculation?.cleanup?.task.cancel(); speculation = nil
+        cancelUnusedSpeculation()
         pendingCleanupTask?.cancel(); pendingCleanupTask = nil
         lastUndoableDelivery = nil; canUndoLastDictation = false
         destination?.invalidate(); destination = nil
     }
 
+    private func captureFallbackSettingForCurrentToken() {
+        capturedFallbackSetting = (operationToken, preferences.latestDiskFallbackSetting())
+    }
+
+    private func effectiveFallbackSetting(for token: UUID) -> String {
+        guard token == operationToken,
+              let captured = capturedFallbackSetting,
+              captured.token == token,
+              captured.setting != "off" else {
+            return "off"
+        }
+        return preferences.latestDiskFallbackSetting()
+    }
+
+    private func hintedASRFailure(_ msg: String, primary: MacCloudASR.Provider?, token: UUID) -> String {
+        guard let primary else { return msg }
+        return appendOneTimeBackupHintIfEligible(to: msg, hasBackupKey: hasBackupASRKey(for: primary), token: token)
+    }
+
+    private func hintedCleanupFailure(_ msg: String, primary: SmartCleanup.Provider?, token: UUID) -> String {
+        guard let primary else { return msg }
+        return appendOneTimeBackupHintIfEligible(to: msg, hasBackupKey: hasBackupCleanupKey(for: primary), token: token)
+    }
+
+    private func hasBackupASRKey(for primary: MacCloudASR.Provider) -> Bool {
+        CloudFailoverPolicy.orderedASRCandidates(primary: primary.rawValue, fallbackSetting: "auto") { id in
+            MacCloudASR.Provider(rawValue: id).map { !cloudASRKeyLookup($0).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? false
+        }.count > 1
+    }
+
+    private func hasBackupCleanupKey(for primary: SmartCleanup.Provider) -> Bool {
+        CloudFailoverPolicy.orderedCandidates(primary: primary.rawValue, fallbackSetting: "auto") { id in
+            SmartCleanup.Provider(rawValue: id).map { !cleanupKeyLookup($0).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? false
+        }.count > 1
+    }
+
+    private func appendBackupHintText(to message: String) -> String {
+        let hint = AppPreferences.backupSettingsHint(zh: preferences.isChineseUI)
+        if message.isEmpty { return hint }
+        return (message.hasSuffix("。") || message.hasSuffix(".") || message.hasSuffix(" "))
+            ? message + hint : message + preferences.tr("。", ". ") + hint
+    }
+
+    private func appendOneTimeBackupHintIfEligible(to message: String, hasBackupKey: @autoclosure () -> Bool, token: UUID) -> String {
+        guard token == operationToken, !isRecording, preferences.hasDiskFallbackPromptPending(),
+              hasBackupKey(), preferences.consumeDiskFallbackPromptIfEligible() else { return message }
+        return appendBackupHintText(to: message)
+    }
+
+    /// Test/QA entry: runs Cloud ASR (`groqTranscribe`) -> optional local fallback -> `concludeCapture`.
+    func completeSyntheticCloudASRDictation(pcm16: Data, audioURL: URL, duration: TimeInterval,
+                                            localFallbackTranscript: String = "") async {
+        guard preferences.isolation != nil else { return }
+        if capturedFallbackSetting?.token != operationToken { captureFallbackSettingForCurrentToken() }
+        isProcessing = true
+        let token = operationToken, origin = captureOrigin()
+        var transcript = "", asrError: Error?, cloudASRFailurePrimary: MacCloudASR.Provider?
+        switch await groqTranscribe(pcm16, token: token) {
+        case .ok(let text): transcript = text
+        case .failed(let reason):
+            asrError = NSError(domain: "UTUVOType.CloudASR", code: 1, userInfo: [NSLocalizedDescriptionKey: reason])
+            if CloudFailoverPolicy.shouldFailoverASR(reason: reason) { cloudASRFailurePrimary = preferences.cloudASRProvider }
+            if !localFallbackTranscript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { transcript = localFallbackTranscript }
+        case .skipped(let reason):
+            asrError = NSError(domain: "UTUVOType.CloudASR", code: 2, userInfo: [NSLocalizedDescriptionKey: reason])
+            if !localFallbackTranscript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { transcript = localFallbackTranscript }
+        }
+        await concludeCapture(CapturedAudio(audioURL: audioURL, transcript: transcript, asrError: asrError, duration: duration,
+                                            soundsSilent: false, peakDBFS: -12, micName: "Synthetic", origin: origin),
+                              token: token, cloudASRFailurePrimary: cloudASRFailurePrimary)
+        if token == operationToken { isProcessing = false; notify() }
+    }
+
     /// Test/QA entry: same production formatting and delivery, never records audio.
     func completeSyntheticDictation(_ text: String, translation: TranslationTarget = .off) async {
         guard preferences.isolation != nil else { return }
+        if capturedFallbackSetting?.token != operationToken {
+            captureFallbackSettingForCurrentToken()
+        }
         await formatAndPaste(transcript: text, audioDuration: 0, asrError: nil,
                              token: operationToken, historyID: UUID(), translation: translation)
     }
@@ -2594,12 +2884,14 @@ final class AppModel: ObservableObject {
     }
 
     private func deliverImmediate(_ original: String, raw: String, duration: TimeInterval,
+                                  asrError: Error? = nil,
+                                  cloudASRFailurePrimary: MacCloudASR.Provider? = nil,
                                   historyID: UUID, audioPath: String?, token: UUID, context: LimitedAppContext,
                                   dictionary: [String: String], useLocalFormatter: Bool,
                                   countsTowardStats: Bool = true) async {
         let (original, originalMark) = (deliveryOriginal(original), finishDroppedMark(original))
         let trailing = preferences.appendTrailingSpace ? " " : ""
-        let config = cleanupConfig(original: original, context: context, dictionary: dictionary)
+        let config = cleanupConfig(original: original, context: context, dictionary: dictionary, token: token)
         let presented = config.autoList ? OutputShape.expandingInlineNumberedList(original) : original
         guard token == operationToken else { return }
         let lateCheck = destination
@@ -2614,6 +2906,8 @@ final class AppModel: ObservableObject {
             // 這裡原本直接 return——不貼字、不寫歷史。改成跟 Fast 一樣走剪貼簿貼上（仍檢查前景 App 沒換）；
             // 貼之前先在同一個時限內整理，能整理就貼整理版，否則貼本機整理版。
             await pasteWithoutCapture(original: original, originalMark: originalMark, raw: raw, duration: duration,
+                                      asrError: asrError,
+                                      cloudASRFailurePrimary: cloudASRFailurePrimary,
                                       historyID: historyID,
                                       audioPath: audioPath, token: token, context: context, dictionary: dictionary,
                                       config: config, useLocalFormatter: useLocalFormatter,
@@ -2625,30 +2919,43 @@ final class AppModel: ObservableObject {
         guard token == operationToken else { return }
         rememberDelivered(presented, droppedMark: originalMark, target: target, payload: prefix + presented + trailing)
         lastOutput = presented
+        let asrNotice = asrError.map {
+            hintedASRFailure(preferences.tr("ASR fallback：\($0.localizedDescription)", "ASR fallback: \($0.localizedDescription)"),
+                             primary: cloudASRFailurePrimary, token: token)
+        }
         preferences.appendHistory(HistoryRecord(id: historyID, rawTranscript: raw, output: presented,
             duration: duration, mode: activeMode, appName: context.appName,
-            bundleIdentifier: context.foregroundBundleIdentifier, audioPath: audioPath),
+            bundleIdentifier: context.foregroundBundleIdentifier, audioPath: audioPath, note: asrNotice),
             countsTowardStats: countsTowardStats)
         isProcessing = false
-        statusMessage = preferences.tr("已貼上", "Inserted")
+        if let asrNotice {
+            lastErrorMessage = asrNotice
+            statusMessage = preferences.tr("已貼上（\(asrNotice)）", "Inserted (\(asrNotice))")
+        } else {
+            statusMessage = preferences.tr("已貼上", "Inserted")
+        }
         logDeliveryTiming("ax-insert")
         watchEdits(presented)
         onDeliveryEvent?("inserted")
         notify()
         guard target.supportsCorrection else { onDeliveryEvent?("refused"); target.invalidate(); return }
-        let run = useLocalFormatter ? nil : cleanupWork(raw: raw, config: config)
+        let run = useLocalFormatter ? nil : cleanupWorkResult(raw: raw, config: config, token: token)
         let localRun = localBackgroundRunner
         pendingCleanupTask = Task { [weak self] in
-            let cleaned: String?
+            let result: SmartCleanup.CleanupResult
             if useLocalFormatter {
-                cleaned = await SmartCleanup.withinDeadline { [weak self] in
+                let text = await SmartCleanup.withinDeadline { [weak self] in
                     if let localRun { return await localRun(raw, context, dictionary) }
                     guard let self else { return nil }
                     return await self.localBackgroundCleanup(raw, context: context, dictionary: dictionary)
                 }
+                result = SmartCleanup.CleanupResult(text: text, failoverEligibleFailure: false)
+            } else if let run {
+                result = await run()
             } else {
-                cleaned = await run?()
+                result = SmartCleanup.CleanupResult(text: nil, failoverEligibleFailure: false)
             }
+            let cleaned = result.text
             guard let self else { target.invalidate(); return }
             // 整理模型讀的是原始逐字稿（「三點」），先貼出的版本已轉成「3點」：數字格式先對齊，否則把關會把整段擋掉。
             guard !Task.isCancelled, token == self.operationToken, !self.isRecording,
@@ -2663,7 +2970,16 @@ final class AppModel: ObservableObject {
                                                 droppedMark: previous?.mark),
                   target.replaceInsertedText(with: cleanedPrefix + cleaned + trailing) else {
                 target.invalidate()
-                if token == self.operationToken { self.onDeliveryEvent?("refused") }
+                if token == self.operationToken {
+                    self.onDeliveryEvent?("refused")
+                    if !useLocalFormatter && cleaned == nil && result.failoverEligibleFailure,
+                       !self.isRecording && !self.isProcessing {
+                        let base = self.preferences.tr("已貼上本機整理結果（智慧整理未完成）", "Inserted local result (Smart cleanup didn't finish)")
+                        let msg = self.hintedCleanupFailure(base, primary: SmartCleanup.Provider(rawValue: config.provider.rawValue), token: token)
+                        self.lastErrorMessage = msg; self.statusMessage = msg
+                        self.preferences.setHistoryNote(id: historyID, note: msg); self.notify()
+                    }
+                }
                 return
             }
             self.lastOutput = cleaned
@@ -2687,6 +3003,8 @@ final class AppModel: ObservableObject {
     /// - `originalMark`：`original` 被 `SentenceMood.finish` 拿掉的句尾標點（接續聽寫用）。
     /// - `latePayload`：AX 先前寫入的完整字串（含前綴與結尾空白）；`alreadyDelivered` 成立時游標停在它後面。
     private func pasteWithoutCapture(original: String, originalMark: String = "", raw: String, duration: TimeInterval,
+                                     asrError: Error? = nil,
+                                     cloudASRFailurePrimary: MacCloudASR.Provider? = nil,
                                      historyID: UUID,
                                      audioPath: String?, token: UUID, context: LimitedAppContext,
                                      dictionary: [String: String], config: CleanupConfig, useLocalFormatter: Bool,
@@ -2699,6 +3017,7 @@ final class AppModel: ObservableObject {
         statusMessage = preferences.tr("整理中…", "Cleaning up…")
         let started = Date()
         let rawCleaned: String?
+        var cleanupFailoverEligible = false
         if useLocalFormatter {
             let localRun = localBackgroundRunner
             rawCleaned = await SmartCleanup.withinDeadline { [weak self] in
@@ -2709,8 +3028,14 @@ final class AppModel: ObservableObject {
         } else {
             // This destination cannot safely replace already inserted text, so the user waits for
             // this one paste. Fixed budget even for long transcripts (SmartCleanup.clipboardPasteTimeout).
-            let work = cleanupWork(raw: raw, config: config)
-            rawCleaned = await SmartCleanup.withinDeadline(seconds: SmartCleanup.clipboardPasteTimeout) { await work() }
+            let work = cleanupWorkResult(raw: raw, config: config, token: token)
+            let box = CleanupResultBox()
+            rawCleaned = await SmartCleanup.withinDeadline(seconds: SmartCleanup.clipboardPasteTimeout) {
+                let res = await work()
+                box.set(res)
+                return res.text
+            }
+            cleanupFailoverEligible = box.get()?.failoverEligibleFailure ?? true
         }
         guard token == operationToken else { return }
         let elapsed = Int(Date().timeIntervalSince(started) * 1000)
@@ -2720,6 +3045,13 @@ final class AppModel: ObservableObject {
         // 重試沒有貼到欄位：不寫「已用剪貼簿貼上」這種原因。
         var note: String? = sink.isRetry ? nil
             : preferences.tr("此欄位不支援背景替換，已用剪貼簿貼上", "Field doesn't support background replacement; pasted via clipboard")
+        var failureStatusMessage: String?
+        if let asrError {
+            let asrNote = hintedASRFailure(
+                preferences.tr("ASR fallback：\(asrError.localizedDescription)", "ASR fallback: \(asrError.localizedDescription)"),
+                primary: cloudASRFailurePrimary, token: token)
+            failureStatusMessage = asrNote; note = asrNote
+        }
         // 2026-10-19 Typeless 對打：這裡再跑一次嚴格把關，會把 Claude 已經用寬鬆把關收下的修正丟掉 → 同一個 provider 規則。
         if let cleaned = rawCleaned.map(Normalizer.normalizeNumbers),
            SmartCleanup.accepts(original: original, cleaned: cleaned,
@@ -2730,18 +3062,33 @@ final class AppModel: ObservableObject {
             outputMark = finishDroppedMark(named)
             deliveryLog.info("smart fallback paste: cleanup applied in \(elapsed, privacy: .public) ms")
         } else {
-            note = preferences.tr("智慧整理沒有在時限內完成（或被把關擋下），已貼上本機整理結果",
-                                  "Smart cleanup didn't finish in time (or was rejected); pasted the local result")
+            var failNote = sink.isRetry
+                ? preferences.tr("智慧整理沒有在時限內完成（或被把關擋下），已保留本機整理結果", "Smart cleanup didn't finish in time (or was rejected); kept the local result")
+                : preferences.tr("智慧整理沒有在時限內完成（或被把關擋下），已貼上本機整理結果", "Smart cleanup didn't finish in time (or was rejected); pasted the local result")
+            var failStatus = preferences.tr("已貼上（智慧整理未完成）", "Pasted (Smart cleanup didn't finish)")
+            if !useLocalFormatter && rawCleaned == nil && cleanupFailoverEligible {
+                let hintedStatus = hintedCleanupFailure(failStatus, primary: SmartCleanup.Provider(rawValue: config.provider.rawValue), token: token)
+                if hintedStatus != failStatus { failStatus = hintedStatus; failNote = appendBackupHintText(to: failNote) }
+            }
+            note = failNote; failureStatusMessage = failStatus
             deliveryLog.error("smart fallback paste: cleanup unavailable after \(elapsed, privacy: .public) ms; pasted deterministic text")
         }
         lastOutput = output
         guard commitResult(output: output, raw: raw, duration: duration, historyID: historyID,
                            audioPath: audioPath, context: context, note: note, sink: sink) else {
             isProcessing = false
+            if let failureStatusMessage {
+                lastErrorMessage = failureStatusMessage
+                statusMessage = failureStatusMessage
+                notify()
+            }
             return
         }
         isProcessing = false
         onDeliveryEvent?("fallback")
+        if let failureStatusMessage {
+            lastErrorMessage = failureStatusMessage
+        }
         let pasteOutput = preferences.appendTrailingSpace ? output + " " : output
         // AX 寫入回報失敗、但字其實晚到了（整理等待的那幾秒內才出現）：不能再貼第二份。
         if alreadyDelivered() {
@@ -2757,7 +3104,11 @@ final class AppModel: ObservableObject {
             return
         }
         guard preferences.isolation == nil else {
-            statusMessage = preferences.tr("目的地已變更；可複製最後結果", "Destination changed; copy the last result")
+            if let failureStatusMessage {
+                statusMessage = failureStatusMessage
+            } else {
+                statusMessage = preferences.tr("目的地已變更；可複製最後結果", "Destination changed; copy the last result")
+            }
             deliveryLog.error("smart fallback paste: destination app changed; result kept for copy")
             return
         }
@@ -2776,9 +3127,9 @@ final class AppModel: ObservableObject {
             }
             rememberDelivered(output, droppedMark: outputMark, target: captured, payload: pasteOutput)
             watchEdits(output)
-            statusMessage = output == original
+            statusMessage = failureStatusMessage ?? (output == original
                 ? preferences.tr("已貼上（智慧整理未完成）", "Pasted (Smart cleanup didn't finish)")
-                : preferences.tr("已整理並貼上", "Formatted and pasted")
+                : preferences.tr("已整理並貼上", "Formatted and pasted"))
             notify()
         } catch {
             lastErrorMessage = error.localizedDescription
@@ -2921,5 +3272,24 @@ final class AppModel: ObservableObject {
     private func notify() {
         onStateChange?()
         objectWillChange.send()
+    }
+}
+
+private struct EditGuardRejected: Error {}
+
+private final class OfflineIsolationTransport: CleanupTransport, @unchecked Sendable {
+    func send(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        throw URLError(.cannotConnectToHost)
+    }
+}
+
+private final class CleanupResultBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var result: SmartCleanup.CleanupResult?
+    func set(_ value: SmartCleanup.CleanupResult) {
+        lock.lock(); result = value; lock.unlock()
+    }
+    func get() -> SmartCleanup.CleanupResult? {
+        lock.lock(); defer { lock.unlock() }; return result
     }
 }

@@ -23,7 +23,7 @@ import java.util.concurrent.Executors
  * 0c 注音整句候選重排在手機上的執行環境（`Funmula/0c-sequence-d512`，MIT）。
  *
  * 模型檔在 assets 裡（不壓縮），開 session 時直接 mmap（不複製到 filesDir）。
- * 任何一步失敗（模型開不起來、IO、推論例外）都只記一行 Log 並在這次程序內停用——鍵盤照舊用引擎的字，
+ * 任何一步失敗（模型開不起來、IO、推論例外、程式庫載入錯誤、記憶體不足）都只記一行 Log 並在這次程序內停用——鍵盤照舊用引擎的字，
  * 不會崩潰。推論一律在單一背景執行緒跑，主執行緒不碰。
  */
 object ZcReranker {
@@ -68,8 +68,11 @@ object ZcReranker {
                 created
             } catch (e: OrtException) {
                 fail("OrtException：${e.message}"); null
-            } catch (e: UnsatisfiedLinkError) {
-                fail("UnsatisfiedLinkError：${e.message}"); null
+            } catch (e: LinkageError) {
+                // 含UnsatisfiedLinkError、ExceptionInInitializerError、NoClassDefFoundError：都不是Exception，沒接住整個鍵盤會結束。
+                fail("程式庫載入失敗：$e"); null
+            } catch (e: OutOfMemoryError) {
+                fail("記憶體不足：${e.message}"); null
             } catch (e: IOException) {
                 fail("IOException：${e.message}"); null
             } catch (e: Exception) {
@@ -116,6 +119,10 @@ object ZcReranker {
     } catch (e: Exception) {
         Log.w(TAG, "重排失敗：${e.message}")
         null
+    } catch (e: LinkageError) {
+        fail("推論失敗：$e"); release(); null
+    } catch (e: OutOfMemoryError) {
+        fail("推論時記憶體不足：${e.message}"); release(); null
     }
 
     /**
@@ -126,7 +133,7 @@ object ZcReranker {
     fun release() {
         executor().execute {
             synchronized(this) {
-                try { session?.close() } catch (_: Exception) { }
+                try { session?.close() } catch (_: Exception) { } catch (_: LinkageError) { }
                 session = null
                 vocab = null
             }
@@ -152,27 +159,27 @@ object ZcReranker {
             val env = OrtEnvironment.getEnvironment()
             fun longs(data: LongArray, shape: LongArray) = OnnxTensor.createTensor(env, LongBuffer.wrap(data), shape)
             val len = f.ids.size.toLong()
-            val inputs = mapOf(
-                "ids" to longs(f.ids, longArrayOf(1, len)),
-                "bases" to longs(f.bases, longArrayOf(1, len)),
-                "tones" to longs(f.tones, longArrayOf(1, len)),
-                "types" to longs(f.types, longArrayOf(1, len)),
-                "positions" to longs(f.positions, longArrayOf(1, len)),
-                "mask" to OnnxTensor.createTensor(
-                    env, ByteBuffer.wrap(ByteArray(f.mask.size) { if (f.mask[it]) 1 else 0 }),
-                    longArrayOf(1, 1, len, len), OnnxJavaType.BOOL,
-                ),
-                "proj_pos" to longs(f.projPos, longArrayOf(f.projPos.size.toLong())),
-                "target_node" to longs(
-                    f.targetNode, longArrayOf(f.candidateCount.toLong(), f.syllableCount.toLong()),
-                ),
-                "target_ids" to longs(
-                    f.targetIds, longArrayOf(f.candidateCount.toLong(), f.syllableCount.toLong()),
-                ),
-            )
             // 九個輸入張量與 result 都要關掉；忘了 close 會累積原生記憶體（每次推論 9 個）。
+            // 建到一半失敗也一樣：建好一個放一個進來，finally 關得到。
+            val inputs = LinkedHashMap<String, OnnxTensor>()
             var result: ai.onnxruntime.OrtSession.Result? = null
             try {
+                inputs["ids"] = longs(f.ids, longArrayOf(1, len))
+                inputs["bases"] = longs(f.bases, longArrayOf(1, len))
+                inputs["tones"] = longs(f.tones, longArrayOf(1, len))
+                inputs["types"] = longs(f.types, longArrayOf(1, len))
+                inputs["positions"] = longs(f.positions, longArrayOf(1, len))
+                inputs["mask"] = OnnxTensor.createTensor(
+                    env, ByteBuffer.wrap(ByteArray(f.mask.size) { if (f.mask[it]) 1 else 0 }),
+                    longArrayOf(1, 1, len, len), OnnxJavaType.BOOL,
+                )
+                inputs["proj_pos"] = longs(f.projPos, longArrayOf(f.projPos.size.toLong()))
+                inputs["target_node"] = longs(
+                    f.targetNode, longArrayOf(f.candidateCount.toLong(), f.syllableCount.toLong()),
+                )
+                inputs["target_ids"] = longs(
+                    f.targetIds, longArrayOf(f.candidateCount.toLong(), f.syllableCount.toLong()),
+                )
                 result = session.run(inputs)
                 return (result["scores"]!!.get().value) as FloatArray
             } finally {

@@ -3,9 +3,11 @@
     <cloud-backup>
         <exclude domain="sharedpref" path="secret.xml" />
         <exclude domain="sharedpref" path="smart.xml" />
+        <exclude domain="file" path="history.json" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="secret.xml" />
         <exclude domain="sharedpref" path="smart.xml" />
+        <exclude domain="file" path="history.json" />
     </device-transfer>
 </data-extraction-rules>

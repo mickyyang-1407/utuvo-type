@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
  * A5：語言徽章（聽寫語言）＋ 可設定的翻譯弧。
  *
  * 這支測的是「設定真的影響鍵盤送出去的東西」：徽章選 EN 之後 `SpeechRequest` 送的就是 en-US，
- * 弧上的順序跟主 app 選的一樣。偏好設定前存後還原（Micky 真的在用的鍵盤，不留痕跡）。
+ * 弧上的順序跟主 app 選的一樣。偏好設定前存後還原（日常使用的鍵盤，不留痕跡）。
  */
 @RunWith(AndroidJUnit4::class)
 class LanguageBadgeArcTest {
@@ -64,13 +64,13 @@ class LanguageBadgeArcTest {
     fun speechIntentKeepsPunctuationAndBiasing() {
         // 換語言不該把 Android 13+ 的標點／個人字典弄掉。
         DictationLanguage.set(app, DictationLanguage.ENGLISH)
-        val intent: Intent = SpeechRequest.build(DictationLanguage.current(app).code, listOf("Micky"))
+        val intent: Intent = SpeechRequest.build(DictationLanguage.current(app).code, listOf("Micki"))
         assertEquals("en-US", intent.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE))
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             // EXTRA_ENABLE_FORMATTING 是字串（quality／latency），不是 boolean。
             assertEquals("標點要開", RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY,
                 intent.getStringExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING))
-            assertEquals(listOf("Micky"), intent.getStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS))
+            assertEquals(listOf("Micki"), intent.getStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS))
         }
     }
 

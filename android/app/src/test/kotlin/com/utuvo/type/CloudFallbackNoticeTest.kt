@@ -23,6 +23,12 @@ class CloudFallbackNoticeTest {
         }
     }
 
+    /** 錄音後換了服務或關掉雲端辨識，是設定變了，不是網路慢。 */
+    @Test
+    fun changedSettingsAreNotReportedAsSlowNetwork() {
+        assertEquals("SETTINGS_CHANGED", CloudFallback.notice("blocked", null, "系統文字").name)
+    }
+
     @Test
     fun noNoticeWhenCloudSucceededOrNothingWasDelivered() {
         assertEquals(Notice.NONE, CloudFallback.notice("ok", "雲端文字", "裝置端文字"))

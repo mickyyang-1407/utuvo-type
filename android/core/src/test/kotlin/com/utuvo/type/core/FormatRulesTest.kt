@@ -31,7 +31,7 @@ class FormatRulesTest {
         "3億" to "300,000,000",
         "2億5" to "250,000,000",
         "3億5000萬" to "350,000,000",
-        "預算是30萬，第二期先付10萬5" to "預算是300,000，第二期先付105,000",
+        "書費是30萬，開學先付10萬5" to "書費是300,000，開學先付105,000",
     ))
 
     @Test fun arabicWanYiLeavesOtherShapesAlone() {
@@ -60,7 +60,7 @@ class FormatRulesTest {
         "四十八點一 kHz" to "48.1 kHz",
         "負一 dBTP" to "-1 dBTP",
         "三百二十 kbps" to "320 kbps",
-        "AIFC，二十四bit，離散的九十六kHz" to "AIFC，24bit，離散的96kHz",
+        "AIFC，二十四bit，輸出為九十六kHz" to "AIFC，24bit，輸出為96kHz",
         "響度對齊到負十四 LUFS" to "響度對齊到-14 LUFS",
     ))
 
@@ -110,26 +110,26 @@ class FormatRulesTest {
         "0912 345 678" to "0912-345-678",
         "0223333333" to "02-2333-3333",
         "02-23333333" to "02-2333-3333",
-        "我的電話是0912345678，市話0223333333" to "我的電話是0912-345-678，市話02-2333-3333",
+        "範例號碼是0912345678，市話0223333333" to "範例號碼是0912-345-678，市話02-2333-3333",
     ))
 
     @Test fun otherDigitRunsAreNotPhoneNumbers() =
         numbersUnchanged(listOf("09123456789", "20260913", "1,250", "3:30", "0312345678", "A0912345678", "3.0912345678"))
 
     @Test fun strictGateAcceptsFormattedPhone() {
-        assertNull(CleanupFidelity.rejectionReason("我的電話是0912345678", "我的電話是 0912-345-678"))
-        assertNull(CleanupFidelity.rejectionReason("我的電話是零九一二三四五六七八", "我的電話是 0912-345-678"))
+        assertNull(CleanupFidelity.rejectionReason("範例號碼是0912345678", "範例號碼是 0912-345-678"))
+        assertNull(CleanupFidelity.rejectionReason("範例號碼是零九一二三四五六七八", "範例號碼是 0912-345-678"))
         assertNull(CleanupFidelity.rejectionReason("電話0912-345678", "電話 0912-345-678"))
         assertNull(CleanupFidelity.rejectionReason("市話02-23333333", "市話 02-2333-3333"))
-        assertNotNull(CleanupFidelity.rejectionReason("我的電話是0912345678", "我的電話是 0912-345-679"))
+        assertNotNull(CleanupFidelity.rejectionReason("範例號碼是0912345678", "範例號碼是 0912-345-679"))
     }
 
     // cleanup-semantics-2：改口裡的 萬／億 數字
 
     @Test fun correctionWithWanKeepsSingleAmount() {
-        assertEquals("金額是一萬兩千塊。", Normalizer.applySelfCorrection("金額是一萬二，不對，是一萬兩千塊。"))
-        assertEquals("金額是12,000塊。", Normalizer().normalize("金額是一萬二，不對，是一萬兩千塊。").cleaned)
-        assertEquals("金額是15,000", Normalizer().normalize("金額是一萬二，不對，一萬五").cleaned)
+        assertEquals("票價是一萬兩千塊。", Normalizer.applySelfCorrection("票價是一萬二，不對，是一萬兩千塊。"))
+        assertEquals("票價是12,000塊。", Normalizer().normalize("票價是一萬二，不對，是一萬兩千塊。").cleaned)
+        assertEquals("票價是15,000", Normalizer().normalize("票價是一萬二，不對，一萬五").cleaned)
         assertEquals("四億", Normalizer.applySelfCorrection("三億，不對，四億"))
         assertEquals("一億五", Normalizer.applySelfCorrection("一億二，不對，一億五"))
     }
@@ -138,7 +138,7 @@ class FormatRulesTest {
         assertEquals("一千五", Normalizer.applySelfCorrection("一千二，不對，一千五"))
         assertEquals("三十五萬", Normalizer.applySelfCorrection("三十萬，不對，三十五萬"))
         assertEquals("三萬", Normalizer.applySelfCorrection("兩萬，不對，三萬"))
-        assertEquals("金額是12000塊。", Normalizer.applySelfCorrection("金額是12000,不對,是12000塊。"))
+        assertEquals("票價是12000塊。", Normalizer.applySelfCorrection("票價是12000,不對,是12000塊。"))
         assertEquals("我覺得一萬塊不對", Normalizer.applySelfCorrection("我覺得一萬塊不對"))
     }
 }

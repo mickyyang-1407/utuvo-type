@@ -3,8 +3,11 @@ import UTUVOTypeCore
 
 @main
 struct UTUVOTypeIOSApp: App {
+    @UIApplicationDelegateAdaptor(TypeAppDelegate.self) private var delegate
+
     init() {
         SmartCleanup.migrateSettings()
+        SmartLog.cleanStored()
         _ = DictationRouteSettings.mode
         TipJar.startListening()
         // 沒有 Apple Intelligence 的 iPhone：手機上的 Gemma 整理（下載過才會用）。
@@ -15,6 +18,27 @@ struct UTUVOTypeIOSApp: App {
         WindowGroup {
             RootView()
         }
+    }
+}
+
+/// iPad 按原有 Info.plist 支援全方向。Duo 展開才放寬手機直向限制。
+private final class TypeAppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
+        if #available(iOS 27.1, *), UIDevice.current.userInterfaceIdiom == .phone,
+           session.role == .windowApplication {
+            configuration.delegateClass = TypeWindowDelegate.self
+        }
+        return configuration
+    }
+}
+
+@available(iOS 27.1, *)
+private final class TypeWindowDelegate: NSObject, UIWindowSceneDelegate {
+    func supportedInterfaceOrientations(for windowScene: UIWindowScene) -> UIInterfaceOrientationMask {
+        let screen = windowScene.screen.bounds.size
+        return min(screen.width, screen.height) >= 600 ? .allButUpsideDown : .portrait
     }
 }
 
@@ -61,10 +85,21 @@ struct RootView: View {
             KeyboardPresence.defaults.set(lang, forKey: "utuvo.type.keyboard.language")
         }
         // App Store 截圖：`-utuvo.type.ios.seedHistory YES` 在歷史是空的時候種幾筆範例（模擬器沒麥克風）。
-        if UserDefaults.standard.bool(forKey: "utuvo.type.ios.seedHistory"), HistoryStore.shared.load().isEmpty {
-            let now = Date()
+        // `-utuvo.type.ios.seedReplace YES`：同一台模擬器換語言重拍時，把上一種語言的範例換掉。
+        if UserDefaults.standard.bool(forKey: "utuvo.type.ios.seedHistory"),
+           HistoryStore.shared.load().isEmpty || UserDefaults.standard.bool(forKey: "utuvo.type.ios.seedReplace") {
+            // 截圖的狀態列固定 9:41，範例的時間要排在那之前。
+            let now = Calendar.current.date(bySettingHour: 9, minute: 38, second: 0, of: Date()) ?? Date()
             let hans = Locale.preferredLanguages.first?.hasPrefix("zh-Hans") == true
-            let samples: [(String, DictationRecord.Source, Double, Bool)] = hans ? [
+            let english = Locale.preferredLanguages.first?.hasPrefix("en") == true
+            let samples: [(String, DictationRecord.Source, Double, Bool)] = english ? [
+                ("Atmos master check tomorrow at three. Please bring the drive and your headphones.", .keyboard, -600, true),
+                ("Good, we'll send the mix to the client by Friday and confirm again on Monday.", .keyboard, -3_600, false),
+                ("Can we move the session to Thursday? The drummer is only free after four.", .app, -7_200, false),
+                ("Today's class covers spatial audio delivery specs. Bring your own work next week.", .app, -86_400, true),
+                ("What do you want for dinner? I should be done around seven thirty.", .keyboard, -90_000, false),
+                ("Keep the master around −18 LUFS, with true peak no higher than −1 dBTP.", .app, -180_000, false),
+            ] : hans ? [
                 ("明天下午三点在录音室对 Atmos 母带，记得带硬盘和耳机。", .keyboard, -600, true),
                 ("好，那我们周五前把混音版本发给客户，周一再确认一次。", .keyboard, -3_600, false),
                 ("Can we move the session to Thursday? The drummer is only free after four.", .app, -7_200, false),
@@ -177,7 +212,8 @@ struct RootView: View {
                 .tabItem { Label("設定", systemImage: "gearshape") }
                 .tag(2)
         }
-        .tint(Aurora.orange)
+        .keepsTabBarInPlace()
+        .tint(Aurora.royalBlue)
         .uiFeedbackProbe()
     }
 }

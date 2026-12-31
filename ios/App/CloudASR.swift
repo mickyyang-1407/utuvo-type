@@ -1,7 +1,7 @@
 import Foundation
 import UTUVOTypeCore
 
-/// 雲端語音辨識（選配，使用者自備 key；2026-09-25 Micky 核准）。
+/// 雲端語音辨識（選配，使用者自備 key；2026-09-25 使用者 核准）。
 ///
 /// 鍵盤／App 內聽寫講完後，如果使用者自己開了「雲端辨識」而且在「智慧整理」頁存了 key，
 /// 就把整段錄音（16 kHz 單聲道）用同一把 key 送到那家服務重新辨識，拿回來的文字取代 Apple 的結果；
@@ -37,8 +37,10 @@ enum CloudASR {
     static func route() -> (provider: SmartCleanup.Provider, key: String)? {
         guard DictationRouteSettings.mode == .cloud, DictationRouteSettings.audioUploadAuthorized else { return nil }
         let provider = DictationRouteSettings.asrProvider
+        guard supports(provider) else { return nil }
         let key = SmartCleanup.key(for: provider)
-        return supports(provider) && !key.isEmpty ? (provider, key) : nil
+        if !key.isEmpty { return (provider, key) }
+        return configuredBackups(excluding: provider).first
     }
 
     /// 兩段語音指示（zh 與 en）共用這個語言代碼；其他語言回 nil＝不用雲端。本體在 `WhisperAudio`。
@@ -71,11 +73,15 @@ enum CloudASR {
     /// 避免斷句處用字不一致；nil＝整段一次送（舊行為）。
     static func makeRequest(provider: SmartCleanup.Provider, key: String, wav: Data,
                            language: String, hotwords: [String], context: String? = nil,
-                           filename: String = "audio.wav", mimeType: String = "audio/wav") throws -> URLRequest {
+                           filename: String = "audio.wav", mimeType: String = "audio/wav",
+                           geminiTranscribe: Bool = DictationRouteSettings.usesGeminiTranscribe) throws -> URLRequest {
         switch provider {
         case .groq: return try makeGroqRequest(key: key, wav: wav, language: language,
                                                hotwords: hotwords, context: context,
                                                filename: filename, mimeType: mimeType)
+        case .gemini where geminiTranscribe:
+            return try GeminiTranscribe.request(key: key, audio: wav, mimeType: mimeType,
+                                                language: language, hotwords: hotwords)
         case .gemini: return try makeGeminiRequest(key: key, wav: wav, language: language,
                                                    hotwords: hotwords, context: context,
                                                    includeThinkingConfig: true, mimeType: mimeType)
@@ -258,6 +264,9 @@ enum CloudASR {
 
     /// Returns backup ASR `(provider, key)` pairs according to `SmartCleanup.fallbackProviderSetting`.
     static func configuredBackups(excluding primary: SmartCleanup.Provider) -> [(SmartCleanup.Provider, String)] {
+        // A promoted backup is the final candidate. Never chain to a third service.
+        guard DictationRouteSettings.mode == .cloud, DictationRouteSettings.audioUploadAuthorized,
+              primary == DictationRouteSettings.asrProvider else { return [] }
         let setting = SmartCleanup.fallbackProviderSetting
         let asrOrder = CloudFailoverPolicy.defaultASROrder + [SmartCleanup.Provider.dashscope.rawValue]
         let candidateIDs = CloudFailoverPolicy.orderedCandidates(
@@ -303,16 +312,18 @@ enum CloudASR {
 
     private static func attempt(trimmed: [Float], language: String, hotwords: [String],
                                 provider: SmartCleanup.Provider, key: String,
-                                wavData: Data, compressed: CloudAudioEncoder.EncodedAudio,
+                                compressed: CloudAudioEncoder.EncodedAudio,
                                 budget: CleanupBudget,
                                 transport: @escaping SmartCleanup.Transport) async throws -> Result<String, Outcome> {
         let encoded = provider == .dashscope
-            ? CloudAudioEncoder.EncodedAudio(data: wavData, filename: "audio.wav", mimeType: "audio/wav", compressed: false)
+            ? CloudAudioEncoder.EncodedAudio(data: wav(trimmed), filename: "audio.wav", mimeType: "audio/wav", compressed: false)
             : compressed
         try budget.check()
+        let geminiTranscribe = DictationRouteSettings.usesGeminiTranscribe
         let request = try makeRequest(provider: provider, key: key, wav: encoded.data,
                                       language: language, hotwords: hotwords,
-                                      filename: encoded.filename, mimeType: encoded.mimeType)
+                                      filename: encoded.filename, mimeType: encoded.mimeType,
+                                      geminiTranscribe: geminiTranscribe)
         let data: Data
         let response: URLResponse
         do { (data, response) = try await transport(request) }
@@ -320,7 +331,8 @@ enum CloudASR {
         try budget.check()
 
         if let http = response as? HTTPURLResponse {
-            if http.statusCode == 400, provider == .gemini {
+            // Transcribe 沒有思考預算可拿掉，也不偷換成別的模型：照實失敗，走本機或備援。
+            if http.statusCode == 400, provider == .gemini, !geminiTranscribe {
                 // Gemini 思考預算不被接受時拿掉重送一次（同一預算）。
                 let retry = try makeGeminiRequest(key: key, wav: encoded.data, language: language,
                                                   hotwords: hotwords, includeThinkingConfig: false,
@@ -370,7 +382,6 @@ enum CloudASR {
         let totalLimit = timeLimit(seconds: seconds)
         let budget = CleanupBudget(seconds: totalLimit)
         let trimmed = trimSilence(samples)
-        let wavData = wav(trimmed)
         let compressed = CloudAudioEncoder.encode(trimmed)
 
         do {
@@ -384,7 +395,7 @@ enum CloudASR {
                 for (index, candidate) in candidates.enumerated() {
                     let result = try await attempt(trimmed: trimmed, language: language, hotwords: hotwords,
                                                    provider: candidate.0, key: candidate.1,
-                                                   wavData: wavData, compressed: compressed,
+                                                   compressed: compressed,
                                                    budget: budget, transport: transport)
                     switch result {
                     case .success(var cleaned):
@@ -451,6 +462,13 @@ enum CloudASR {
     }
 
     /// 預設 log：寫進 App Group，最近 20 筆；測試可注入自訂 log 避免污染預設 suite。
+    static func tracking(_ quality: DictationQuality) -> Log {
+        { start, elapsed, provider, outcome, seconds, count in
+            if outcome == "ok" { quality.usedSpeechProvider(SmartCleanup.Provider(rawValue: provider)) }
+            defaultLog(start, elapsed, provider, outcome, seconds, count)
+        }
+    }
+
     static let defaultLog: Log = { start, elapsedMs, provider, outcome, audioSeconds, outputChars in
         let entry: [String: String] = [
             "at": ISO8601DateFormatter().string(from: start),

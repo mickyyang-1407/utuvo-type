@@ -46,25 +46,25 @@ class VocabularyApplyTest {
 
     private val packSample = listOf("Claude", "Gemini", "Typeless", "iPhone", "Zhipu", "SDK", "commit",
         "Claude Code", "Pro Tools", "Uber Eats", "Spatial Audio")
-    private val personal = listOf("DAMI music", "UTUVO Type", "UTUVO")
+    private val personal = listOf("DOMI music", "UTUVO Type", "UTUVO")
 
     @Test fun cleanedTextTermsKeepPersonalAndOnlyMultiWordPackTerms() {
-        val terms = Normalizer.latinTermsForCleanedText(personal + listOf("", "DAMI music"), packSample)
-        assertEquals(listOf("DAMI music", "UTUVO Type", "UTUVO", "Claude Code", "Pro Tools", "Uber Eats", "Spatial Audio"), terms)
+        val terms = Normalizer.latinTermsForCleanedText(personal + listOf("", "DOMI music"), packSample)
+        assertEquals(listOf("DOMI music", "UTUVO Type", "UTUVO", "Claude Code", "Pro Tools", "Uber Eats", "Spatial Audio"), terms)
         assertEquals(emptyList(), Normalizer.latinTermsForCleanedText(emptyList(), emptyList()))
     }
 
     @Test fun cleanedTextFixesNamesTheModelMisspelled() {
         val terms = Normalizer.latinTermsForCleanedText(personal, packSample)
-        val out = Normalizer.applyVocabulary("我在 Darmy Music 用 Utuvo Type 寫歌詞，要做 Special Audio 版本。", emptyMap(), terms)
-        assertEquals("我在 DAMI music 用 UTUVO Type 寫歌詞，要做 Spatial Audio 版本。", out)
+        val out = Normalizer.applyVocabulary("我在 Dormy Music 用 Utuvo Type 寫歌詞，要做 Special Audio 版本。", emptyMap(), terms)
+        assertEquals("我在 DOMI music 用 UTUVO Type 寫歌詞，要做 Spatial Audio 版本。", out)
         assertEquals(out, Normalizer.applyVocabulary(out, emptyMap(), terms))
     }
 
     @Test fun cleanedTextLeavesCorrectEnglishAndCorrectNamesByteIdentical() {
         val terms = Normalizer.latinTermsForCleanedText(personal, packSample)
         for (text in listOf("I'm glad the cloud sync works.", "My phone is in the shop, these types of stock commits are fine.",
-            "我在 DAMI music 用 UTUVO Type 打字，Claude 跟 Gemini 都試過。", "1. 匯出 AIFC\n2. 用 Pro Tools 混音")) {
+            "我在 DOMI music 用 UTUVO Type 打字，Claude 跟 Gemini 都試過。", "1. 匯出 AIFC\n2. 用 Pro Tools 混音")) {
             assertEquals(text, Normalizer.applyVocabulary(text, mapOf("優土佛" to "UTUVO"), terms))
         }
     }

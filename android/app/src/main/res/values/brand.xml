@@ -1,0 +1,6 @@
+<resources>
+    <color name="royal_blue">#204AE8</color>
+    <style name="TypeTheme" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:colorAccent">@color/royal_blue</item>
+    </style>
+</resources>

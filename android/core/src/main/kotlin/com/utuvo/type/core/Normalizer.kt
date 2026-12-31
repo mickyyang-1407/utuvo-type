@@ -214,7 +214,7 @@ class Normalizer(val options: NormalizerOptions = NormalizerOptions()) {
         /** 兼作實詞、至少一側要是「硬邊界」（句首句尾或標點，空白不算）才算贅詞。 */
         internal val hardSideFillers = setOf("那個", "這個這個", "那個那個", "然後那個", "那个", "这个这个", "那个那个", "然后那个")
         /**
-         * 兼作句尾語氣詞、只有左邊是邊界（句首、標點、空白）才算贅詞（2026-09-25 Micky 實機：「當然啊」被刪成「當然」）。
+         * 兼作句尾語氣詞、只有左邊是邊界（句首、標點、空白）才算贅詞（2026-09-25 句尾的「啊」曾被誤刪）。
          * 「啊，我忘了」「欸，你看」刪；「當然啊」「好啊」「不錯啊」「好欸」黏在字後面是語氣，留。
          */
         internal val leadingOnlyFillers = setOf("啊", "啊啊", "欸")
@@ -1005,7 +1005,7 @@ class Normalizer(val options: NormalizerOptions = NormalizerOptions()) {
                 }
             }
             // 前面已經是數字／千分位逗號／小數點＝在數字中間：「12,000塊」原本只抓到「000塊」→「12,0塊」。同 Swift。
-            // 數字和 塊／元 中間可以有一個空白或不換行空白（不認換行），原本的空白照留。同 Swift（2026-10-22 nd02）。
+
             // 概數、單獨的萬／億、星期幾、共用位值的範圍＝整段照講的留著（leavesSpoken，同 Swift，FX-2 v2）。
             out = applyRegex(out, "(?<![\\d,，.])([\\d零〇一二三四五六七八九十百千萬億兩]{1,15})(?:([ \\u00A0]?)(元|塊|圓)|( dollars?))") { g, before, after ->
                 val unit = g[2] + g[3] + g[4]

@@ -62,7 +62,7 @@ enum OnDeviceAssistant {
         return try await run(system: system, user: user)
     }
 
-    /// 翻譯成目標語言，只回翻譯。一條失敗就換下一條（2026-11-17 Micky：按住光球滑到英文講中文常常失敗）：
+    /// 翻譯成目標語言，只回翻譯。一條失敗就換下一條（2026-11-17 使用者：按住光球滑到英文講中文常常失敗）：
     /// - 本機模式：系統翻譯（已裝語言包）→ Apple Intelligence／雲端 key
     /// - 雲端模式：雲端 key（品質較好）→ Apple Intelligence → **系統翻譯**（以前雲端模式完全不試系統翻譯）
     /// 全部失敗、而且系統翻譯是因為沒下載語言包，就把「去哪裡下載」講出來。

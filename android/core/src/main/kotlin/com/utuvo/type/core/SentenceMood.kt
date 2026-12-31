@@ -3,7 +3,7 @@ package com.utuvo.type.core
 /**
  * 句尾語氣（Swift `Sources/UTUVOTypeCore/SentenceMood.swift` 的逐條移植；golden 由 Swift 匯出比對）。
  *
- * 2026-10-02 Micky：「不要每個句子或最後都用句點，偶爾可以有問號、驚嘆號……一直使用句點會顯得很 AI」。
+ * 2026-10-02 使用者回報。
  * - 問句 →「？」、明確的感嘆 →「！」；拿不準就維持句號。只改「。」結尾的句子。
  * - [finish]：再把最後一句的「。」拿掉（整段沒有換行時）。
  * - [continuationPrefix]：緊接著上一段再講時，把拿掉的句號補回去（舊規則，Android 鍵盤 W2-7 起改用 [joinPrefix]）。

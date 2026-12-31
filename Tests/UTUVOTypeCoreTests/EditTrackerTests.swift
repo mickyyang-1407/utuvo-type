@@ -14,7 +14,7 @@ final class EditTrackerTests: XCTestCase {
     }
 
     func testEnglishFixExpandsToWholeWord() {
-        XCTAssertEqual(pairs("跟 Pro Tool 的 session 備份", "跟 Pro Tools 的 session 備份"), [],
+        XCTAssertEqual(pairs("跟 Pro Tool 的 session 備份", "跟 Pro Tools 的專案備份"), [],
                        "純補字（加 s）不是錯字替換，不學")
         XCTAssertEqual(pairs("確認 Atmus 的交付規格", "確認 Atmos 的交付規格"), ["Atmus→Atmos"])
     }
@@ -38,13 +38,13 @@ final class EditTrackerTests: XCTestCase {
     func testShortMessagesLearnProperNounFix() {
         XCTAssertEqual(pairs("Utuvo Type 很好", "UTUVO Type 很好"), ["Utuvo→UTUVO"])
         XCTAssertEqual(pairs("我在用 Utuvo 打字", "我在用 UTUVO 打字"), ["Utuvo→UTUVO"])
-        XCTAssertEqual(pairs("幫我約 Damie 下午三點", "幫我約 DAMI 下午三點"), ["Damie→DAMI"])
+        XCTAssertEqual(pairs("幫我約 Domie 下午三點", "幫我約 DOMI 下午三點"), ["Domie→DOMI"])
     }
 
     func testBenchSentenceWithTwoFixesOfTheSameName() {
         // bench pn05：Type r8 輸出，使用者把兩個 Utuvo 都改成 UTUVO。
-        let found = pairs("那個 app 在 Mac 上叫做 Utuvo Type，在手機上面叫做 Utuvo Type，被搞混了",
-                          "那個 app 在 Mac 上叫做 UTUVO Type，在手機上面叫做 UTUVO Type，被搞混了")
+        let found = pairs("那個 app 在筆電上標為 Utuvo Type，在平板上面叫做 Utuvo Type，容易弄混",
+                          "那個 app 在筆電上標為 UTUVO Type，在平板上面叫做 UTUVO Type，容易弄混")
         XCTAssertTrue(found.contains("Utuvo→UTUVO"), "\(found)")
     }
 
@@ -58,7 +58,7 @@ final class EditTrackerTests: XCTestCase {
     // MARK: - delivery-learning-v2：英文以整個詞為單位、只差大小寫的不自動加
 
     func testMultiWordLatinFixIsWholeTokens() {
-        XCTAssertEqual(pairs("送到 Dummy Music 的教室", "送到 DAMI music 的教室"), ["Dummy Music→DAMI music"])
+        XCTAssertEqual(pairs("送到 Dummy Music 的教室", "送到 DOMI music 的教室"), ["Dummy Music→DOMI music"])
         XCTAssertEqual(pairs("我用派森寫程式", "我用Python寫程式"), ["派森→Python"])
     }
 
@@ -81,7 +81,7 @@ final class EditTrackerTests: XCTestCase {
         XCTAssertTrue(brand.isAutoAddEligible, "改後有兩個以上大寫字母＝品牌寫法，可以自動加")
         XCTAssertTrue(EditTracker.Correction(from: "iphone", to: "iPhone").isAutoAddEligible, "大寫不在字首＝品牌寫法")
 
-        let words = EditTracker.Correction(from: "Dummy Music", to: "DAMI music")
+        let words = EditTracker.Correction(from: "Dummy Music", to: "DOMI music")
         XCTAssertFalse(words.caseOnly)
         XCTAssertTrue(words.isAutoAddEligible)
         XCTAssertFalse(EditTracker.Correction(from: "Atmus", to: "Atmos").caseOnly)
@@ -106,7 +106,7 @@ final class EditTrackerTests: XCTestCase {
         // 兩個字以上的修改、英文修正跟 corrections 一樣
         XCTAssertEqual(learnable("我們要練係客戶", "我們要聯繫客戶"), ["練係→聯繫"])
         XCTAssertEqual(learnable("確認 Atmus 的交付規格", "確認 Atmos 的交付規格"), ["Atmus→Atmos"])
-        XCTAssertEqual(learnable("送到 Dummy Music 的教室", "送到 DAMI music 的教室"), ["Dummy Music→DAMI music"])
+        XCTAssertEqual(learnable("送到 Dummy Music 的教室", "送到 DOMI music 的教室"), ["Dummy Music→DOMI music"])
         XCTAssertEqual(pairs("明天跟小美吃飯", "明天跟小梅吃飯"), ["美吃→梅吃"], "corrections（建議清單相容）行為不變")
     }
 

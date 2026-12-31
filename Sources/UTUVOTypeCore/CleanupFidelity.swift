@@ -18,7 +18,7 @@ public enum CleanupFidelity {
     private static let hesitatedDemonstrative = try! NSRegularExpression(
         pattern: #"(?:我覺得|我觉得|我想|我認為|我认为)(那個|那个)(?=[，,、;；](?:就是說|就是说|就是|我|你|我們|我们|大家|今天|明天|後天|昨天))"#
     )
-    // 沒有標點的「我覺得那個就是這個 low end」「我覺得那個嗯就是這個…」：後面緊接另一個「這個／那個」時，
+    // 沒有標點的「我覺得那個就是這個 blue line」「我覺得那個嗯就是這個…」：後面緊接另一個「這個／那個」時，
     // 前面那串只是在想詞（2026-10-17 Groq s6 被擋「來源實詞未保留：「那個就是」」）。
     // 「我覺得那個就是重點」「那就是這個問題」不在此列（後面不是這個／那個、或前面沒有「我覺得」）。
     private static let hesitatedDemonstrativeChain = try! NSRegularExpression(
@@ -126,7 +126,7 @@ public enum CleanupFidelity {
     /// 不鎖「每個實詞都要留著」——那條會擋掉正確的專名／改口修正（Dolbe Edmos→Dolby Atmos）。
     public static func passesRelaxed(original: String, cleaned: String) -> Bool {
         // 兩邊先轉成同一種數字寫法再比：Mac 的比對原文是「預算是三十萬」，Claude 回「300,000」，
-        // 數字組成的雙字詞全被當成新增內容而擋掉（2026-10-19 真人錄音 sc02／nd05）。
+
         // 英文拼出來的數字也一樣（FX-3 第四輪 G4：「minus fourteen」→「-14」、拿掉 minus 的「fourteen」要擋）。
         let original = spelledNumbers(numberForms(original)), cleaned = spelledNumbers(numberForms(cleaned))
         return bigramRecall(cleaned, source: original) >= 0.35
@@ -337,7 +337,7 @@ public enum CleanupFidelity {
         if hadSecond && !hasSecond { return false }
         if !original.contains("我") && cleaned.contains("我") { return false }
         // 「我們先去錄音室」→「我想明天去錄音室」：複數人稱被縮成自己（同日端到端實測）。
-        // 只擋「縮成我」；整理成條列時把主詞省掉（「首先我們花了三個禮拜」→「1. 花了三個禮拜」）不算（2026-10-22 lp03）。
+
         if original.contains("我們") && !cleaned.contains("我們") && cleaned.contains("我") { return false }
         // FX-3 ⑤：誰對誰也不能對調（「我寄給他」→「他寄給我」、「You send me」→「I send you」）：
         // 輸出的人稱要照原文的先後出現——可以省略，不能多出來或換位置。英文用 and／or 並列的人稱（「Me and him」→「He and I」）
@@ -821,7 +821,7 @@ public enum CleanupFidelity {
     /// 原文的數值依出現順序排成一格一格（連字號分段的數字每段一格）；`spans` 是可以合起來對上一個輸出數值的連續幾格：
     /// - 連字號分段的整串（「2026-10-22」＝20261022）；
     /// - 相鄰的阿拉伯數字（中間只隔空白、連字號、「到」或逗號）接起來至少 7 位：電話「0912到 345678」整理成
-    ///   「0912-345-678」或「0912345678」，數字順序沒變、只是分段不同（2026-10-22 replay real-claude s23）；「3到5天」不算 35；
+
     /// - 整數後面接「點」與一串個位數字＝小數（「一點五」＝1.5、「七點一點四」→「7.1.4」）。
     private struct SourceNumbers {
         var cells: [Set<String>] = []
@@ -963,10 +963,10 @@ public enum CleanupFidelity {
     }
 
     /// 輸出出現原文沒有的「數值」＝把數字改錯了（「1,250」→「12,500」、「3:30」→「3:00」、「30萬」→「100,000」）。
-    /// `introducesDigits` 只比 0–9 各個數字，數值錯十倍看不出來（2026-10-19 phone-real-claude nd05）。
+
     /// 兩邊要先轉成同一種數字寫法（`passesRelaxed` 已經轉好）；行首清單編號「1. 」不算；
     /// 阿拉伯數字（千分位、連字號拆開或合起來都算）與中文數字（「一」「三十」）的值互通：「一小時」→「1 小時」照樣放行；
-    /// 原文結巴重複的中文數字（「十十月」）也認得併掉後的值（10-19 真人錄音「十十月十三號」→「10 月 13 號」）；
+
     /// 電話號碼重新分段（「0912到 345678」→「0912-345-678」）也照樣放行。
     /// 負號與小數點是數值的一部分（FX-3 ①）：「-14」≠「14」、「1.5」≠「5.1」；「負14」「零下5」＝「-14」「-5」。
     public static func introducesNumberValues(original: String, cleaned: String) -> Bool {
@@ -1941,7 +1941,7 @@ public enum CleanupFidelity {
             }.joined(separator: "\n")
             var set = Set(body.compactMap { c in (c.isASCII && c.isNumber) ? c : chineseDigits[c] })
             // 位數字換成阿拉伯數字會多出 0／1（「十月十三號」→「10 月 13 號」、「一萬兩千」→「12,000」）：
-            // 2026-10-19 Mac 真人錄音 6 句數字句被誤擋。十＝1＋0，百千萬億＝0。
+
             if body.contains(where: { "十拾".contains($0) }) { set.formUnion(["1", "0"]) }
             if body.contains(where: { "百佰千仟萬万億亿".contains($0) }) { set.insert("0") }
             return set

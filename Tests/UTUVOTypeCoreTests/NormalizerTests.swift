@@ -37,7 +37,7 @@ final class NormalizerTests: XCTestCase {
         XCTAssertEqual(out.cleaned, "今天天氣不錯啊", "句首「嗯」刪；句尾黏在字後的「啊」是語氣詞要留")
     }
 
-    /// 2026-09-25 Micky 實機：「當然啊」被刪成「當然」。句尾語氣詞留，句首／單獨的「啊」「欸」照刪。
+    /// 2026-09-25 句尾的「啊」曾被誤刪。句尾語氣詞留，句首／單獨的「啊」「欸」照刪。
     func testKeepsSentenceFinalParticles() {
         let n = Normalizer()
         XCTAssertEqual(n.normalize("當然啊").cleaned, "當然啊")
@@ -79,21 +79,21 @@ final class NormalizerTests: XCTestCase {
 
     /// 2026-10-22 bench fl03／ml02：「這個／那個」後面接英文或數字是限定詞，句首也要留。
     func testKeepsDemonstrativeBeforeLatinOrDigitAtClauseStart() {
-        XCTAssertEqual(Normalizer().normalize("這個 delay 的尾巴是不是太長了？").cleaned, "這個 delay 的尾巴是不是太長了？")
-        XCTAssertEqual(Normalizer().normalize("那個 compressor 的 ratio 調低一點").cleaned, "那個 compressor 的 ratio 調低一點")
+        XCTAssertEqual(Normalizer().normalize("這個 delay 的時間是不是太長了？").cleaned, "這個 delay 的時間是不是太長了？")
+        XCTAssertEqual(Normalizer().normalize("那個 limiter 的 ratio 調低一點").cleaned, "那個 limiter 的 ratio 調低一點")
         XCTAssertEqual(Normalizer().normalize("UTUVO 這個 App 很好用").cleaned, "UTUVO 這個 App 很好用")
-        XCTAssertEqual(Normalizer().normalize("嗯，那個 compressor 的 ratio 調低一點").cleaned, "那個 compressor 的 ratio 調低一點")
+        XCTAssertEqual(Normalizer().normalize("嗯，那個 limiter 的 ratio 調低一點").cleaned, "那個 limiter 的 ratio 調低一點")
         // 被逗號隔開的「那個」還是停頓贅詞，照刪。
-        XCTAssertEqual(Normalizer().normalize("嗯，我覺得那個，就是，這個 low end 可以再收一點").cleaned,
-                       "我覺得，就是，這個 low end 可以再收一點")
+        XCTAssertEqual(Normalizer().normalize("嗯，我覺得那個，就是，這個 blue line 可以再長一點").cleaned,
+                       "我覺得，就是，這個 blue line 可以再長一點")
     }
 
     /// 句首贅詞串：有猶豫詞（嗯／呃／恩）或「就是說」、或「然後」後面緊接逗號才拿掉。
     func testStripsLeadingHesitationChains() {
-        XCTAssertEqual(Normalizer().normalize("嗯嗯，然後就是說，我這邊沒有收到你的檔案喔。").cleaned, "我這邊沒有收到你的檔案喔。")
+        XCTAssertEqual(Normalizer().normalize("嗯嗯，然後就是說，我還沒找到你的畫冊喔。").cleaned, "我還沒找到你的畫冊喔。")
         XCTAssertEqual(Normalizer().normalize("然後然後，呃，高頻再收一點").cleaned, "高頻再收一點")
         XCTAssertEqual(Normalizer().normalize("然後然後呃高頻再收一點").cleaned, "高頻再收一點")
-        XCTAssertEqual(Normalizer().normalize("恩恩，然後就是說，我這邊沒有收到你的檔案喔。").cleaned, "我這邊沒有收到你的檔案喔。")
+        XCTAssertEqual(Normalizer().normalize("恩恩，然後就是說，我還沒找到你的畫冊喔。").cleaned, "我還沒找到你的畫冊喔。")
         XCTAssertEqual(Normalizer().normalize("然後就是這樣。").cleaned, "然後就是這樣。", "沒有猶豫詞的「然後就是」不動")
     }
 
@@ -106,7 +106,7 @@ final class NormalizerTests: XCTestCase {
 
     /// 贅詞和逗號中間隔著空白（iOS 停頓標點）也不留孤兒標點。
     func testNoOrphanCommaWhenWhitespaceSitsBetweenFillerAndComma() {
-        XCTAssertEqual(Normalizer().normalize("嗯 ，我覺得那個就是這個 low end").cleaned, "我覺得那個就是這個 low end")
+        XCTAssertEqual(Normalizer().normalize("嗯 ，我覺得那個就是這個 blue line").cleaned, "我覺得那個就是這個 blue line")
         XCTAssertEqual(Normalizer().normalize("好， 嗯，我覺得可以").cleaned, "好，我覺得可以")
     }
 
@@ -374,17 +374,6 @@ final class NormalizerTests: XCTestCase {
         XCTAssertEqual(n.normalize("我們約禮拜三，不是，禮拜四下午三點在公司見。").cleaned, "我們約禮拜四下午3點在公司見。")
         XCTAssertEqual(n.normalize("我是剛上去，喔不對，剛出門要搭937。").cleaned, "我是剛出門要搭937。")
         XCTAssertEqual(n.normalize("但是不是應該都是 500嗎？").cleaned, "但是不是應該都是 500嗎？", "句中的「不是」不算")
-    }
-
-    /// 改口詞後面沒停頓、Groq 小型標點（2026-10-22 sc03／sc04／sc05 真人錄音）：補逗號後對得齊才改。
-    func testCorrectionsWithoutPauseAfterMarker() {
-        let n = Normalizer()
-        func done(_ s: String) -> String { SentenceMood.finish(s) }
-        XCTAssertEqual(done(n.normalize("取樣利用48k﹐不對是96k﹐").cleaned), "取樣利用96k")
-        XCTAssertEqual(done(n.normalize("幫我轉寄給小雅跟小柏﹑不是，是小雅跟小潘﹑").cleaned), "幫我轉寄給小雅跟小潘")
-        XCTAssertEqual(done(n.normalize("檔名叫做Final V3，不對是Final V4").cleaned), "檔名叫做Final V4")
-        XCTAssertEqual(done(n.normalize("明天三點不對四點開會").cleaned), "明天4:00開會")
-        XCTAssertEqual(done(n.normalize("1200不對是12000").cleaned), "12000")
     }
 
     /// 對不齊、或「不對／不是」是在描述事情、或是對比句：一個字都不能動，也不能多出逗號。

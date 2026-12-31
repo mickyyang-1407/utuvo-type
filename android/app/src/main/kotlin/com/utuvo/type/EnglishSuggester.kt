@@ -1,6 +1,8 @@
 package com.utuvo.type
 
 import android.content.Context
+import android.os.Build
+import android.provider.Settings
 import android.view.textservice.SpellCheckerSession
 import android.view.textservice.SuggestionsInfo
 import android.view.textservice.TextInfo
@@ -91,8 +93,9 @@ class EnglishSuggester(
         EnglishSuggestions.merge(
             word = query.word,
             isMisspelled = query.misspelled,
-            completions = query.completions,
-            guesses = query.guesses + systemGuesses,
+            // 系統額外猜測晚到時，不能把內建詞表已命中的前綴補完擠出第一屏。
+            completions = if (query.misspelled) query.completions + systemGuesses else query.completions,
+            guesses = if (query.misspelled) query.guesses else query.guesses + systemGuesses,
             userTerms = query.userTerms,
             limit = query.limit,
         )
@@ -100,7 +103,7 @@ class EnglishSuggester(
     private fun session(): SpellCheckerSession? {
         session?.let { if (!it.isSessionDisconnected) return it }
         val tsm = context.getSystemService(TextServicesManager::class.java) ?: return null
-        if (!tsm.isSpellCheckerEnabled) return null
+        if (!spellCheckerEnabled(tsm)) return null
         // 舊 session 斷了：它欠的回應永遠不會來，不清掉整條隊伍會從此錯位一格。
         synchronized(this) { pending.clear() }
         // 這是英文模式的建議列：明確要英文拼字服務。以前傳系統語言＋referToSpellCheckerLanguageSettings=true，
@@ -110,6 +113,11 @@ class EnglishSuggester(
         } ?: java.util.Locale.US
         return runCatching { tsm.newSpellCheckerSession(null, locale, listener, false) }.getOrNull()?.also { session = it }
     }
+
+    /** 使用者關掉系統拼字檢查就不問。Android 10、11沒有公開的查詢函式，改讀系統存的同一個開關（預設開）。 */
+    private fun spellCheckerEnabled(tsm: TextServicesManager): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) tsm.isSpellCheckerEnabled
+        else Settings.Secure.getInt(context.contentResolver, "spell_checker_enabled", 1) != 0
 
     fun destroy() {
         runCatching { session?.close() }

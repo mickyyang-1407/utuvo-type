@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 一步一步教學（10-15 Micky：「如何設置、如何申請 Groq API，都要一步一步用手指頭教學，讓使用者不會害怕」）。
+/// 一步一步教學（10-15 使用者：「如何設置、如何申請 Groq API，都要一步一步用手指頭教學，讓使用者不會害怕」）。
 ///
 /// 一頁一個動作：上面一張示意畫面、手指指著要點的地方，下面一句話說要做什麼，
 /// 再一句「放心」說明這一步不會怎樣。能直接帶過去的步驟（打開設定、打開 Groq、貼上 key）
@@ -132,7 +132,7 @@ struct TutorialStep: Identifiable {
                      detail: String(localized: "在任何 App 點輸入框，按鍵盤左下角的 🌐，選「UTUVO Type」。"),
                      reassurance: String(localized: "按住 🌐 會跳出清單，可以直接選。"),
                      illustration: .keyboard(.globe)),
-        TutorialStep(id: 1, title: String(localized: "點中間的光球"),
+        TutorialStep(id: 1, title: String(localized: "點中間的錄音鍵"),
                      detail: String(localized: "第一次（或很久沒用）會跳到 UTUVO Type 打開麥克風，這是正常的。"),
                      reassurance: String(localized: "iOS 不讓鍵盤直接用麥克風，所有語音鍵盤都要這一步。"),
                      illustration: .keyboard(.orb)),
@@ -140,12 +140,12 @@ struct TutorialStep: Identifiable {
                      detail: String(localized: "點螢幕左上角「◀︎ 原本 App 的名字」或從螢幕底部往右滑回去；也可以在這個畫面或鍵盤「↩︎」選最常用的 App，之後開完麥克風會自動跳回去。"),
                      reassurance: String(localized: "例如常在備忘錄或 LINE 講話，點一下就能設為自動返回。"),
                      illustration: .backToApp),
-        TutorialStep(id: 3, title: String(localized: "再點光球，開始說"),
-                     detail: String(localized: "講完再點一下光球，等「整理中…」跑完，整理好的字會一次貼到游標處；點「✕ 取消」可放棄，貼完點「復原」可收回。"),
+        TutorialStep(id: 3, title: String(localized: "再點錄音鍵，開始說"),
+                     detail: String(localized: "講完再點一下錄音鍵，等「整理中…」跑完，整理好的字會一次貼到游標處；點「✕ 取消」可放棄，貼完點「復原」可收回。"),
                      reassurance: String(localized: "想重找剛說的話、複製重貼，或不小心換了輸入框沒貼入，打開 UTUVO Type 下方「歷史」分頁都看得到。"),
                      illustration: .keyboard(.orb)),
         TutorialStep(id: 4, title: String(localized: "想讓它幫你寫，點右上的模式鈕"),
-                     detail: String(localized: "可以選「幫我寫」「改寫」「問問題」。鈕變橘色就代表不是普通聽寫。"),
+                     detail: String(localized: "可以選「幫我寫」「改寫」「問問題」。鈕變藍色就代表不是普通聽寫。"),
                      reassurance: String(localized: "講完一句會自動回到聽寫。"),
                      illustration: .keyboard(.mode))
     ]
@@ -191,7 +191,7 @@ struct GuidedTutorialView: View {
                 }
                 .auroraProminentButton()
                 .controlSize(.large)
-                .tint(Aurora.orange)
+                .tint(Aurora.royalBlue)
                 .accessibilityIdentifier("tutorialNext")
             }
             .padding(.horizontal, 20)
@@ -212,7 +212,7 @@ private struct TutorialStepPage: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("第 \(number) 步，共 \(total) 步")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Aurora.orange)
+                    .foregroundStyle(Aurora.royalBlue)
                     .accessibilityIdentifier("tutorialProgress")
                 TutorialIllustrationView(illustration: step.illustration)
                     .frame(maxWidth: .infinity)
@@ -271,7 +271,7 @@ private struct TutorialActionButton: View {
                     let changeCount = UIPasteboard.general.changeCount
                     Task { @MainActor in await save(pasted, pasteboardChangeCount: changeCount) }
                 }
-                .tint(Aurora.orange)
+                .tint(Aurora.royalBlue)
                 .labelStyle(.titleAndIcon)
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)
@@ -296,7 +296,7 @@ private struct TutorialActionButton: View {
         }
         .auroraProminentButton()
         .controlSize(.large)
-        .tint(Aurora.orange)
+        .tint(Aurora.royalBlue)
         .accessibilityIdentifier(id)
     }
 
@@ -395,7 +395,7 @@ private struct TutorialIllustrationView: View {
                         .font(.headline)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 28).padding(.vertical, 12)
-                        .background(Capsule().fill(Aurora.orange))
+                        .background(Capsule().fill(Aurora.royalBlue))
                         .tapTarget()
                     Spacer()
                 }
@@ -451,7 +451,7 @@ private struct TutorialIllustrationView: View {
                         }
                     }
                     .padding(.horizontal, 12).padding(.vertical, 10)
-                    .background(row.highlighted ? Aurora.orange.opacity(0.10) : .clear)
+                    .background(row.highlighted ? Aurora.royalBlue.opacity(0.10) : .clear)
                     .if(row.highlighted && isChevron(row)) { $0.tapTarget() }
                     if i < rows.count - 1 { Divider().padding(.leading, 12) }
                 }
@@ -528,7 +528,7 @@ private struct TutorialIllustrationView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14).padding(.vertical, 7)
-                        .background(Capsule().fill(Aurora.orange))
+                        .background(Capsule().fill(Aurora.royalBlue))
                         .tapTarget()
                 }
             case .copy:
@@ -560,10 +560,19 @@ private struct TutorialIllustrationView: View {
             .if(highlighted) { $0.tapTarget() }
     }
 
+    private func sampleKey(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(.caption2.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.68)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.background, in: RoundedRectangle(cornerRadius: 6))
+    }
+
     private func keyboard(_ focus: TutorialIllustration.KeyboardFocus) -> some View {
         VStack(spacing: 10) {
             RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(height: 30)
-                .overlay(alignment: .leading) { Text("|").foregroundStyle(Aurora.orange).padding(.leading, 8) }
+                .overlay(alignment: .leading) { Text("|").foregroundStyle(Aurora.royalBlue).padding(.leading, 8) }
             Spacer(minLength: 0)
             VStack(spacing: 10) {
                 HStack {
@@ -572,13 +581,36 @@ private struct TutorialIllustrationView: View {
                     Label(String(localized: "聽寫"), systemImage: "mic")
                         .font(.caption2.weight(.semibold))
                         .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(Capsule().fill(.thinMaterial))
+                        .background(RoundedRectangle(cornerRadius: 5).fill(.thinMaterial))
                         .if(focus == .mode) { $0.tapTarget() }
                 }
-                Circle()
-                    .fill(RadialGradient(colors: [Color(red: 1, green: 0.62, blue: 0.3), Aurora.orange], center: .topLeading, startRadius: 4, endRadius: 60))
-                    .frame(width: 70, height: 70)
+                HStack(spacing: 4) {
+                    VStack(spacing: 4) {
+                        HStack(spacing: 4) {
+                            sampleKey("EN")
+                            Image(systemName: "face.smiling")
+                                .font(.caption)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .background(.background, in: RoundedRectangle(cornerRadius: 6))
+                        }
+                        HStack(spacing: 4) { sampleKey("繁"); sampleKey("简") }
+                    }
+                    VStack(spacing: 0) {
+                        TutorialFlower()
+                            .frame(width: 48, height: 48)
+                        Text(KeyboardMode.dictate.idleHint)
+                            .font(.caption2.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.65)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .if(focus == .orb) { $0.tapTarget() }
+                    VStack(spacing: 4) {
+                        HStack(spacing: 4) { sampleKey("標點"); sampleKey("⌫") }
+                        HStack(spacing: 4) { sampleKey("空白"); sampleKey("換行") }
+                    }
+                }
+                .frame(height: 64)
                 HStack {
                     Image(systemName: "globe").font(.title3)
                         .if(focus == .globe) { $0.tapTarget() }
@@ -590,6 +622,11 @@ private struct TutorialIllustrationView: View {
             .background(Color(.systemGray5), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
     }
+}
+
+private struct TutorialFlower: UIViewRepresentable {
+    func makeUIView(context: Context) -> VoiceBloomView { VoiceBloomView() }
+    func updateUIView(_ view: VoiceBloomView, context: Context) {}
 }
 
 /// 示意畫面外框：像一支縮小的手機螢幕。
@@ -608,7 +645,7 @@ private struct MockFrame<Content: View>: View {
     }
 }
 
-/// 要點的地方：橘色脈動外框＋一隻會點下去的手指。
+/// 要點的地方：藍色脈動外框＋一隻會點下去的手指。
 private struct TapTarget: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -616,7 +653,7 @@ private struct TapTarget: ViewModifier {
         content
             .overlay {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(Aurora.orange, lineWidth: 2.5)
+                    .stroke(Aurora.royalBlue, lineWidth: 2.5)
                     .padding(-4)
                     .phaseAnimator([false, true]) { ring, pulse in
                         ring.opacity(reduceMotion ? 1 : (pulse ? 0.35 : 1))
@@ -625,7 +662,7 @@ private struct TapTarget: ViewModifier {
             .overlay(alignment: .bottomTrailing) {
                 Image(systemName: "hand.point.up.left.fill")
                     .font(.system(size: 30))
-                    .foregroundStyle(Aurora.orange)
+                    .foregroundStyle(Aurora.royalBlue)
                     .shadow(color: .white, radius: 0, x: 1, y: 1)
                     .shadow(color: .black.opacity(0.3), radius: 3, y: 2)
                     .offset(x: 22, y: 26)

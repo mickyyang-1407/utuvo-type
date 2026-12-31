@@ -34,7 +34,7 @@ App 第一次啟動會依硬體判定建議路徑（Apple Silicon＋8 GB 以上�
 
 ## iPhone（App Store）
 
-[App Store 免費下載](https://apps.apple.com/app/id6813380439)，需要 iOS 18 以上。鍵盤要開「允許完整取用」。
+iPhone 公開版 **0.3.18** 可在 [App Store 免費下載](https://apps.apple.com/app/id6813380439)，需要 iOS 18 以上。鍵盤要開「允許完整取用」。
 App Store 版提供：注音邊打邊出候選（簡拼、不打聲調）、拼音、聯想詞、整頁候選、英文建議列、選取文字後說出要怎麼改、長按光球翻譯；句尾標點看語意（問句用「？」、感嘆用「！」，最後一句不加句號），鍵盤左上齒輪可直接回到設定。
 
 ### iOS 原始碼版本：本機／雲端兩種模式（尚待發布）
@@ -55,7 +55,7 @@ App Store 版提供：注音邊打邊出候選（簡拼、不打聲調）、拼�
 
 ## Android
 
-新安裝請從 [Google Play](https://play.google.com/store/apps/details?id=com.utuvo.type) 下載。需要 **Android 10 以上**。打開App後，允許麥克風、啟用UTUVO Type鍵盤，再切換成UTUVO Type。聽寫預設使用手機的語音服務，也可以在設定裡加入自己的雲端辨識金鑰。
+Android 公開版為 **0.3.22**。新安裝請從 [Google Play](https://play.google.com/store/apps/details?id=com.utuvo.type) 下載。需要 **Android 10 以上**。打開App後，允許麥克風、啟用UTUVO Type鍵盤，再切換成UTUVO Type。聽寫預設使用手機的語音服務，也可以在設定裡加入自己的雲端辨識金鑰。
 
 **已安裝GitHub APK的使用者請先保留原版。** Google Play版和[GitHub APK](https://github.com/mickyyang-1407/utuvo-type/releases/tag/android-v0.3.14)的簽章不同，無法直接覆蓋升級。如果你想換版，先到「設定 → 個人字典 → 匯出字典檔」，把檔案存到下載項目等App外的位置，確認存好了再考慮換裝。裝好Play版後，在同一頁選「匯入字典檔」。卸載會清除App的本機資料，字典檔只包含字典，聽寫歷史不會跟著轉移。
 

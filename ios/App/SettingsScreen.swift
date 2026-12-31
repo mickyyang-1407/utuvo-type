@@ -28,7 +28,7 @@ struct SettingsScreen: View {
     /// 開麥克風後回到哪個 App（""＝不自動）。寫回 `ReturnApps`（App Group，鍵盤讀得到）。
     @State private var returnAppID = ReturnApps.selectedID ?? ""
     @AppStorage(UIFeedback.enabledKey, store: KeyFeedback.defaults) private var uiHaptics = true
-    /// 個人字典的詞一多，設定頁就長到找不到下面的東西（10-07 Micky）：清單預設收起來。
+    /// 個人字典的詞一多，設定頁就長到找不到下面的東西（10-07 使用者）：清單預設收起來。
     ///
     /// 2026-10-13 修復：這裡原本是 `@AppStorage`（展開狀態永久寫進 UserDefaults）。後果有兩個，
     /// 都是真的產品問題、不是測試問題：
@@ -46,6 +46,8 @@ struct SettingsScreen: View {
     @State private var confirmClearUsage = false
     /// 只給 DEBUG 截圖用的導覽路徑（`utuvo.type.ios.debugDictionary`）。
     @State private var debugPath: [Int] = []
+    @State private var spread = SpreadMetrics()
+    @State private var trailingSafeArea: CGFloat = 0
 
     /// 改期限：會刪東西（變短、含星號）才問；不刪的直接寫。
     /// 從修正自動學習的開關（抽出來是為了讓 type-checker 不要在整個 body 裡死算）。
@@ -95,7 +97,7 @@ struct SettingsScreen: View {
         NavigationStack(path: $debugPath) {
             ScrollViewReader { proxy in
             Form {
-                // 幫我加油放最上面、醒目（10-07 Micky：「請把咖啡放到最上面、醒目的位置」）。
+                // 幫我加油放最上面、醒目（10-07 使用者：「請把咖啡放到最上面、醒目的位置」）。
                 Section {
                     NavigationLink {
                         TipJarScreen()
@@ -106,7 +108,7 @@ struct SettingsScreen: View {
                                 .font(.title2)
                                 .foregroundStyle(.white)
                                 .frame(width: 48, height: 48)
-                                .background(Circle().fill(Aurora.orange))
+                                .background(Circle().fill(Aurora.royalBlue))
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("幫我加油")
                                     .font(.headline)
@@ -118,7 +120,7 @@ struct SettingsScreen: View {
                         .padding(.vertical, 6)
                     }
                     .accessibilityIdentifier("tipJarRow")
-                    .listRowBackground(Aurora.orange.opacity(0.12))
+                    .listRowBackground(Aurora.royalBlue.opacity(0.12))
                 }
 
                 Section {
@@ -174,7 +176,7 @@ struct SettingsScreen: View {
                     Text(String(localized: "會清掉所有每日字數與時長、連續天數與熱圖。歷史紀錄不受影響。"))
                 }
 
-                // 震動放根頁看得到的地方（10-07 Micky：「沒有看到哪裡可以設定震動」——原本藏在 鍵盤 → 打字手感）。
+                // 震動放根頁看得到的地方（10-07 使用者：「沒有看到哪裡可以設定震動」——原本藏在 鍵盤 → 打字手感）。
                 // iPad 沒有震動馬達：震動開關在 iPad 上按了也沒反應，不顯示，只留按鍵聲音（11-13）。
                 Section {
                     if DeviceHaptics.available {
@@ -203,7 +205,7 @@ struct SettingsScreen: View {
                     }
                 } footer: {
                     if DeviceHaptics.available {
-                        Text("點光球開始／停止、切換語言與鍵盤版面、App 裡切換任何設定時輕震一下。打字按鍵的震動在「打字手感」裡調。")
+                        Text("點錄音鍵開始／停止、切換語言與鍵盤版面、App 裡切換任何設定時輕震一下。打字按鍵的震動在「打字手感」裡調。")
                     } else {
                         Text("iPad 沒有震動馬達，這一區只有打字時的按鍵聲音。")
                     }
@@ -226,7 +228,7 @@ struct SettingsScreen: View {
                         }
                     }
                     .feedbackOnChange(of: sessionMinutes)
-                    Text("鍵盤第一次講話會跳到 UTUVO Type 開麥克風，之後在這段時間內都不用再跳。時間越長越少跳；期間麥克風保持開啟（狀態列有橘點），但只有你點光球時才會處理聲音。")
+                    Text("鍵盤第一次講話會跳到 UTUVO Type 開麥克風，之後在這段時間內都不用再跳。時間越長越少跳；期間麥克風保持開啟（狀態列有橘點），但只有你點錄音鍵時才會處理聲音。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Picker("開麥克風後回到", selection: $returnAppID) {
@@ -242,7 +244,7 @@ struct SettingsScreen: View {
                     Text("iOS 不讓鍵盤知道你在哪個 App 裡講話，所以跳去 UTUVO Type 開麥克風後沒辦法自己回去。選一個你最常講話的 App，之後開好麥克風就自動跳回那裡；鍵盤上的「↩︎」也能隨時換。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                    Text("有選取文字時，鍵盤的光球會變成「說出要怎麼改」（轉成薰衣草色）；長按光球滑到語言、放開就翻譯。")
+                    Text("有選取文字時，鍵盤的錄音鍵會變成「說出要怎麼改」（轉成薰衣草色）；長按錄音鍵滑到語言、放開就翻譯。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     NavigationLink {
@@ -313,7 +315,7 @@ struct SettingsScreen: View {
                     if interfaceLanguageNeedsRestart {
                         Label(String(localized: "已切換，重開 UTUVO Type 後才會生效。"), systemImage: "arrow.clockwise")
                             .font(.footnote)
-                            .foregroundStyle(Aurora.orange)
+                            .foregroundStyle(Aurora.royalBlue)
                             .accessibilityIdentifier("interfaceLanguageRestartHint")
                     } else {
                         Text(String(localized: "切換後需要完全關掉再開 UTUVO Type 才會生效（iOS 的規則）。鍵盤也會跟著這個設定；選「跟隨系統」時，鍵盤跟著你的聽寫語言。"))
@@ -474,10 +476,10 @@ struct SettingsScreen: View {
                                 Text(entry.key)
                                 Text("詞彙")
                                     .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(Aurora.orange)
+                                    .foregroundStyle(Aurora.royalBlue)
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
-                                    .background(Capsule().fill(Aurora.orange.opacity(0.12)))
+                                    .background(Capsule().fill(Aurora.royalBlue.opacity(0.12)))
                             } else {
                                 Text(entry.key)
                                 Image(systemName: "arrow.right")
@@ -529,7 +531,7 @@ struct SettingsScreen: View {
                 } header: {
                     Text("智慧整理（選配）")
                 } footer: {
-                    Text("整理服務會收到辨識文字，以及你在整理設定中明確開啟的欄位脈絡；原始錄音不會轉送到整理服務。")
+                    Text("整理服務會收到辨識文字、個人字典與已開啟詞庫的詞，以及你在整理設定中明確開啟的欄位脈絡；原始錄音不會轉送到整理服務。iPhone 提供給鍵盤的詞（文字替換、聯絡人姓名）只在手機上使用，不會當成提示詞送出。")
                 }
 
                 Section("關於") {
@@ -543,7 +545,32 @@ struct SettingsScreen: View {
                             .accessibilityIdentifier("stopLatencyRow")
                     }
                 }
+
+                Section {
+                    NavigationLink {
+                        OpenSourceLicensesView()
+                            .pushHaptic()
+                    } label: {
+                        Label(Bundle.main.localizedString(forKey: "開放原始碼授權", value: nil, table: "OpenSourceLicenses"), systemImage: "doc.text")
+                    }
+                    .accessibilityIdentifier("openSourceLicensesRow")
+                    Link(destination: PrivacyPolicy.url) {
+                        HStack {
+                            Label("隱私權政策", systemImage: "hand.raised")
+                            Spacer(minLength: 8)
+                            Image(systemName: "arrow.up.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .accessibilityIdentifier("privacyPolicyRow")
+                }
             }
+            .contentMargins(.leading, spread.fold == nil ? nil : settingsFoldMargins.leading, for: .scrollContent)
+            .contentMargins(.trailing, spread.fold == nil ? nil : settingsFoldMargins.trailing, for: .scrollContent)
+            .scrollContentBackground(.hidden)
+            .background(Aurora.Backdrop())
             .navigationTitle("設定")
             // iPad：分頁列已經寫著頁名，大標題又貼在最左邊、跟置中的內容對不齊——改成工具列上的小標。
             .navigationBarTitleDisplayMode(UIDevice.current.userInterfaceIdiom == .pad ? .inline : .automatic)
@@ -589,6 +616,29 @@ struct SettingsScreen: View {
         }
         // iPad：設定頁與點進去的每一頁都收在可讀寬度置中（contentMargins 會往下傳給子頁的清單）。
         .readableContentWidth(720)
+        .onGeometryChange(for: SettingsViewport.self) { proxy in
+            SettingsViewport(width: proxy.size.width, fold: proxy.verticalFold,
+                             trailing: proxy.safeAreaInsets.trailing)
+        } action: { new in
+            spread = SpreadMetrics(width: new.width, fold: new.fold, level: nil, height: 0)
+            trailingSafeArea = new.trailing
+        }
+    }
+
+    private nonisolated struct SettingsViewport: Equatable {
+        var width: CGFloat
+        var fold: ClosedRange<CGFloat>?
+        var trailing: CGFloat
+    }
+
+    /// 半開橫放：把整份表單留在摺線較寬的那一側（跟歷史頁同一套 `SpreadMetrics` 算法），
+    /// 一般 iPhone、iPad 沒有摺線時完全不動。
+    private var settingsFoldMargins: (leading: CGFloat?, trailing: CGFloat?) {
+        guard let fold = spread.fold else { return (nil, nil) }
+        if fold.lowerBound >= spread.width - fold.upperBound {
+            return (nil, max(0, spread.width + trailingSafeArea - fold.lowerBound).rounded())
+        }
+        return (fold.upperBound.rounded(), nil)
     }
 
     /// 捲動定位用（「展開字典清單 → 把那一列捲到畫面上緣」）。
@@ -665,6 +715,11 @@ struct SettingsScreen: View {
     }
 }
 
+/// 隱私權政策的公開網頁，跟App Store商品頁填的是同一個。
+enum PrivacyPolicy {
+    static let url = URL(string: "https://mickyyang-1407.github.io/utuvo-type/privacy/")!
+}
+
 /// 這台裝置有沒有震動馬達（Taptic Engine）。iOS 18 支援的 iPhone 都有；iPad 都沒有。
 /// 用裝置類型判斷，不用 CoreHaptics 的偵測：模擬器上 CoreHaptics 一律回「沒有」，iPhone 截圖與 UI 測試會跟著變。
 @MainActor
@@ -734,7 +789,7 @@ struct DictionaryFile: FileDocument {
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 }
 
-/// 打字手感（2026-09-20 Micky：「鍵盤輸入的手感不是很好，可不可以有 haptic」）。
+/// 打字手感（2026-09-20 使用者：「鍵盤輸入的手感不是很好，可不可以有 haptic」）。
 struct KeyFeedbackScreen: View {
     @AppStorage(KeyFeedback.strengthKey, store: KeyFeedback.defaults) private var strength = KeyFeedback.Strength.medium.rawValue
     @AppStorage(KeyFeedback.soundKey, store: KeyFeedback.defaults) private var sound = true
@@ -808,7 +863,7 @@ struct LocalASRSection: View {
     }
 }
 
-/// 點擊震動（2026-10-10 Micky：「切換下面 menu 的時候也要，還有點擊每個選項的時候，不然都沒感覺」）。
+/// 點擊震動（2026-10-10 使用者：「切換下面 menu 的時候也要，還有點擊每個選項的時候，不然都沒感覺」）。
 /// 每個按鈕／選項的動作第一行呼叫 `fire()`；真正出震動的是 RootView 上綁 `n` 的 `.sensoryFeedback`
 /// （view 綁定的原生觸覺，10-07 實機驗過有感；static UIImpactFeedbackGenerator 實機沒感覺）。
 private struct PushHaptic: ViewModifier {
@@ -850,7 +905,7 @@ extension View {
     func pushHaptic() -> some View { modifier(PushHaptic()) }
 
     /// 值一變就震一下（設定 → 打字手感 → 介面震動 可關）。用 SwiftUI 原生的 sensoryFeedback（綁在畫面上），
-    /// 不用沒有 view 的 UIImpactFeedbackGenerator——第一版那樣做，模擬器計數全對，Micky 實機卻說都沒震。
+    /// 不用沒有 view 的 UIImpactFeedbackGenerator——第一版那樣做，模擬器計數全對，使用者 實機卻說都沒震。
     func feedbackOnChange<V: Equatable>(of value: V) -> some View {
         sensoryFeedback(.impact(weight: .medium, intensity: Double(UIFeedback.intensity)), trigger: value) { _, _ in UIFeedback.enabled }
             .onChange(of: value) { UIFeedback.record(source: "sensoryFeedback") }

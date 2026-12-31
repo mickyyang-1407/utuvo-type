@@ -2,7 +2,7 @@
 import Foundation
 import os
 
-/// 打字路徑計時（只在 DEBUG 編進來；2026-09-20 Micky：「打字回饋有點慢，應該是頓頓的」→ 先量再改）。
+/// 打字路徑計時（只在 DEBUG 編進來；2026-09-20 按鍵延遲 → 先量再改）。
 /// 讀法：模擬器跑打字 UI 測試後
 ///   /usr/bin/log show --predicate 'subsystem == "com.utuvo.type.keyboard"' --last 5m --style compact
 enum KeyPerf {

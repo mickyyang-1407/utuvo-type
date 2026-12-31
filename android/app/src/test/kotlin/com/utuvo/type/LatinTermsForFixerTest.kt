@@ -80,19 +80,19 @@ class LatinTermsForFixerTest {
     }
 
     /**
-     * W2-1 verifier：兩個個人詞折成同一個寫法（Dami Music／DAMI music）時修正器先到先得。英文專名用的個人詞照 key 的
+     * W2-1 verifier：兩個個人詞折成同一個寫法（Domi Music／DOMI music）時修正器先到先得。英文專名用的個人詞照 key 的
      * code point 排（Mac `VocabularyPacks.personalTerms` 同一個順序），不跟字典插入順序走，兩個平台結果才固定、一致。
      */
     @Test
     fun personalTermOrderIsFixedAndMatchesMac() {
-        for (insertion in listOf(listOf("Dami Music", "DAMI music"), listOf("DAMI music", "Dami Music"))) {
+        for (insertion in listOf(listOf("Domi Music", "DOMI music"), listOf("DOMI music", "Domi Music"))) {
             val dictionary = LinkedHashMap<String, String>().apply { for (k in insertion) put(k, "") }
-            assertEquals("$insertion", listOf("DAMI music", "Dami Music"), VocabularyPacks.personalTermsInKeyOrder(dictionary))
-            assertEquals("$insertion", listOf("DAMI music", "Dami Music"),
+            assertEquals("$insertion", listOf("DOMI music", "Domi Music"), VocabularyPacks.personalTermsInKeyOrder(dictionary))
+            assertEquals("$insertion", listOf("DOMI music", "Domi Music"),
                 VocabularyPacks.latinTermsForFixer(dictionary, emptyList(), emptyList()).take(2))
             val cleaned = VocabularyPacks.latinTermsForCleanedText(dictionary, emptyList(), emptyList())
-            assertEquals("$insertion", listOf("DAMI music", "Dami Music"), cleaned.take(2))
-            assertEquals("$insertion", "我在 DAMI music 上課", Normalizer.applyVocabulary("我在 dami music 上課", dictionary, cleaned))
+            assertEquals("$insertion", listOf("DOMI music", "Domi Music"), cleaned.take(2))
+            assertEquals("$insertion", "我在 DOMI music 上課", Normalizer.applyVocabulary("我在 domi music 上課", dictionary, cleaned))
         }
         // 提示詞（biasing／cloudHints）照舊用插入順序
         assertEquals(listOf("b", "a"), VocabularyPacks.personalTerms(linkedMapOf("b" to "", "a" to "")))

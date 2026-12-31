@@ -9,12 +9,26 @@
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
 		<dict>
-			<!-- 語音音訊：裝置端辨識時不離機；不支援裝置端而改用 Apple 伺服器辨識時會離機，
+			<!-- 語音音訊：裝置端辨識時不離機；改用 Apple 伺服器辨識，或使用者開了雲端辨識時會離機，
 			     因此保守宣告為 collected。不連結身分、不用於追蹤。 -->
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeAudioData</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<!-- 文字：開了雲端整理、改寫或翻譯時，辨識文字、選取的文字和欄位前後文會送到使用者自己選的服務。
+			     用的是使用者自己帳號的金鑰，服務商認得出是誰，所以保守填「連結身分」。不用於追蹤。 -->
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeOtherUserContent</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>
 			<false/>
 			<key>NSPrivacyCollectedDataTypePurposes</key>
@@ -33,6 +47,15 @@
 				<!-- CA92.1：讀寫自己 app 的設定；1C8F.1：與同 App Group 的鍵盤共用字典設定 -->
 				<string>CA92.1</string>
 				<string>1C8F.1</string>
+			</array>
+		</dict>
+		<dict>
+			<!-- 用systemUptime算兩次記憶體紀錄隔了多久（KeyboardViewController.swift）。 -->
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>35F9.1</string>
 			</array>
 		</dict>
 	</array>

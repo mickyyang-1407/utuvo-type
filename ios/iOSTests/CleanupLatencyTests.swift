@@ -236,6 +236,19 @@ extension CleanupLatencyTests {
         XCTAssertNil(OutputShape.declaredTaskList("我先買車票再去車站最後搭車回家"))
     }
 
+    func testSpokenPackingListThroughCleanupAndKeyboard() async throws {
+        let source = "明天錄音要帶耳機、譜架、總譜、節拍器，還有踏板。"
+        let expected = "明天錄音要帶：\n1. 耳機\n2. 譜架\n3. 總譜\n4. 節拍器\n5. 還有踏板。"
+        let config = SmartCleanup.Configuration(enabled: true, provider: .claude, endpoint: "", model: "", key: "")
+        for enabled in [true, false] {
+            let value = await SmartCleanup.finalize(source, language: "zh-TW", autoList: enabled,
+                configuration: { config }, onDevice: nil, log: { _, _, _, _ in })
+            XCTAssertEqual(value, enabled ? expected : source)
+            let keyboard = TextPipeline(dictionary: [:], latinTerms: [])
+            XCTAssertEqual(keyboard.clean(try XCTUnwrap(value)).output, enabled ? expected : source)
+        }
+    }
+
     func testListOnlyFallbackAndOptOutKeepKordanRequestsUntouched() async throws {
         let source = "明天要錄音第一個我們要帶耳機，二、普價、三、總普、四、節拍器、五、還有踏板。有沒有聽到？"
         let expected = "明天要錄音：\n1. 我們要帶耳機\n2. 普價\n3. 總普\n4. 節拍器\n5. 還有踏板。有沒有聽到？"

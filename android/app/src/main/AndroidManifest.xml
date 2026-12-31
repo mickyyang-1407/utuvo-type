@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- 翻譯：下載 ML Kit 語言模型；使用者填了雲端 key 時送翻譯 -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:allowBackup="false"
@@ -14,7 +15,7 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:localeConfig="@xml/locales_config"
-        android:theme="@android:style/Theme.DeviceDefault.DayNight">
+        android:theme="@style/TypeTheme">
 
         <!-- 手機上的智慧整理用 GPU（LiteRT-LM）：沒有就退回 CPU，所以不是必要。 -->
         <uses-native-library android:name="libvndksupport.so" android:required="false" />
@@ -22,12 +23,21 @@
 
         <activity
             android:name=".MainActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <receiver android:name=".HistoryExpiry" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
 
         <!-- 手機上整理的模型下載完成（使用者可能已離開 App）：驗證檔案。 -->
         <receiver

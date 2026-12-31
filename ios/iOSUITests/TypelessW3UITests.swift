@@ -134,7 +134,7 @@ extension HexParityUITests {
         launch(["-utuvo.type.debug.recordingLimitSeconds", "0"]).terminate()   // 清掉縮短的上限
     }
 
-    /// 設定 → 智慧整理：「整理風格」精簡／忠實（截圖給 Micky 看）。
+    /// 設定 → 智慧整理：「整理風格」精簡／忠實（截圖確認）。
     func testCleanupStyleSettingShot() {
         let app = launch(["-utuvo.type.ios.debugTab", "2"])
         let row = app.descendants(matching: .any)["smartCleanupRow"]

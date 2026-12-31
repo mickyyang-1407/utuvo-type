@@ -1,6 +1,86 @@
 {
   "sourceLanguage": "zh-Hant",
   "strings": {
+    "本次未校稿": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not proofread"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本次未校对"
+          }
+        }
+      }
+    },
+    "本次用手機辨識": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local dictation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本次用手机识别"
+          }
+        }
+      }
+    },
+    "本次用手機校稿": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local cleanup"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本次用手机校对"
+          }
+        }
+      }
+    },
+    "已用備援辨識": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup dictation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已用备用识别"
+          }
+        }
+      }
+    },
+    "已用備援校稿": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup cleanup"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已用备用校对"
+          }
+        }
+      }
+    },
     " ": {
       "shouldTranslate": false
     },
@@ -598,6 +678,22 @@
         }
       }
     },
+    "Gemini Transcribe 1（新）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemini Transcribe 1 (new)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemini Transcribe 1（新）"
+          }
+        }
+      }
+    },
     "Gemini 免費版送出的錄音，Google 可能用來改進模型；在 Google Cloud 綁定付款帳戶就不會。": {
       "localizations": {
         "en": {
@@ -642,6 +738,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Google 文档"
+          }
+        }
+      }
+    },
+    "Google專門做聽寫的新模型，跟Gemini共用同一把key。用免費額度時，Google可能會拿錄音去改進產品。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google’s dedicated dictation model. Uses the same key as Gemini. On the free tier, Google may use recordings to improve its products."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google专门做听写的新模型，和Gemini共用同一把key。使用免费额度时，Google可能会把录音用于改进产品。"
           }
         }
       }
@@ -1819,18 +1931,18 @@
         }
       }
     },
-    "也可以點左上角「◀︎」或從螢幕最下方往右滑回去，再點光球說話": {
+    "也可以點左上角「◀︎」或從螢幕最下方往右滑回去，再點錄音鍵說話": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can also tap ◀︎ at the top left, or swipe right from the very bottom of the screen, then tap the orb to speak"
+            "value": "You can also tap ◀︎ at the top left, or swipe right from the very bottom of the screen, then tap the record key to speak"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "也可以点左上角“◀︎”或从屏幕最下方往右滑回去，再点光球说话"
+            "value": "也可以点左上角“◀︎”或从屏幕最下方往右滑回去，再点录音键说话"
           }
         }
       }
@@ -2189,18 +2301,18 @@
         }
       }
     },
-    "修好後回到鍵盤，再點一次光球。": {
+    "修好後回到鍵盤，再點一次錄音鍵。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Once that's fixed, go back to the keyboard and tap the orb once more."
+            "value": "Once that's fixed, go back to the keyboard and tap the record key once more."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "解决后回到键盘，再点一次光球。"
+            "value": "解决后回到键盘，再点一次录音键。"
           }
         }
       }
@@ -2463,34 +2575,18 @@
         }
       }
     },
-    "先點鍵盤上的「✕ 取消」重講，或打開 UTUVO Type 按「結束鍵盤語音」再回來點光球；已完成的段落會留在「歷史」分頁。": {
+    "先點鍵盤上的「✕ 取消」重講，或打開 UTUVO Type 按「結束鍵盤語音」再回來點錄音鍵；已完成的段落會留在「歷史」分頁。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap \"✕ Cancel\" on the keyboard to retry, or open UTUVO Type and tap \"End keyboard voice\" before tapping the orb again. Completed dictations remain in the \"History\" tab."
+            "value": "Tap \"✕ Cancel\" on the keyboard to retry, or open UTUVO Type and tap \"End keyboard voice\" before tapping the record key again. Completed dictations remain in the \"History\" tab."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "先点键盘上的「✕ 取消」重说，或打开 UTUVO Type 点「结束键盘语音」再回来点光球；已完成的段落会留在「历史」标签。"
-          }
-        }
-      }
-    },
-    "光球按了沒反應": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tapping the orb does nothing"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "光球点了没反应"
+            "value": "先点键盘上的「✕ 取消」重说，或打开 UTUVO Type 点「结束键盘语音」再回来点录音键；已完成的段落会留在「历史」标签。"
           }
         }
       }
@@ -2573,6 +2669,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "内置词库"
+          }
+        }
+      }
+    },
+    "全形": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全角"
           }
         }
       }
@@ -2737,34 +2849,34 @@
         }
       }
     },
-    "再點一次光球開始說": {
+    "再點一次錄音鍵開始說": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap the orb again to start speaking"
+            "value": "Tap the record key again to start speaking"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "再点一次光球开始说"
+            "value": "再点一次录音键开始说"
           }
         }
       }
     },
-    "再點光球，開始說": {
+    "再點錄音鍵，開始說": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap the orb again and start talking"
+            "value": "Tap the record key again and start talking"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "再点光球，开始说"
+            "value": "再点录音键，开始说"
           }
         }
       }
@@ -2959,18 +3071,18 @@
         }
       }
     },
-    "到「聽寫」點光球講一句話，這裡就會出現。": {
+    "到「聽寫」點藍色花朵講一句話，這裡就會出現。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap the orb in Dictation, say a sentence, and it shows up here."
+            "value": "Tap the blue flower in Dictation, say a sentence, and it shows up here."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "到“听写”点光球讲一句话，这里就会出现。"
+            "value": "到“听写”点蓝色花朵讲一句话，这里就会出现。"
           }
         }
       }
@@ -3204,6 +3316,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "导出词典文件"
+          }
+        }
+      }
+    },
+    "半形": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Half"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "半角"
           }
         }
       }
@@ -3444,18 +3572,18 @@
         }
       }
     },
-    "可以選「幫我寫」「改寫」「問問題」。鈕變橘色就代表不是普通聽寫。": {
+    "可以選「幫我寫」「改寫」「問問題」。鈕變藍色就代表不是普通聽寫。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pick Help me write, Rewrite or Ask. When the button turns orange, you're not in plain dictation."
+            "value": "Pick Help me write, Rewrite or Ask. When the button turns blue, you're not in plain dictation."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可以选「帮我写」「改写」「问问题」。按钮变橙色就代表不是普通听写。"
+            "value": "可以选「帮我写」「改写」「问问题」。按钮变蓝色就代表不是普通听写。"
           }
         }
       }
@@ -3739,18 +3867,18 @@
         }
       }
     },
-    "在「鍵盤語音保持開啟」的時間內（預設 3 分鐘，可在設定改成 10、30 分鐘或 1 小時），點光球就直接開始聽。": {
+    "在「鍵盤語音保持開啟」的時間內（預設 3 分鐘，可在設定改成 10、30 分鐘或 1 小時），點錄音鍵就直接開始聽。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "While \"Keep keyboard speech on\" is within its window (3 minutes by default; 10, 30 minutes or 1 hour in settings), tapping the orb starts listening straight away."
+            "value": "While \"Keep keyboard speech on\" is within its window (3 minutes by default; 10, 30 minutes or 1 hour in settings), tapping the record key starts listening straight away."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在“键盘语音保持开启”的时间内（默认 3 分钟，可在设置中改为 10、30 分钟或 1 小时），点光球就直接开始听。"
+            "value": "在“键盘语音保持开启”的时间内（默认 3 分钟，可在设置中改为 10、30 分钟或 1 小时），点录音键就直接开始听。"
           }
         }
       }
@@ -4744,7 +4872,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Learn from my corrections: when you fix a word you misheard, Typeless remembers it. Turn this off and nothing new is learned; words already learned stay."
+            "value": "Learn from my corrections: when you fix a misheard word, UTUVO Type remembers it. Turn this off and nothing new is learned; words already learned stay."
           }
         },
         "zh-Hans": {
@@ -5892,18 +6020,18 @@
         }
       }
     },
-    "收不到麥克風的聲音：可能被通話、其他 App 的語音模式佔著，或 iPhone 正被電腦鏡像；先結束它再點光球": {
+    "收不到麥克風的聲音：可能被通話、其他 App 的語音模式佔著，或 iPhone 正被電腦鏡像；先結束它再點錄音鍵": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No sound from the microphone: a call, another app's voice mode, or iPhone Mirroring may be holding it. End that, then tap the orb again"
+            "value": "No sound from the microphone: a call, another app's voice mode, or iPhone Mirroring may be holding it. End that, then tap the record key again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "收不到麦克风的声音：可能被通话、其他 App 的语音模式占着，或 iPhone 正被电脑镜像；先结束它再点光球"
+            "value": "收不到麦克风的声音：可能被通话、其他 App 的语音模式占着，或 iPhone 正被电脑镜像；先结束它再点录音键"
           }
         }
       }
@@ -6148,18 +6276,18 @@
         }
       }
     },
-    "整理服務會收到辨識文字，以及你在整理設定中明確開啟的欄位脈絡；原始錄音不會轉送到整理服務。": {
+    "整理服務會收到辨識文字、個人字典與已開啟詞庫的詞，以及你在整理設定中明確開啟的欄位脈絡；原始錄音不會轉送到整理服務。iPhone 提供給鍵盤的詞（文字替換、聯絡人姓名）只在手機上使用，不會當成提示詞送出。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The cleanup service receives the recognised text plus whatever field context you explicitly enabled in the cleanup settings. The original audio is never forwarded to it."
+            "value": "The cleanup service receives the recognised text, the terms in your personal dictionary and the vocabulary packs you turned on, plus whatever field context you explicitly enabled in the cleanup settings. The original audio is never forwarded to it. Words iPhone gives the keyboard (text replacements, contact names) are used only on this phone and are never sent as hints."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "整理服务会收到识别文字，以及你在整理设置中明确打开的字段上下文；原始录音不会转送到整理服务。"
+            "value": "整理服务会收到识别文字、个人词典与已开启词库的词，以及你在整理设置中明确打开的字段上下文；原始录音不会转送到整理服务。iPhone 提供给键盘的词（文本替换、联系人姓名）只在手机上使用，不会当成提示词发送。"
           }
         }
       }
@@ -6615,18 +6743,18 @@
         }
       }
     },
-    "有選取文字時，鍵盤的光球會變成「說出要怎麼改」（轉成薰衣草色）；長按光球滑到語言、放開就翻譯。": {
+    "有選取文字時，鍵盤的錄音鍵會變成「說出要怎麼改」（轉成薰衣草色）；長按錄音鍵滑到語言、放開就翻譯。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When text is selected, the orb becomes \"Say how to change it\" and turns lavender. Touch and hold it, slide to a language and let go to translate."
+            "value": "When text is selected, the record key becomes \"Say how to change it\" and turns lavender. Touch and hold it, slide to a language and let go to translate."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选中文字时，键盘的光球会变成“说出要怎么改”（变为薰衣草色）；长按光球滑到语言、松开就翻译。"
+            "value": "选中文字时，键盘的录音键会变成“说出要怎么改”（变为薰衣草色）；长按录音键滑到语言、松开就翻译。"
           }
         }
       }
@@ -6839,18 +6967,18 @@
         }
       }
     },
-    "本機模式不傳送錄音。雲端模式使用選定辨識服務的 key；尚未儲存時，請在上方選擇該服務儲存 key，再選回文字整理服務。失敗時保留 Apple 裝置端辨識結果。": {
+    "本機模式不傳送錄音。雲端模式會把錄音，連同個人字典與已開啟詞庫的詞，用你的 key 送到選定的辨識服務；尚未儲存 key 時，請在上方選擇該服務儲存 key，再選回文字整理服務。iPhone 提供給鍵盤的詞（文字替換、聯絡人姓名）不會當成提示詞送出。失敗時保留 Apple 裝置端辨識結果。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Local mode never uploads audio. Cloud mode uses the selected recognition service key. To save a missing key, select that service above, save it, then reselect your polishing service. Failure preserves the Apple on-device transcript."
+            "value": "Local mode never uploads audio. Cloud mode sends the recording, along with the terms in your personal dictionary and the vocabulary packs you turned on, to the selected recognition service using your key. To save a missing key, select that service above, save it, then reselect your polishing service. Words iPhone gives the keyboard (text replacements, contact names) are never sent as hints. Failure preserves the Apple on-device transcript."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本机模式不发送录音。云端模式使用所选识别服务的 key；尚未保存时，请在上方选择该服务保存 key，再选回文字整理服务。失败时保留 Apple 设备端识别结果。"
+            "value": "本机模式不发送录音。云端模式会把录音，连同个人词典与已开启词库的词，用你的 key 发送到所选识别服务；尚未保存 key 时，请在上方选择该服务保存 key，再选回文字整理服务。iPhone 提供给键盘的词（文本替换、联系人姓名）不会当成提示词发送。失败时保留 Apple 设备端识别结果。"
           }
         }
       }
@@ -6883,6 +7011,118 @@
           "stringUnit": {
             "state": "translated",
             "value": "桌面模式小技巧：把这个窗口缩小放在旁边（拖右下角），之后唤起麦克风只会弹出小窗口，原本的 App 一直看得到。"
+          }
+        }
+      }
+    },
+    "表情": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faces"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表情"
+          }
+        }
+      }
+    },
+    "手勢": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gestures"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手势"
+          }
+        }
+      }
+    },
+    "愛心": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hearts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "爱心"
+          }
+        }
+      }
+    },
+    "動物與自然": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Animals and nature"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "动物与自然"
+          }
+        }
+      }
+    },
+    "慶祝與物品": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celebrations and objects"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "庆祝与物品"
+          }
+        }
+      }
+    },
+    "標點": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ".?!"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标点"
+          }
+        }
+      }
+    },
+    "標點符號": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punctuation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标点符号"
           }
         }
       }
@@ -7272,18 +7512,18 @@
         }
       }
     },
-    "沒能自動開啟 UTUVO Type：請從主畫面打開它一次，回來再點光球": {
+    "沒能自動開啟 UTUVO Type：請從主畫面打開它一次，回來再點錄音鍵": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't open UTUVO Type automatically: open it once from the Home screen, then come back and tap the orb"
+            "value": "Couldn't open UTUVO Type automatically: open it once from the Home screen, then come back and tap the record key"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没能自动打开 UTUVO Type：请从主屏幕打开它一次，回来再点光球"
+            "value": "没能自动打开 UTUVO Type：请从主屏幕打开它一次，回来再点录音键"
           }
         }
       }
@@ -10105,18 +10345,18 @@
         }
       }
     },
-    "請先打開 UTUVO Type app 一次，再回來點光球": {
+    "請先打開 UTUVO Type app 一次，再回來點錄音鍵": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open the UTUVO Type app once, then come back and tap the orb"
+            "value": "Open the UTUVO Type app once, then come back and tap the record key"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先打开 UTUVO Type App 一次，再回来点光球"
+            "value": "请先打开 UTUVO Type App 一次，再回来点录音键"
           }
         }
       }
@@ -10299,34 +10539,34 @@
         }
       }
     },
-    "講完再點一下光球，等「整理中…」完成就會一次貼到游標處。要收回可點「復原」，想重找或不小心換欄位未貼入時，都在主 App 下方「歷史」找得到。": {
+    "講完再點一下錄音鍵，等「整理中…」完成就會一次貼到游標處。要收回可點「復原」，想重找或不小心換欄位未貼入時，都在主 App 下方「歷史」找得到。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap the orb again when done; once \"Polishing…\" finishes, the text is inserted once at the cursor. Tap \"Undo\" to revert, or check the \"History\" tab in the main app anytime—even if you switched fields."
+            "value": "Tap the record key again when done; once \"Polishing…\" finishes, the text is inserted once at the cursor. Tap \"Undo\" to revert, or check the \"History\" tab in the main app anytime—even if you switched fields."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "说完再点一下光球，等「整理中…」完成就会一次插入光标处。要收回可点「撤销」，想重找或不小心切换栏位未插入时，都在主 App 下方「历史」找得到。"
+            "value": "说完再点一下录音键，等「整理中…」完成就会一次插入光标处。要收回可点「撤销」，想重找或不小心切换栏位未插入时，都在主 App 下方「历史」找得到。"
           }
         }
       }
     },
-    "講完再點一下光球，等「整理中…」跑完，整理好的字會一次貼到游標處；點「✕ 取消」可放棄，貼完點「復原」可收回。": {
+    "講完再點一下錄音鍵，等「整理中…」跑完，整理好的字會一次貼到游標處；點「✕ 取消」可放棄，貼完點「復原」可收回。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap the orb again when you finish. Once \"Polishing…\" completes, the result is inserted once at the cursor. Tap \"✕ Cancel\" to discard or \"Undo\" right after insertion."
+            "value": "Tap the record key again when you finish. Once \"Polishing…\" completes, the result is inserted once at the cursor. Tap \"✕ Cancel\" to discard or \"Undo\" right after insertion."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "说完再点一下光球，等「整理中…」完成后，整理好的文字会一次插入光标处；点「✕ 取消」可放弃，插入后点「撤销」可收回。"
+            "value": "说完再点一下录音键，等「整理中…」完成后，整理好的文字会一次插入光标处；点「✕ 取消」可放弃，插入后点「撤销」可收回。"
           }
         }
       }
@@ -11049,18 +11289,18 @@
         }
       }
     },
-    "辨識與文字整理可選不同服務。辨識只使用這裡選定的服務，不會自動改用其他已儲存的 key。": {
+    "辨識與文字整理可選不同服務。選定的服務失敗時，只有開了「備援服務」才會把錄音改送另一家。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recognition and polishing can use different services. Recognition only uses the selected service, never another saved key automatically."
+            "value": "Recognition and polishing can use different services. If the selected service fails, your recording goes to another one only when a Backup provider is on."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "识别与文字整理可选不同服务。识别只使用这里所选的服务，不会自动改用其他已保存的 key。"
+            "value": "识别与文字整理可选不同服务。选定的服务失败时，只有开启「备援服务」才会把录音改送另一家。"
           }
         }
       }
@@ -11093,6 +11333,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "发送"
+          }
+        }
+      }
+    },
+    "正在聆聽…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listening…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在聆听…"
+          }
+        }
+      }
+    },
+    "錄音中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音中"
           }
         }
       }
@@ -11746,6 +12018,22 @@
         }
       }
     },
+    "錄音鍵按了沒反應": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tapping the record key does nothing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音键点了没反应"
+          }
+        }
+      }
+    },
     "錯誤 %lld": {
       "localizations": {
         "en": {
@@ -11842,18 +12130,18 @@
         }
       }
     },
-    "鍵盤第一次講話會跳到 UTUVO Type 開麥克風，之後在這段時間內都不用再跳。時間越長越少跳；期間麥克風保持開啟（狀態列有橘點），但只有你點光球時才會處理聲音。": {
+    "鍵盤第一次講話會跳到 UTUVO Type 開麥克風，之後在這段時間內都不用再跳。時間越長越少跳；期間麥克風保持開啟（狀態列有橘點），但只有你點錄音鍵時才會處理聲音。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The first time you talk, the keyboard switches to UTUVO Type to open the microphone; after that you won't switch again for the length of this window. The longer it is, the fewer switches. The microphone stays open during it (an orange dot shows in the status bar), but audio is only processed when you tap the orb."
+            "value": "The first time you talk, the keyboard switches to UTUVO Type to open the microphone; after that you won't switch again for the length of this window. The longer it is, the fewer switches. The microphone stays open during it (an orange dot shows in the status bar), but audio is only processed when you tap the record key."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "键盘第一次讲话会跳到 UTUVO Type 开麦克风，之后在这段时间内都不用再跳。时间越长越少跳；期间麦克风保持打开（状态栏有橙点），但只有你点光球时才会处理声音。"
+            "value": "键盘第一次讲话会跳到 UTUVO Type 开麦克风，之后在这段时间内都不用再跳。时间越长越少跳；期间麦克风保持打开（状态栏有橙点），但只有你点录音键时才会处理声音。"
           }
         }
       }
@@ -11906,18 +12194,18 @@
         }
       }
     },
-    "長按鍵盤的光球，這些語言會排在光球上方；滑到語言放開、講中文，就貼上翻譯。最多 %lld 個，至少 1 個。弧的最後一格是「＋語言」，滑過去放開可以直接在鍵盤裡加新的語言，不用回到這裡。": {
+    "長按鍵盤的錄音鍵，這些語言會排在錄音鍵上方；滑到語言放開、講中文，就貼上翻譯。最多 %lld 個，至少 1 個。弧的最後一格是「＋語言」，滑過去放開可以直接在鍵盤裡加新的語言，不用回到這裡。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Long-press the keyboard orb to line these languages up above it; slide to a language, release, and speak Chinese to paste the translation. Up to %lld, at least 1. The last slot on the arc is \"+ Language\": slide to it and release to add a language right in the keyboard."
+            "value": "Long-press the record key on the keyboard to line these languages up above it; slide to a language, release, and speak Chinese to paste the translation. Up to %lld, at least 1. The last slot on the arc is \"+ Language\": slide to it and release to add a language right in the keyboard."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "长按键盘的光球，这些语言会排在光球上方；滑到语言松开、讲中文，就贴上翻译。最多 %lld 个，至少 1 个。弧的最后一格是「＋语言」，滑过去松开可以直接在键盘里加新的语言，不用回到这里。"
+            "value": "长按键盘的录音键，这些语言会排在录音键上方；滑到语言松开、讲中文，就贴上翻译。最多 %lld 个，至少 1 个。弧的最后一格是「＋语言」，滑过去松开可以直接在键盘里加新的语言，不用回到这里。"
           }
         }
       }
@@ -11961,18 +12249,18 @@
         }
       }
     },
-    "開啟後，會把目前欄位游標前最多 500 個字和辨識文字一起送到所選整理服務，只用來理解指涉與語氣。iOS 鍵盤無法讀取宿主 App 名稱，因此不會傳送 App 名稱。": {
+    "開啟後，會把目前欄位游標前最多 500 個字、游標後最多 200 個字、欄位的提示文字和辨識文字一起送到所選整理服務，只用來理解指涉與語氣。iOS 鍵盤無法讀取宿主 App 名稱，因此不會傳送 App 名稱。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When on, up to 500 characters from before the cursor in the current field are sent along with the recognised text to the cleanup service you picked, purely so it understands what you mean. An iOS keyboard can't read the host app's name, so no app name is sent."
+            "value": "When on, up to 500 characters before the cursor, up to 200 after it, and the field's hint text are sent along with the recognised text to the cleanup service you picked, purely so it understands what you mean. An iOS keyboard can't read the host app's name, so no app name is sent."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开启后，会把当前输入框光标前最多 500 个字和识别文字一起发送到所选整理服务，只用来理解指代与语气。iOS 键盘无法读取宿主 App 名称，因此不会发送 App 名称。"
+            "value": "开启后，会把当前输入框光标前最多 500 个字、光标后最多 200 个字、输入框的提示文字和识别文字一起发送到所选整理服务，只用来理解指代与语气。iOS 键盘无法读取宿主 App 名称，因此不会发送 App 名称。"
           }
         }
       }
@@ -12167,18 +12455,18 @@
         }
       }
     },
-    "關掉其他 App 再點一次光球": {
+    "關掉其他 App 再點一次錄音鍵": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Close the other app, then tap the orb again."
+            "value": "Close the other app, then tap the record key again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关掉其他 App 再点一次光球"
+            "value": "关掉其他 App 再点一次录音键"
           }
         }
       }
@@ -13033,18 +13321,18 @@
         }
       }
     },
-    "麥克風正被通話或其他 App 使用，結束後再點一次光球": {
+    "麥克風正被通話或其他 App 使用，結束後再點一次錄音鍵": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The microphone is busy with a call or another app. Once that ends, tap the orb again"
+            "value": "The microphone is busy with a call or another app. Once that ends, tap the record key again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "麦克风正被通话或其他 App 使用，结束后再点一次光球"
+            "value": "麦克风正被通话或其他 App 使用，结束后再点一次录音键"
           }
         }
       }
@@ -13081,18 +13369,18 @@
         }
       }
     },
-    "麥克風被通話或其他 App 拿走了，再點一次光球重新開啟": {
+    "麥克風被通話或其他 App 拿走了，再點一次錄音鍵重新開啟": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Another app took the microphone. Tap the orb again to reopen it"
+            "value": "Another app took the microphone. Tap the record key again to reopen it"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "麦克风被通话或其他 App 拿走了，再点一次光球重新开启"
+            "value": "麦克风被通话或其他 App 拿走了，再点一次录音键重新开启"
           }
         }
       }
@@ -13241,66 +13529,34 @@
         }
       }
     },
-    "點下面的輸入框，按住 🌐 選 UTUVO Type。點光球開始說，說完再點一次。": {
+    "點下面的輸入框，按住 🌐 選 UTUVO Type。點錄音鍵開始說，說完再點一次。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap the field below. Hold 🌐 and select UTUVO Type. Tap the orb to start speaking, then tap again to finish."
+            "value": "Tap the field below. Hold 🌐 and select UTUVO Type. Tap the record key to start speaking, then tap again to finish."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点下方输入框，按住 🌐 选择 UTUVO Type。点光球开始说话，说完再点一次。"
+            "value": "点下方输入框，按住 🌐 选择 UTUVO Type。点录音键开始说话，说完再点一次。"
           }
         }
       }
     },
-    "點中間的光球": {
+    "點中間的錄音鍵": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap the orb in the middle"
+            "value": "Tap the record key in the middle"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点中间的光球"
-          }
-        }
-      }
-    },
-    "點光球": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap the orb"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "点光球"
-          }
-        }
-      }
-    },
-    "點光球開始／停止、切換語言與鍵盤版面、App 裡切換任何設定時輕震一下。打字按鍵的震動在「打字手感」裡調。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A light tap of haptics when you tap the orb to start or stop, switch language or keyboard layout, or flip any setting in the app. Haptics for the typing keys are under \"Typing feel\"."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "点光球开始／停止、切换语言与键盘布局、App 里切换任何设置时轻震一下。打字按键的震动在「打字手感」里调。"
+            "value": "点中间的录音键"
           }
         }
       }
@@ -13337,18 +13593,18 @@
         }
       }
     },
-    "點左上角「◀︎」回到剛剛的 App，或直接點一下那個 App 的視窗；再點鍵盤上的光球說話": {
+    "點左上角「◀︎」回到剛剛的 App，或直接點一下那個 App 的視窗；再點鍵盤上的錄音鍵說話": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap ◀︎ at the top left to go back to the previous app, or just tap that app's window; then tap the orb on the keyboard to speak"
+            "value": "Tap ◀︎ at the top left to go back to the previous app, or just tap that app's window; then tap the record key on the keyboard to speak"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点左上角“◀︎”回到刚刚的 App，或直接点一下那个 App 的窗口；再点键盘上的光球说话"
+            "value": "点左上角“◀︎”回到刚刚的 App，或直接点一下那个 App 的窗口；再点键盘上的录音键说话"
           }
         }
       }
@@ -13370,18 +13626,18 @@
         }
       }
     },
-    "點左上角「◀︎」或從螢幕最下方往右滑，回到剛剛的 App；再點鍵盤上的光球說話": {
+    "點左上角「◀︎」或從螢幕最下方往右滑，回到剛剛的 App；再點鍵盤上的錄音鍵說話": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap ◀︎ at the top left, or swipe right from the very bottom of the screen, to go back to the previous app; then tap the orb on the keyboard to speak"
+            "value": "Tap ◀︎ at the top left, or swipe right from the very bottom of the screen, to go back to the previous app; then tap the record key on the keyboard to speak"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点左上角“◀︎”或从屏幕最下方往右滑，回到刚刚的 App；再点键盘上的光球说话"
+            "value": "点左上角“◀︎”或从屏幕最下方往右滑，回到刚刚的 App；再点键盘上的录音键说话"
           }
         }
       }
@@ -13532,6 +13788,38 @@
         }
       }
     },
+    "點錄音鍵": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap the record key"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点录音键"
+          }
+        }
+      }
+    },
+    "點錄音鍵開始／停止、切換語言與鍵盤版面、App 裡切換任何設定時輕震一下。打字按鍵的震動在「打字手感」裡調。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A light tap of haptics when you tap the record key to start or stop, switch language or keyboard layout, or flip any setting in the app. Haptics for the typing keys are under \"Typing feel\"."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点录音键开始／停止、切换语言与键盘布局、App 里切换任何设置时轻震一下。打字按键的震动在「打字手感」里调。"
+          }
+        }
+      }
+    },
     "＋語言": {
       "localizations": {
         "en": {
@@ -13544,6 +13832,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "＋语言"
+          }
+        }
+      }
+    },
+    "隱私權政策": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy Policy"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐私政策"
           }
         }
       }

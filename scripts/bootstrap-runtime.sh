@@ -12,7 +12,7 @@ export UTUVO_TYPE_ENGINE_HOME="$ENGINE_HOME"
 mkdir -p "$ENGINE_HOME"
 RUNTIME="$ENGINE_HOME/.runtime"
 MODELS="$ENGINE_HOME/.models"
-# ASR 模型依記憶體選（2026-09-24 Micky 核准）：16 GB 以上用 1.7B（60 段實測＋字典熱詞：字錯率 15.5% → 11.1%），
+# ASR 模型依記憶體選（2026-09-24 核准）：16 GB 以上用 1.7B（60 段實測＋字典熱詞：字錯率 15.5% → 11.1%），
 # 否則 0.6B。名稱清單與 runtime/utuvo-type-asr.py、RuntimeBootstrap.swift 一致（測試會對）。
 MEM_GB=$(( $(sysctl -n hw.memsize 2>/dev/null || echo 0) / 1073741824 ))
 if [ -n "${UTUVO_TYPE_ASR_MODEL_REPO:-}" ]; then

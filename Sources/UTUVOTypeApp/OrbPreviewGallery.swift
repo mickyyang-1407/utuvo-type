@@ -31,7 +31,7 @@ struct OrbPreviewGallery: View {
             Text("隔離預覽・合成音量，不使用麥克風或個人資料").font(.caption).foregroundStyle(.secondary)
         }
         .padding(28).frame(width: 860, height: 340)
-        .background(dark ? Color(red: 0.055, green: 0.065, blue: 0.085) : Color(red: 0.96, green: 0.95, blue: 0.93))
+        .background(dark ? Color(red: 0.055, green: 0.065, blue: 0.085) : Color(red: 0.946, green: 0.965, blue: 1.0))
         .environment(\.colorScheme, dark ? .dark : .light)
     }
     private func sample(_ name: String, phase: VoiceOrbView.Phase, db: Float, limitWarning: Bool = false) -> some View {

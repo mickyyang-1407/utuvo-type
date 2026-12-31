@@ -67,9 +67,9 @@ final class IOSPipelineTests: XCTestCase {
     }
 
     func testKeyboardTextPipelineAppliesNotIsSelfCorrectionBeforePunctuation() {
-        let input = "幫我轉寄給小雅跟小博,不是,是小雅跟小潘。"
+        let input = "邀請小葵跟小博,不是,是小葵跟小白。"
         let (output, steps) = TextPipeline(dictionary: [:], latinTerms: []).clean(input)
-        XCTAssertEqual(output, "幫我轉寄給小雅跟小潘。")
+        XCTAssertEqual(output, "邀請小葵跟小白。")
         XCTAssertTrue(steps.contains("self-correction"), "實際步驟：\(steps)")
     }
 

@@ -15,6 +15,17 @@ import java.time.ZoneOffset
 class HistoryGroupingTest {
     private val zone = ZoneId.of("Asia/Taipei")
 
+    /** 三種介面語言的字，直接從各自的 strings.xml 讀。 */
+    private fun words(language: String): HistoryGrouping.DayText {
+        val res = generateSequence(java.io.File(System.getProperty("user.dir")!!).absoluteFile) { it.parentFile }
+            .flatMap { sequenceOf(java.io.File(it, "src/main/res"), java.io.File(it, "app/src/main/res")) }.first { it.isDirectory }
+        val xml = java.io.File(res, "$language/strings.xml").readText()
+        fun s(name: String) = requireNotNull(Regex("<string name=\"$name\">(.*?)</string>").find(xml)) { "$language 沒有 $name" }.groupValues[1]
+        return HistoryGrouping.DayText(s("history_today"), s("history_yesterday"), s("history_date"), s("history_date_year"),
+            java.util.Locale.forLanguageTag(s("history_date_locale")))
+    }
+    private val zhTW = words("values")
+
     /** 2026-09-17 12:00 台北。 */
     private val now: Long =
         LocalDateTime.of(2026, 9, 17, 12, 0).atZone(zone).toInstant().toEpochMilli()
@@ -44,7 +55,7 @@ class HistoryGroupingTest {
             record("昨天", daysAgo = 1),
             record("今天晚", daysAgo = 0, hour = 20),
         )
-        val sections = HistoryGrouping.sections(records, now, zone)
+        val sections = HistoryGrouping.sections(records, now, zone, zhTW)
         assertEquals(listOf("今天", "昨天", "9月14日 週一"), sections.map { it.title })
         assertEquals(listOf("今天晚", "今天早"), sections[0].records.map { it.cleaned })
     }
@@ -52,8 +63,19 @@ class HistoryGroupingTest {
     @Test
     fun dayTitleIncludesYearOnlyWhenDifferentYear() {
         val today = LocalDate.of(2026, 9, 17)
-        assertEquals("2025年12月31日 週三", HistoryGrouping.dayTitle(LocalDate.of(2025, 12, 31), today))
-        assertEquals("1月5日 週一", HistoryGrouping.dayTitle(LocalDate.of(2026, 1, 5), today))
+        assertEquals("2025年12月31日 週三", HistoryGrouping.dayTitle(LocalDate.of(2025, 12, 31), today, zhTW))
+        assertEquals("1月5日 週一", HistoryGrouping.dayTitle(LocalDate.of(2026, 1, 5), today, zhTW))
+    }
+
+    /** 日期標題跟著介面語言走，不能在英文、簡中介面出現繁體中文。 */
+    @Test
+    fun dayTitleFollowsTheInterfaceLanguage() {
+        val today = LocalDate.of(2026, 9, 17)
+        val days = listOf(today, LocalDate.of(2026, 9, 16), LocalDate.of(2026, 9, 14), LocalDate.of(2025, 12, 31))
+        fun titles(language: String) = days.map { HistoryGrouping.dayTitle(it, today, words(language)) }
+        assertEquals(listOf("今天", "昨天", "9月14日 週一", "2025年12月31日 週三"), titles("values"))
+        assertEquals(listOf("Today", "Yesterday", "Mon, Sep 14", "Wed, Dec 31, 2025"), titles("values-en"))
+        assertEquals(listOf("今天", "昨天", "9月14日 周一", "2025年12月31日 周三"), titles("values-zh-rCN"))
     }
 
     /** 午夜前後兩筆要落在不同日。 */
@@ -61,7 +83,7 @@ class HistoryGroupingTest {
     fun midnightBoundary() {
         val lateYesterday = record("昨晚", daysAgo = 1, hour = 23)
         val earlyToday = record("今早", daysAgo = 0, hour = 0)
-        val sections = HistoryGrouping.sections(listOf(lateYesterday, earlyToday), now, zone)
+        val sections = HistoryGrouping.sections(listOf(lateYesterday, earlyToday), now, zone, zhTW)
         assertEquals(2, sections.size)
         assertEquals("今天", sections[0].title)
         assertEquals("昨天", sections[1].title)
@@ -69,7 +91,7 @@ class HistoryGroupingTest {
 
     @Test
     fun emptyInputGivesNoSections() {
-        assertTrue(HistoryGrouping.sections(emptyList(), now, zone).isEmpty())
+        assertTrue(HistoryGrouping.sections(emptyList(), now, zone, zhTW).isEmpty())
     }
 
     /** 分日用使用者時區，不是 UTC：台北凌晨 0 點之前算前一天。 */
@@ -146,7 +168,7 @@ class HistoryGroupingTest {
             record("今天開會", daysAgo = 0),
             record("昨天的會", daysAgo = 1),
         )
-        val hit = HistoryGrouping.sections(HistoryGrouping.filter(records, "會"), now, zone)
+        val hit = HistoryGrouping.sections(HistoryGrouping.filter(records, "會"), now, zone, zhTW)
         assertEquals(listOf("今天", "昨天"), hit.map { it.title })
     }
 }

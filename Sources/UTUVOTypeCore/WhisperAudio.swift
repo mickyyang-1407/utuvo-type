@@ -184,7 +184,7 @@ public enum WhisperAudio {
 
 /// Whisper 類重辨識的幻覺把關（iOS `TranscriptGuard` 搬來的純字串規則，Mac 共用）。
 public enum WhisperHallucination {
-    /// Whisper 在安靜的尾巴會自己補影片字幕的結尾句（2026-10-18 Micky 實機：每段後面都多一句「謝謝大家收看！」）。
+    /// Whisper 在安靜的尾巴會自己補影片字幕的結尾句（2026-10-18 實機：每段後面都多一句「謝謝大家收看！」）。
     /// 比對前去掉空白標點、英文轉小寫。只認字幕腔的整句，「謝謝大家」這種平常也會講的不算。
     public static let outroPhrases: [String] = [
         "謝謝大家收看", "谢谢大家收看", "謝謝收看", "谢谢收看", "感謝收看", "感谢收看", "感謝您的收看", "感谢您的收看",

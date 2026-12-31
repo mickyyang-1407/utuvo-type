@@ -238,7 +238,7 @@ enum ChunkedASR {
         return head + rest
     }
 
-    /// 兩段在停頓處相接時要插的標點：「，」或空字串（2026-11-01，Micky 回報講超過七、八十字整段沒有標點）。
+    /// 兩段在停頓處相接時要插的標點：「，」或空字串（2026-11-01，使用者 回報講超過七、八十字整段沒有標點）。
     ///
     /// 規則與 `PausePunctuator`（裝置端辨識依停頓補標點）同一套，只會更保守；逐條對應 Android core `PauseJoin.mark`：
     /// - 停頓只補逗號，永遠不補句號；
@@ -350,12 +350,17 @@ enum ChunkedASR {
         let seconds = Double(samples.count) / Double(ChunkStream.sampleRate)
         if seconds < 0.25 { return .failed }
         let budget = CleanupBudget(seconds: CloudASR.timeLimit(seconds: seconds))
-        let audio = CloudASR.wav(CloudASR.trimSilence(samples))
+        guard !Task.isCancelled else { return .failed }
+        let trimmed = CloudASR.trimSilence(samples)
+        let audio = provider == .dashscope
+            ? CloudAudioEncoder.EncodedAudio(data: CloudASR.wav(trimmed), filename: "audio.wav", mimeType: "audio/wav", compressed: false)
+            : CloudAudioEncoder.encode(trimmed)
         do {
             let outcome = try await budget.run { () -> Result<String, CloudASR.Outcome>? in
                 try budget.check()
-                let request = try CloudASR.makeRequest(provider: provider, key: key, wav: audio,
-                                                      language: language, hotwords: hotwords, context: context)
+                let request = try CloudASR.makeRequest(provider: provider, key: key, wav: audio.data,
+                                                      language: language, hotwords: hotwords, context: context,
+                                                      filename: audio.filename, mimeType: audio.mimeType)
                 let data: Data
                 let response: URLResponse
                 do { (data, response) = try await transport(request) }
@@ -433,6 +438,7 @@ actor LiveCloudASR {
     private let language: String
     private let hotwords: [String]
     private let transport: SmartCleanup.Transport
+    private let backups: [(SmartCleanup.Provider, String)]
     private var texts: [String] = []
     private var degraded = false
     private var chain: Task<Void, Never>?
@@ -441,8 +447,10 @@ actor LiveCloudASR {
     private var nextSequence = 0
 
     init(provider: SmartCleanup.Provider, key: String, language: String, hotwords: [String],
+         backups: [(SmartCleanup.Provider, String)] = [],
          transport: @escaping SmartCleanup.Transport = { try await StrictCleanupSession.shared.send($0) }) {
         self.provider = provider
+        self.backups = backups
         self.key = key
         self.language = language
         self.hotwords = hotwords
@@ -487,10 +495,17 @@ actor LiveCloudASR {
     /// 講完：等前面都送完，送最後一段，接起來。
     /// `last`＝還沒講完的最後一段；`whole`＝整段錄音（任何退路都用它走舊做法）。
     func finish(last: [Float]?, whole: [Float], log: @escaping CloudASR.Log) async -> Result<String, VoiceFailure> {
+        let start = Date()
         await chain?.value
+        func joined(_ parts: [String]) -> Result<String, VoiceFailure> {
+            let text = ChunkedASR.join(parts)
+            log(start, Int(Date().timeIntervalSince(start) * 1000), provider.rawValue, "ok",
+                Double(whole.count) / Double(ChunkStream.sampleRate), text.count)
+            return .success(text)
+        }
         let wholeFallback: () async -> Result<String, VoiceFailure> = {
             await CloudASR.transcribeResult(whole, language: self.language, hotwords: self.hotwords,
-                                      provider: self.provider, key: self.key,
+                                      provider: self.provider, key: self.key, fallbackProviders: self.backups,
                                       transport: self.transport, log: log)
         }
         guard !degraded else { return await wholeFallback() }
@@ -498,13 +513,13 @@ actor LiveCloudASR {
         // 上限守門：段數超過就整段一次送（正常情況切段時已經卡住，這裡只是保險）。
         guard texts.count < ChunkStream.maxChunks else { return await wholeFallback() }
         guard let last, Double(last.count) / Double(ChunkStream.sampleRate) >= ChunkStream.minChunkSeconds else {
-            return .success(ChunkedASR.join(texts))
+            return joined(texts)
         }
         let context = ChunkedASR.contextPrompt(previous: texts.last ?? "")
         switch await ChunkedASR.transcribeSegment(last, language: language, hotwords: hotwords,
                                                   provider: provider, key: key, context: context,
                                                   transport: transport) {
-        case .ok(let text): return .success(ChunkedASR.join(texts + [text]))
+        case .ok(let text): return joined(texts + [text])
         case .rateLimited, .failed: return await wholeFallback()
         }
     }

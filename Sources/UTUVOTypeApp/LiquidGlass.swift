@@ -20,8 +20,8 @@ enum TypeGlass {
 
     /// 卡片用的暖色 tint：淡色＝淡杏、深色＝暖炭，透明度壓低讓玻璃感留著。
     @MainActor static var cardTint: Color {
-        AppBrand.isDark ? Color(red: 0.216, green: 0.188, blue: 0.157).opacity(0.28)
-                        : Color(red: 1.0, green: 0.925, blue: 0.867).opacity(0.34)
+        AppBrand.isDark ? Color(red: 0.13, green: 0.20, blue: 0.35).opacity(0.28)
+                        : Color(red: 0.87, green: 0.92, blue: 1.0).opacity(0.34)
     }
     /// 被選取／主要動作用的品牌 tint。
     static var accentTint: Color { AppBrand.accent.opacity(0.82) }
@@ -182,7 +182,7 @@ struct TypeGlassContainer<Content: View>: View {
     }
 }
 
-/// 設定視窗底：奶油／暖炭底加幾團模糊的琥珀、薰衣草色塊，讓上面的玻璃有東西可折射。
+/// 設定視窗底：冰藍／深藍底加幾團模糊的寶藍、薰衣草色塊，讓上面的玻璃有東西可折射。
 /// 純靜態，不動畫。**只畫一次**：四團大半徑 blur 若交給 SwiftUI 每次 layout 重算，
 /// 開設定視窗會卡（09-17 實測）；改成 CoreGraphics 一次畫成點陣圖快取，之後只是貼圖。
 struct AmbientBackdrop: View {
@@ -205,17 +205,17 @@ enum AmbientBackdropCache {
         if let cached = cache[dark] { return cached }
         let image = NSImage(size: size, flipped: false) { rect in
             guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
-            let base = dark ? NSColor(calibratedRed: 0.118, green: 0.102, blue: 0.086, alpha: 1)
-                            : NSColor(calibratedRed: 1.0, green: 0.973, blue: 0.945, alpha: 1)
+            let base = dark ? NSColor(calibratedRed: 0.033, green: 0.060, blue: 0.14, alpha: 1)
+                            : NSColor(calibratedRed: 0.946, green: 0.965, blue: 1.0, alpha: 1)
             ctx.setFillColor(base.cgColor)
             ctx.fill(rect)
             // (顏色, 透明度, 半徑, 圓心 x/y 比例)：跟原 SwiftUI 版本同一組色團
             let blobs: [(NSColor, CGFloat, CGFloat, CGFloat, CGFloat)] = [
-                (NSColor(calibratedRed: 1.0, green: 0.72, blue: 0.29, alpha: 1), dark ? 0.22 : 0.42, 0.62, 0.18, 0.86),
-                (NSColor(calibratedRed: 0.976, green: 0.451, blue: 0.086, alpha: 1), dark ? 0.16 : 0.22, 0.55, 0.88, 0.78),
+                (NSColor(calibratedRed: 0.24, green: 0.66, blue: 1.0, alpha: 1), dark ? 0.22 : 0.42, 0.62, 0.18, 0.86),
+                (NSColor(calibratedRed: 0.125, green: 0.290, blue: 0.910, alpha: 1), dark ? 0.16 : 0.22, 0.55, 0.88, 0.78),
                 (NSColor(calibratedRed: 0.68, green: 0.60, blue: 0.95, alpha: 1), dark ? 0.18 : 0.30, 0.50, 0.82, 0.14),
-                (dark ? NSColor(calibratedRed: 0.169, green: 0.147, blue: 0.125, alpha: 1)
-                      : NSColor(calibratedRed: 1.0, green: 0.925, blue: 0.867, alpha: 1), 0.9, 0.62, 0.20, 0.12),
+                (dark ? NSColor(calibratedRed: 0.08, green: 0.12, blue: 0.22, alpha: 1)
+                      : NSColor(calibratedRed: 0.87, green: 0.92, blue: 1.0, alpha: 1), 0.9, 0.62, 0.20, 0.12),
             ]
             for (color, alpha, radius, fx, fy) in blobs {
                 let center = CGPoint(x: rect.width * fx, y: rect.height * fy)

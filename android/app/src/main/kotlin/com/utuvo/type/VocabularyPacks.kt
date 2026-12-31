@@ -2,11 +2,13 @@ package com.utuvo.type
 
 import android.content.Context
 import com.utuvo.type.core.AsrHints
+import com.utuvo.type.core.DictationPriority
+import com.utuvo.type.core.DictionarySync
 import com.utuvo.type.core.HintScript
 import com.utuvo.type.core.TraditionalFixer
 
 /**
- * 詞庫包（同 iOS VocabularyPacks；2026-09-20 Micky：「像百度、搜狗那樣有專門字典可以加」；
+ * 詞庫包（同 iOS VocabularyPacks；2026-09-20 使用者：「像百度、搜狗那樣有專門字典可以加」；
  * 實測 Gemini→Jamin、ChatGPT→Chit GPT、Claude Code→cloudcoate）。
  * 內建三包（[all]）的詞表跟 Swift core `BuiltInVocabulary` 逐詞相同（Mac 用那份）；
  * `Tests/UTUVOTypeCoreTests/BuiltInVocabularyTests.swift` 會讀這個檔比對，改一邊就要改另一邊。
@@ -19,7 +21,7 @@ import com.utuvo.type.core.TraditionalFixer
  */
 object VocabularyPacks {
     /** seedCount：併入 selector 時當 seedTerms 的詞數（站名先排除；站名只在提到站／捷運時經相關度帶入）。 */
-    data class Pack(val id: String, val nameRes: Int, val summary: String, val terms: List<String>, val defaultOn: Boolean,
+    data class Pack(val id: String, val nameRes: Int, val summaryRes: Int, val terms: List<String>, val defaultOn: Boolean,
                     val seedCount: Int = 8)
 
     /** 台北捷運站名（不含「站」；與 iOS TaiwanPlaces.taipeiMRT 同一份）。 */
@@ -35,7 +37,7 @@ object VocabularyPacks {
     )
 
     val all = listOf(
-        Pack("ai", R.string.pack_ai, "Gemini、ChatGPT、Claude、Perplexity…", listOf(
+        Pack("ai", R.string.pack_ai, R.string.pack_ai_summary, listOf(
             "Gemini", "Google Gemini", "ChatGPT", "OpenAI", "GPT", "Claude", "Claude Code", "Anthropic", "Perplexity",
             // 2026-09-20 實機：公司名講出來會變成 AppleNVidia／MiniMax／GLMKimi，詞庫沒有就救不回來
             "Apple", "Google", "Microsoft", "Amazon", "Meta", "Tesla", "Samsung", "Intel", "AMD", "Sora",
@@ -46,12 +48,12 @@ object VocabularyPacks {
             "Grok", "Kimi", "Typeless", "Chatterfly", "Notion", "Figma", "Canva", "Slack", "Discord", "Telegram",
             "LINE", "Threads", "Instagram", "Facebook", "YouTube", "TikTok", "iPhone", "iPad", "MacBook",
             "Apple Intelligence", "Siri", "Android", "Pixel", "NVIDIA", "TSMC", "API", "Prompt", "Vibe Coding"), true),
-        Pack("tw", R.string.pack_tw, "捷運站名、西門町、南崁…", taipeiMRT.distinct().map { it + "站" } + listOf(
+        Pack("tw", R.string.pack_tw, R.string.pack_tw_summary, taipeiMRT.distinct().map { it + "站" } + listOf(
             "西門町", "南崁", "蘆洲", "板橋", "信義區", "台北車站", "桃園機場", "高鐵",
             "台鐵", "捷運", "悠遊卡", "一卡通", "捷安特", "全聯", "家樂福", "7-Eleven", "全家"), true,
             // 站名以外全帶（catalog 前的行為）；前 8 詞原本全是站名，被站名過濾後整包歸零
             seedCount = Int.MAX_VALUE),
-        Pack("audio", R.string.pack_audio, "Atmos、Pro Tools、stem、LUFS…", listOf(
+        Pack("audio", R.string.pack_audio, R.string.pack_audio_summary, listOf(
             "Dolby Atmos", "Atmos", "Pro Tools", "Logic Pro", "Ableton", "Cubase", "Nuendo", "DaVinci Resolve",
             "ADM", "BWF", "binaural", "stem", "stems", "LUFS", "True Peak", "bed", "object", "renderer",
             "mixing", "mastering", "混音", "母帶", "分軌", "錄音室", "Tonmeister", "Apple Music", "Spotify",
@@ -182,21 +184,29 @@ object VocabularyPacks {
      * 字形跟聽寫變體走（[hintScript]）：繁中只把簡體寫的個人詞按詞轉繁體（字典裡存成簡體的詞會把 Whisper 帶去輸出簡體），
      * 已經是繁體的詞（周杰倫、奇岩站）不動；簡體變體把內建包的繁體詞轉簡體。
      */
-    @JvmStatic fun cloudHints(c: Context, script: HintScript = currentHintScript(c)): List<String> =
-        cloudHints(DictionaryStore.entries(c), all.filter { isEnabled(c, it) },
-                   enabledCatalogPacks(c).flatMap { it.seedTerms }, script,
-                   // OpenCC 詞表只在真的有簡體寫的個人詞時才載（同 Mac `MacCloudASR.taiwanTraditional`）
+    private fun priority(state: DictionarySync, context: SmartCleanup.CleanupContext, packs: List<String>) =
+        DictationPriority.terms(state, productNames, packs,
+            context.surroundingText, context.textAfterCursor, listOf(context.appName, context.hintText))
+
+    @JvmStatic fun cloudHints(c: Context, script: HintScript = currentHintScript(c),
+                              context: SmartCleanup.CleanupContext = SmartCleanup.CleanupContext()): List<String> {
+        val builtIns = all.filter { isEnabled(c, it) }
+        val seeds = enabledCatalogPacks(c).flatMap { it.seedTerms }
+        val state = DictionaryStore.syncState(c)
+        val preferred = priority(state, context, builtIns.flatMap { it.terms } + seeds)
+        return cloudHints(state.live, builtIns, seeds, script,
                    toTraditional = { ChineseFixers.configure(c); TraditionalFixer.fix(it) },
-                   toSimplified = { icuSimplified(it) })
+                   toSimplified = { icuSimplified(it) }, preferred = preferred)
+    }
 
     /** [cloudHints] 的純函式版本（JVM 測得到）：`builtIns`＝已開的內建包（照 [all] 的順序）。 */
     @JvmStatic fun cloudHints(dictionary: Map<String, String>, builtIns: List<Pack>, catalogSeeds: List<String>,
                               script: HintScript, toTraditional: (String) -> String,
-                              toSimplified: (String) -> String): List<String> {
+                              toSimplified: (String) -> String, preferred: List<String> = emptyList()): List<String> {
         val order = listOf("audio", "ai")
         val packTerms = builtIns.sortedBy { p -> order.indexOf(p.id).let { if (it < 0) order.size else it } }
             .flatMap { it.terms } + catalogSeeds
-        return AsrHints.hints(personalTerms(dictionary), productNames, packTerms, script, limit = 200,
+        return AsrHints.hints(preferred + personalTerms(dictionary), productNames, packTerms, script, limit = 200,
                               toTraditional = toTraditional, toSimplified = toSimplified)
     }
 
@@ -223,13 +233,15 @@ object VocabularyPacks {
         android.icu.text.Transliterator.getInstance("Hant-Hans").transliterate(text)
     }.getOrDefault(text)
 
-    @JvmStatic fun biasing(c: Context): ArrayList<String> {
+    @JvmStatic fun biasing(c: Context, context: SmartCleanup.CleanupContext = SmartCleanup.CleanupContext()): ArrayList<String> {
         val out = ArrayList<String>(200)
         val seen = HashSet<String>()
         // 個人字典優先（Kimi review round 1：原 dead loop 只送 DictionaryStore.biasing 的 values，
         // vocabulary-only 條目（output 空）的 source 詞不會進提示詞，與 iOS contextualHints 不一致）：
         // output 非空用 output（不送 source 錯誤拼字）、output 空送 source 本身；濾空、去重、上限 200。
-        for (term in personalTerms(DictionaryStore.entries(c))) {
+        val packs = all.filter { isEnabled(c, it) }.flatMap { it.terms } + enabledCatalogPacks(c).flatMap { it.seedTerms }
+        val state = DictionaryStore.syncState(c)
+        for (term in priority(state, context, packs) + personalTerms(state.live)) {
             if (term.isNotEmpty() && seen.add(term)) out.add(term)
             if (out.size >= 200) return out
         }
@@ -299,7 +311,7 @@ object VocabularyPacks {
 
     /**
      * 英文專名修正用的個人詞：同 [personalTerms]，照 key 的 Unicode code point 排（Mac `VocabularyPacks.personalTerms` 同一個順序）。
-     * 兩個詞折成同一個寫法（Dami Music／DAMI music）時修正器先到先得；Mac 的 Dictionary 沒有插入順序，
+     * 兩個詞折成同一個寫法（Domi Music／DOMI music）時修正器先到先得；Mac 的 Dictionary 沒有插入順序，
      * 兩邊都照 key 排才會結果固定、而且一致（W2-1 verifier，2026-10-22）。
      */
     @JvmStatic fun personalTermsInKeyOrder(dictionary: Map<String, String>): List<String> =
@@ -324,7 +336,7 @@ object VocabularyPacks {
         VocabularyCatalog.Pack(
             id = "__builtin_${builtIn.id}",
             name = builtIn.id,
-            summary = builtIn.summary,
+            summary = "",
             sourceName = "UTUVO Type", sourceURL = "",
             licenseName = "", licenseURL = "",
             attribution = "2026-09-20 整理", version = "builtin",

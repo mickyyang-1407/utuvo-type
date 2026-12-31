@@ -97,9 +97,11 @@ object CloudLlm {
     /** 同步送出（呼叫端自己放背景執行緒）；智慧整理也走這裡（不同端點、模型、逾時）。 */
     fun post(endpoint: String, apiKey: String, body: String, connectMs: Int, readMs: Int,
              deadlineNanos: Long? = null, cancellation: CleanupCancellation? = null,
+             canWrite: () -> Boolean = { true },
              log: (String) -> Unit = { android.util.Log.w("UTUVOCloudLlm", it) }): String {
         cancellation?.throwIfCancelled()
-        val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply { instanceFollowRedirects = false }
+        if (!canWrite()) throw CancellationException("text cancelled")
+        val conn = openCloudConnection(URL(endpoint)).apply { instanceFollowRedirects = false }
         cancellation?.attach(conn)
         var abort: ScheduledFuture<*>? = null
         try {
@@ -116,9 +118,19 @@ object CloudLlm {
             conn.doOutput = true
             conn.setRequestProperty("Content-Type", "application/json")
             conn.setRequestProperty("Authorization", "Bearer $apiKey")
-            conn.outputStream.use { it.write(body.toByteArray()) }
+            val bytes = body.toByteArray()
+            if (!canWrite()) throw CancellationException("text cancelled")
+            conn.outputStream.use { output ->
+                // 取得串流時可能仍在等連線。換欄位、撤回脈絡或改選服務後，不能再寫入原先的內容。
+                if (!canWrite() || Thread.currentThread().isInterrupted) throw CancellationException("text cancelled")
+                cancellation?.throwIfCancelled()
+                deadlineNanos?.let(::remainingMillis)
+                output.write(bytes)
+            }
             cancellation?.throwIfCancelled()
             deadlineNanos?.let { conn.readTimeout = minOf(readMs, remainingMillis(it)) }
+            // 部分連線先把要求暫存在記憶體，直到讀取回應才送出。
+            if (!canWrite() || Thread.currentThread().isInterrupted) throw CancellationException("text cancelled")
             val status = conn.responseCode
             if (status != 200) {
                 val retryAfter = if (status == 429) CleanupRetryAfter.milliseconds(conn.getHeaderField("Retry-After")) else null
@@ -130,6 +142,9 @@ object CloudLlm {
             val response = parse(conn.inputStream.use { it.bufferedReader().readText() })
             cancellation?.throwIfCancelled()
             return response
+        } catch (e: CancellationException) {
+            conn.disconnect()
+            throw e
         } catch (e: java.io.IOException) {
             conn.disconnect()   // 連線壞了才丟掉；正常結束不 disconnect，連線留在池裡給下一次（省 TLS 握手）
             throw e
@@ -147,7 +162,7 @@ object CloudLlm {
 
     /** 先連上（HEAD，回什麼都無所謂），讓之後的 post 直接重用這條連線。 */
     fun warm(endpoint: String) {
-        val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply { instanceFollowRedirects = false }
+        val conn = openCloudConnection(URL(endpoint)).apply { instanceFollowRedirects = false }
         conn.requestMethod = "HEAD"
         conn.connectTimeout = 5000; conn.readTimeout = 5000
         conn.responseCode

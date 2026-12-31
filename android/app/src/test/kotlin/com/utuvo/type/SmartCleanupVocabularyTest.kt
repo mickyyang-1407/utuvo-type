@@ -7,20 +7,20 @@ import org.junit.Test
 
 /**
  * asr-vocab-2 接線（2026-10-22，同 Mac AppModelVocabularyTests）：智慧整理回來的文字過了把關，再補套使用者的
- * 「英文專名＋個人字典」。bench：本機版已經修成「DAMI music」，模型讀原始逐字稿又寫回「Darmy Music」。
+ * 「英文專名＋個人字典」。bench：本機版已經修成「DOMI music」，模型讀原始逐字稿又寫回「Dormy Music」。
  */
 class SmartCleanupVocabularyTest {
-    private val dictionary = mapOf("DAMI music" to "")
+    private val dictionary = mapOf("DOMI music" to "")
     private fun packTerms(ids: List<String>) = VocabularyPacks.all.filter { it.id in ids }.flatMap { it.terms }.distinct()
     private fun terms(ids: List<String>, dict: Map<String, String> = dictionary) =
         VocabularyPacks.latinTermsForCleanedText(dict, packTerms(ids), emptyList())
 
-    private val heard = "我在 Darmy Music 用 Utuvo Type 寫歌詞。"
-    private val fixed = "我在 DAMI music 用 UTUVO Type 寫歌詞。"
+    private val heard = "我在 Dormy Music 用 Utuvo Type 寫歌詞。"
+    private val fixed = "我在 DOMI music 用 UTUVO Type 寫歌詞。"
 
     @Test
     fun acceptedCleanupGetsPersonalSpellingBack() {
-        val out = SmartCleanup.finishCleaned(heard, "我在 DAMI music 用 UTUVO Type 寫歌詞", relaxed = true,
+        val out = SmartCleanup.finishCleaned(heard, "我在 DOMI music 用 UTUVO Type 寫歌詞", relaxed = true,
             dictionary = dictionary, latinTerms = terms(listOf("ai", "tw")))
         assertEquals(fixed, out)
     }
@@ -49,7 +49,7 @@ class SmartCleanupVocabularyTest {
     @Test
     fun gateStillJudgesTheModelOutputBeforeVocabulary() {
         val wrong = runCatching {
-            SmartCleanup.finishCleaned("總共是12,500塊，Darmy Music", "總共是1,250塊，DAMI music", relaxed = true,
+            SmartCleanup.finishCleaned("總共是12,500塊，Dormy Music", "總共是1,250塊，DOMI music", relaxed = true,
                 dictionary = dictionary, latinTerms = terms(listOf("ai")))
         }
         assertTrue(wrong.exceptionOrNull() is SmartCleanup.Rejected)
@@ -57,8 +57,8 @@ class SmartCleanupVocabularyTest {
 
     @Test
     fun cleanedTextTermsKeepPersonalProductAndOnlyPhrases() {
-        val t = terms(listOf("ai", "tw", "audio"), mapOf("DAMI music" to "", "bad" to "Canonical Fixture"))
-        assertEquals(listOf("DAMI music", "Canonical Fixture", "UTUVO Type", "UTUVO"), t.take(4))
+        val t = terms(listOf("ai", "tw", "audio"), mapOf("DOMI music" to "", "bad" to "Canonical Fixture"))
+        assertEquals(listOf("DOMI music", "Canonical Fixture", "UTUVO Type", "UTUVO"), t.take(4))
         for (term in listOf("Claude Code", "Pro Tools", "Spatial Audio")) assertTrue(term, t.contains(term))
         for (term in listOf("Claude", "iPhone", "Typeless", "AIFC", "bad")) assertFalse(term, t.contains(term))
         assertEquals(listOf("UTUVO Type", "UTUVO"), VocabularyPacks.productNames)

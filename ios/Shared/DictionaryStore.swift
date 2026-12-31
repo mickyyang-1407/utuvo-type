@@ -35,6 +35,16 @@ struct DictionaryStore {
         update { $0.set(source, output, at: Date().timeIntervalSince1970) }
     }
 
+    /// A keyboard correction must not overwrite a user-defined mapping.
+    @discardableResult
+    func learnTerm(source: String, output: String) -> Bool {
+        var state = syncState
+        guard state.live[source] == nil else { return false }
+        state.set(source, output, at: Date().timeIntervalSince1970, origin: .auto)
+        write(state)
+        return true
+    }
+
     func removeTerm(source: String) {
         update { $0.remove(source, at: Date().timeIntervalSince1970) }
     }

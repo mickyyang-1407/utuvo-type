@@ -108,7 +108,7 @@ def scroll_to(desc, tries=8):
 
 
 def dictionary_ui():
-    """主 app 個人字典：新增詞彙、替換各加一筆 → 清單出現 → 刪掉（用不會跟 Micky 字典撞名的字）。"""
+    """主 app 個人字典：新增詞彙、替換各加一筆 → 清單出現 → 刪掉（用不會跟使用者字典撞名的字）。"""
     vocab, heard, out = "Zqvocab", "zqheard", "ZQOUT"
     scroll_to("dictionaryTerm")
     tap(desc="dictModeVocab")

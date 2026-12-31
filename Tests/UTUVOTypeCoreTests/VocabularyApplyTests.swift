@@ -49,19 +49,19 @@ final class VocabularyApplyTests: XCTestCase {
     /// 一個詞庫包的樣本：單字詞（Claude、iPhone、Typeless…）＋多字詞（Pro Tools、Uber Eats…）。
     private let packSample = ["Claude", "Gemini", "Typeless", "iPhone", "Zhipu", "SDK", "commit",
                               "Claude Code", "Pro Tools", "Uber Eats", "Spatial Audio"]
-    private let personal = ["DAMI music", "UTUVO Type", "UTUVO"]
+    private let personal = ["DOMI music", "UTUVO Type", "UTUVO"]
 
     func testCleanedTextTermsKeepPersonalAndOnlyMultiWordPackTerms() {
-        let terms = Normalizer.latinTermsForCleanedText(personal: personal + ["", "DAMI music"], packTerms: packSample)
-        XCTAssertEqual(terms, ["DAMI music", "UTUVO Type", "UTUVO", "Claude Code", "Pro Tools", "Uber Eats", "Spatial Audio"])
+        let terms = Normalizer.latinTermsForCleanedText(personal: personal + ["", "DOMI music"], packTerms: packSample)
+        XCTAssertEqual(terms, ["DOMI music", "UTUVO Type", "UTUVO", "Claude Code", "Pro Tools", "Uber Eats", "Spatial Audio"])
         XCTAssertEqual(Normalizer.latinTermsForCleanedText(personal: [], packTerms: []), [])
     }
 
     func testCleanedTextFixesNamesTheModelMisspelled() {
         let terms = Normalizer.latinTermsForCleanedText(personal: personal, packTerms: packSample)
-        let out = Normalizer.applyVocabulary("我在 Darmy Music 用 Utuvo Type 寫歌詞，要做 Special Audio 版本。",
+        let out = Normalizer.applyVocabulary("我在 Dormy Music 用 Utuvo Type 寫歌詞，要做 Special Audio 版本。",
                                              dictionary: [:], latinTerms: terms)
-        XCTAssertEqual(out, "我在 DAMI music 用 UTUVO Type 寫歌詞，要做 Spatial Audio 版本。")
+        XCTAssertEqual(out, "我在 DOMI music 用 UTUVO Type 寫歌詞，要做 Spatial Audio 版本。")
         XCTAssertEqual(Normalizer.applyVocabulary(out, dictionary: [:], latinTerms: terms), out, "再套一次不變")
     }
 
@@ -69,7 +69,7 @@ final class VocabularyApplyTests: XCTestCase {
     func testCleanedTextLeavesCorrectEnglishAndCorrectNamesByteIdentical() {
         let terms = Normalizer.latinTermsForCleanedText(personal: personal, packTerms: packSample)
         for text in ["I'm glad the cloud sync works.", "My phone is in the shop, these types of stock commits are fine.",
-                     "我在 DAMI music 用 UTUVO Type 打字，Claude 跟 Gemini 都試過。", "1. 匯出 AIFC\n2. 用 Pro Tools 混音"] {
+                     "我在 DOMI music 用 UTUVO Type 打字，Claude 跟 Gemini 都試過。", "1. 匯出 AIFC\n2. 用 Pro Tools 混音"] {
             XCTAssertEqual(Normalizer.applyVocabulary(text, dictionary: ["優土佛": "UTUVO"], latinTerms: terms), text)
         }
     }

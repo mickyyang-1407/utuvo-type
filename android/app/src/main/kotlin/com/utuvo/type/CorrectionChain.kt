@@ -1,7 +1,5 @@
 package com.utuvo.type
 
-import android.view.inputmethod.InputConnection
-
 /**
  * 連續講好幾段時的背景更正（同 iOS CorrectionSwap／CorrectionChain）：第 k 段的更正回來時，後面幾段已經貼上了。
  * 游標前面還是「第 k 段起到最後一段」的原文，才把這一串換成「第 k 段更正版＋後面各段」；對不上（使用者改過、游標移走）就不動。
@@ -54,16 +52,13 @@ class CorrectionChain {
     }
 
     /** 第 id 段的更正回來了：游標前還是原文就換掉，回傳有沒有換。 */
-    fun swap(ic: InputConnection, id: Long, corrected: String): Boolean {
+    internal fun swap(slot: FieldExit.Slot, id: Long, corrected: String): Boolean {
         val i = entries.indexOfFirst { it.id == id && !it.done }
         if (i < 0) return false
         val need = entries[i].inserted.length + laterText(entries.subList(i, entries.size)).length
-        val before = ic.getTextBeforeCursor(need, 0)?.toString().orEmpty()
+        val before = slot.before(need).orEmpty()
         val plan = plan(entries, id, corrected, before) ?: return false
-        ic.beginBatchEdit()
-        ic.deleteSurroundingText(plan.previous.length, 0)
-        ic.commitText(plan.current, 1)
-        ic.endBatchEdit()
+        if (!slot.replace(plan.previous.length, 0, plan.current, plan.previous)) return false
         applied(plan, corrected)
         return true
     }

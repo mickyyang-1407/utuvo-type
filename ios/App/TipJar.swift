@@ -1,7 +1,7 @@
 import StoreKit
 import SwiftUI
 
-/// 幫我加油（2026-09-26 Micky：「像 Buy Me a Coffee」；選 App 內購買小費——外部付款連結在美國以外會被 3.1.1 退件）。
+/// 幫我加油（2026-09-26 使用者：「像 Buy Me a Coffee」；選 App 內購買小費——外部付款連結在美國以外會被 3.1.1 退件）。
 /// 三個消耗型項目，**不解鎖任何功能**；買完只說謝謝。沒有伺服器，交易只在 StoreKit 裡完成。
 enum TipJar {
     static let productIDs = ["com.utuvo.type.ios.tip.coffee", "com.utuvo.type.ios.tip.lunch", "com.utuvo.type.ios.tip.boost"]
@@ -162,7 +162,7 @@ struct TipJarScreen: View {
                                 if model.purchasing == product.id { ProgressView() } else { Text(product.displayPrice) }
                             }
                             .buttonStyle(.borderedProminent)
-                            .tint(Aurora.orange)
+                            .tint(Aurora.royalBlue)
                             .disabled(model.purchasing != nil)
                             .accessibilityIdentifier("tip:\(product.id)")
                         }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- 測試用的「別的App」：在自己的程序裡跑，有好幾種輸入框。只在測試安裝檔裡。 -->
+        <activity android:name="com.utuvo.type.test.OtherAppActivity" android:exported="true"
+            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.utuvo.type.test.SecondChatActivity" android:exported="true"
+            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" android:windowSoftInputMode="stateHidden|adjustResize" />
+    </application>
+</manifest>

@@ -6,7 +6,7 @@ import Observation
 import UIKit
 #endif
 
-/// 打字手感（2026-09-20 Micky：「鍵盤輸入的手感不是很好，可不可以有 haptic」）。
+/// 打字手感（2026-09-20 使用者回報）。
 ///
 /// 原本有震，但三件事讓它「鬆」：
 /// 1. 震在**放開手指**時（`touchUpInside`），系統鍵盤是按下去就震；
@@ -88,7 +88,7 @@ public enum KeyFeedback {
 #endif
 }
 
-/// 介面震動（2026-10-07 Micky：「點光球會抖一下很棒，切換語言、設定頁切換任何東西也都要能抖一下，可以關掉或打開」）。
+/// 介面震動（2026-10-07 使用者回報）。
 /// 涵蓋光球開始／停止、鍵盤切語言與版面、App 裡每個開關與選項；打字按鍵另有「按鍵震動」強度，不受這個開關影響。
 public enum UIFeedback {
     public static let enabledKey = "utuvo.type.uiHaptics"
@@ -99,7 +99,7 @@ public enum UIFeedback {
         set { KeyFeedback.defaults.set(newValue, forKey: enabledKey) }
     }
 
-    /// 跟光球開始錄音同一種（medium），稍輕一點。10-07 第一版用 light 0.8，Micky 實機說「都沒有震動」。
+    /// 跟光球開始錄音同一種（medium），稍輕一點。10-07 第一版用 light 0.8，震感偏弱。
     public static let intensity: CGFloat = 0.85
 
 #if canImport(UIKit)

@@ -1,30 +1,30 @@
 import SwiftUI
 
-/// iOS 視覺：與 macOS 同一套品牌色（橘→琥珀金、薰衣草），走 iOS 26／27 的做法——
-/// 內容層是實心、安靜的卡片；Liquid Glass 只給控制層（tab bar、按鈕）；顏色與光交給光球。
+/// iOS 視覺：與 macOS 同一套品牌色（寶藍→天藍、薰衣草），走 iOS 26／27 的做法——
+/// 內容層是實心、安靜的卡片；Liquid Glass 只給控制層（tab bar、按鈕）；顏色與光交給花朵。
 enum Aurora {
-    static let orange = Color(red: 0.976, green: 0.451, blue: 0.086)   // 品牌橘 #F97316
-    static let amber = Color(red: 1.0, green: 0.72, blue: 0.29)         // 琥珀金
+    static let royalBlue = Color("AccentColor")
+    static let skyBlue = Color(red: 0.24, green: 0.66, blue: 1.0)
     static let violet = Color(red: 0.68, green: 0.60, blue: 0.95)       // 薰衣草（改寫）
     static let mint = Color(red: 0.42, green: 0.75, blue: 0.52)
 
-    /// 全域底：暖白／暖黑實色，加一道很淡的暖光（光球所在的上半部）。靜態、不模糊、不動畫。
+    /// 全域底：冰藍／深藍實色，加一道很淡的藍光（花朵所在的上半部）。靜態、不模糊、不動畫。
     struct Backdrop: View {
         @Environment(\.colorScheme) private var scheme
         var body: some View {
             let dark = scheme == .dark
             ZStack {
-                dark ? Color(red: 0.055, green: 0.050, blue: 0.047) : Color(red: 0.980, green: 0.972, blue: 0.960)
-                RadialGradient(colors: [Aurora.orange.opacity(dark ? 0.10 : 0.07), .clear],
+                dark ? Color(red: 0.033, green: 0.060, blue: 0.14) : Color(red: 0.946, green: 0.965, blue: 1)
+                RadialGradient(colors: [Aurora.royalBlue.opacity(dark ? 0.18 : 0.12), .clear],
                                center: UnitPoint(x: 0.5, y: 0.30), startRadius: 0, endRadius: 420)
             }
             .ignoresSafeArea()
         }
     }
 
-    /// 卡片底色：淡色＝白、深色＝暖炭（對齊 iOS grouped 儲存格，不透明、不描邊）。
+    /// 卡片底色：淡色＝白、深色＝海軍藍（對齊 iOS grouped 儲存格，不透明、不描邊）。
     static func cardFill(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(red: 0.118, green: 0.110, blue: 0.104) : .white
+        scheme == .dark ? Color(red: 0.08, green: 0.12, blue: 0.22) : .white
     }
 }
 
@@ -74,16 +74,38 @@ extension View {
 struct ReadableContentWidth: ViewModifier {
     var maxWidth: CGFloat
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var width: CGFloat = 0
+    @State private var metrics = Metrics()
+
+    private struct Metrics: Equatable {
+        var width: CGFloat = 0
+        var leadingSafeArea: CGFloat = 0
+        var trailingSafeArea: CGFloat = 0
+    }
 
     func body(content: Content) -> some View {
-        // 量的是外框寬度；邊距＝多出來的一半。iPhone（compact）或多出來不夠寬時傳 nil＝系統預設邊距
-        //（傳 0 會把 iPhone 設定頁的卡片邊距整個吃掉、貼齊螢幕邊——11-12 回歸比對抓到）。
-        let extra = (width - maxWidth) / 2
-        let margin: CGFloat? = sizeClass == .regular && extra >= 24 ? extra : nil
+        // 量的是含安全區的總寬度與左右安全區（Duo 內螢幕橫放時右側時鐘與分頁列屬系統安全區，
+        // 不能只算總寬度再左右平分，否則 contentMargins 會覆蓋右側安全區導致最上方的卡片右緣被切平）。
+        let safeWidth = max(0, metrics.width - metrics.leadingSafeArea - metrics.trailingSafeArea)
+        let extra = (safeWidth - maxWidth) / 2
+        let active = sizeClass == .regular && extra >= 24
+        let leadingMargin: CGFloat? = active ? metrics.leadingSafeArea + extra : nil
+        let trailingMargin: CGFloat? = active ? metrics.trailingSafeArea + extra : nil
         content
-            .contentMargins(.horizontal, margin, for: .scrollContent)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .contentMargins(.leading, leadingMargin, for: .scrollContent)
+            .contentMargins(.trailing, trailingMargin, for: .scrollContent)
+            .background {
+                Color.clear
+                    .ignoresSafeArea()
+                    .onGeometryChange(for: Metrics.self) { proxy in
+                        Metrics(
+                            width: proxy.size.width,
+                            leadingSafeArea: proxy.safeAreaInsets.leading,
+                            trailingSafeArea: proxy.safeAreaInsets.trailing
+                        )
+                    } action: { newValue in
+                        metrics = newValue
+                    }
+            }
     }
 }
 
@@ -98,34 +120,55 @@ struct AuroraCard: ViewModifier {
     }
 }
 
-/// 光球（SwiftUI 包裝）：主 app 的聽寫主角與鍵盤工作階段畫面共用 `OrbView`。
-struct LiveOrb: UIViewRepresentable {
-    var phase: OrbView.Phase
-    var editPalette = false
-    /// 球體佔框的比例，其餘是光暈。
-    var sphereFraction: CGFloat = 0.6
-    /// 目前麥克風音量（dBFS），沒在錄回 nil。
-    var level: () -> Float? = { nil }
+/// 主畫面與開麥克風頁直接使用鍵盤的花瓣。只有正在聽的畫面才讀取音量。
+struct LiveBloom: View {
+    var listening: Bool
+    var editing = false
+    var level: () -> Float?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var energy: Float = 0
 
-    func makeUIView(context: Context) -> OrbView {
-        let view = OrbView()
-        #if DEBUG
-        // 截圖／錄影：`-utuvo.type.ios.orbDemo YES` 用合成的講話音量（模擬器沒有麥克風）。
-        view.debugSyntheticVoice = UserDefaults.standard.bool(forKey: "utuvo.type.ios.orbDemo")
-        #endif
-        return view
+    var body: some View {
+        let active = listening && scenePhase == .active
+        Petals(energy: active ? energy : 0, editing: editing, reduceMotion: reduceMotion)
+            .accessibilityHidden(true)
+            .task(id: active) {
+                energy = 0
+                guard active else { return }
+                var normalizer = VoiceLevel.Normalizer()
+                let dt: Float = 1 / 30
+                #if DEBUG
+                let demo = UserDefaults.standard.bool(forKey: "utuvo.type.ios.orbDemo")
+                let start = CACurrentMediaTime()
+                #endif
+                while !Task.isCancelled {
+                    var target = level().map { normalizer.energy(dbfs: $0, dt: dt) } ?? 0
+                    #if DEBUG
+                    if demo { target = OrbView.syntheticEnergy(CACurrentMediaTime() - start) }
+                    #endif
+                    let next = VoiceLevel.bloomEnergy(energy, toward: target, dt: dt)
+                    energy = next < 0.002 ? 0 : next
+                    try? await Task.sleep(for: .milliseconds(33))
+                }
+            }
     }
 
-    func updateUIView(_ view: OrbView, context: Context) {
-        view.sphereFraction = sphereFraction
-        view.levelProvider = level
-        view.editPalette = editPalette
-        view.phase = phase
+    private struct Petals: UIViewRepresentable {
+        let energy: Float
+        let editing: Bool
+        let reduceMotion: Bool
+
+        func makeUIView(context: Context) -> VoiceBloomView { VoiceBloomView() }
+        func updateUIView(_ view: VoiceBloomView, context: Context) {
+            view.isEditingSelection = editing
+            view.display(energy: energy, reduceMotion: reduceMotion)
+        }
     }
 }
 
-/// 按下光球：稍微縮、放開彈回（系統 spring），不疊任何亮面。
-struct OrbPressStyle: ButtonStyle {
+/// 按下花朵：稍微縮、放開彈回（系統 spring），不疊任何亮面。
+struct BloomPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.94 : 1)

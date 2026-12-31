@@ -1,6 +1,6 @@
 import Foundation
 
-/// 詞庫包（2026-09-20 Micky：「像百度、搜狗那樣有專門字典可以加」；實測 Gemini→Jamin、ChatGPT→Chit GPT、
+/// 詞庫包（2026-09-20 使用者：「像百度、搜狗那樣有專門字典可以加」；實測 Gemini→Jamin、ChatGPT→Chit GPT、
 /// Claude Code→cloudcoate、Perplexity→rprecity）。開著的詞庫三個用途：
 /// 1. 交給辨識器當提示詞（一開始就比較容易聽對）；
 /// 2. 交給智慧整理當「這位使用者常用的專有名詞」（大模型把 Jeman 改成 Gemini）；
@@ -220,9 +220,11 @@ enum VocabularyPacks {
     /// 給英文專名修正（LatinNameFixer）的比對目標：
     /// 個人字典的寫法、鍵盤讀到的聯絡人／文字替換、內建三包、catalog 各包 seedTerms。
     /// **不**載入 catalog 包的 terms（避免幾萬詞灌進 fuzzy 比對，CONTRACT-V2 §RUNTIME）。
-    static func latinTermsForFixer(dictionary: [String: String] = DictionaryStore.shared.dictionary) -> [String] {
+    /// 修完的字接著要送雲端（翻譯、改寫）時用`.cloud`：不然聽到的字會先被改成聯絡人的寫法再送出去。
+    static func latinTermsForFixer(dictionary: [String: String] = DictionaryStore.shared.dictionary,
+                                   for audience: VocabularyAudience = .thisDevice) -> [String] {
         var seen = Set<String>()
-        let lexicon = LearnedVocabulary.defaults.stringArray(forKey: LearnedVocabulary.lexiconKey) ?? []
+        let lexicon = LearnedVocabulary.lexicon(for: audience)
         let catalogSeeds = VocabularySelector.latinSeedTerms(enabled: enabledCatalogPacks())
         return (personalTerms(dictionary: dictionary) + enabledTerms + lexicon + catalogSeeds)
             .filter { $0.contains(where: { $0.isASCII && $0.isLetter }) }
@@ -242,7 +244,8 @@ enum VocabularyPacks {
         return builtIns.flatMap(\.terms) + enabledCatalogPacks().flatMap(\.seedTerms)
     }
 
-    static func contextualHints(dictionary: [String: String] = DictionaryStore.shared.dictionary) -> [String] {
+    static func contextualHints(dictionary: [String: String] = DictionaryStore.shared.dictionary,
+                                for audience: VocabularyAudience = .thisDevice) -> [String] {
         var seen = Set<String>()
         var out: [String] = []
         // 個人字典：output 非空用 output，output 空用 source。
@@ -258,7 +261,7 @@ enum VocabularyPacks {
                 if out.count >= 200 { return out }
             }
         }
-        for t in LearnedVocabulary.lexicon where seen.insert(t).inserted {
+        for t in LearnedVocabulary.lexicon(for: audience) where seen.insert(t).inserted {
             out.append(t)
             if out.count >= 200 { return out }
         }

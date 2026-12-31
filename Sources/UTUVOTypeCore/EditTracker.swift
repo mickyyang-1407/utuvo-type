@@ -34,7 +34,7 @@ public enum EditTracker: Sendable {
     /// 算改動比例時分母至少這麼多字（2026-10-22 delivery-learning-v1）：聊天訊息常常只有十幾個字，
     /// 改一個專名（Utuvo→UTUVO）就超過三成，以前短訊息永遠學不到。
     public static let minRatioDenominator = 24
-    /// 英文修正最多涵蓋幾個詞（Dummy Music→DAMI music 是兩個）；更多就是改句子。
+    /// 英文修正最多涵蓋幾個詞（Dummy Music→DOMI music 是兩個）；更多就是改句子。
     public static let maxLatinTokens = 3
 
     /// - Parameters:
@@ -97,7 +97,7 @@ public enum EditTracker: Sendable {
             let isPunctuationOrSpace: (Character) -> Bool = { $0.isPunctuation || $0.isWhitespace }
             guard !(from.allSatisfy(isPunctuationOrSpace) && to.allSatisfy(isPunctuationOrSpace)) else { continue }
             if (from + to).contains(where: isLatin) {
-                // 英文：以「整個詞」重新比對（2026-10-22 delivery-learning-v2）。字元層級會把 Music 的 M 對到 DAMI 的 M，
+                // 英文：以「整個詞」重新比對（2026-10-22 delivery-learning-v2）。字元層級會把 Music 的 M 對到 DOMI 的 M，
                 // 拼出「Dummy M→DAM」這種碎片；改用詞層級的差異，涵蓋這組替換的那幾個詞整段當成一組修正。
                 let aRange = aStart[first] ..< aStart[first] + from.count
                 let bRange = bStart[first] ..< bStart[first] + to.count
@@ -154,7 +154,7 @@ public enum EditTracker: Sendable {
     }
 
     /// 學字典用的改動字數：相鄰的刪除＋新增是同一組替換，算 max(刪, 增) 一次（Utuvo→UTUVO 算 4 不是 8）；
-    /// 落在同一個英文詞組裡的幾段改動也算同一組（Dummy Music→DAMI music 字元比對會切成兩段）。
+    /// 落在同一個英文詞組裡的幾段改動也算同一組（Dummy Music→DOMI music 字元比對會切成兩段）。
     /// `changedCount`（EditWatcher 找段落用）維持原本的算法，不受影響。
     public static func replacementChangedCount(inserted: String, current: String) -> Int {
         let a = Array(inserted), b = Array(current)

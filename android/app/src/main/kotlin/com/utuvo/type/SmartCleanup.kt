@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import com.utuvo.type.core.CjkReadingLookup
 import com.utuvo.type.core.CleanupFidelity
+import com.utuvo.type.core.Normalizer
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.SocketTimeoutException
@@ -26,7 +27,7 @@ private val cjkReadings = CjkReadingLookup { character ->
 }
 
 /**
- * 智慧整理（選配，使用者自備 key；同 iOS SmartCleanup，2026-09-19 Micky 決定：Gemini 主推、Groq 備選）。
+ * 智慧整理（選配，使用者自備 key；同 iOS SmartCleanup，2026-09-19 使用者 決定：Gemini 主推、Groq 備選）。
  *
  * 預設優先使用裝置端語音辨識；使用者可另外要求 Android 系統語音服務走雲端。整理服務只收到逐字稿，
  * 並僅在明確開啟欄位脈絡後收到受限的 App 名稱與欄位文字；原始音訊不轉送給整理服務。
@@ -122,12 +123,16 @@ object SmartCleanup {
     private fun prefs(c: Context) = c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
 
     fun cloudRecognitionPreferred(c: Context) = prefs(c).getBoolean(CLOUD_RECOGNITION, false)
-    fun setCloudRecognitionPreferred(c: Context, on: Boolean) = prefs(c).edit().putBoolean(CLOUD_RECOGNITION, on).apply()
+    fun setCloudRecognitionPreferred(c: Context, on: Boolean) {
+        if (cloudRecognitionPreferred(c) != on) CloudConsent.change { prefs(c).edit().putBoolean(CLOUD_RECOGNITION, on).apply() }
+    }
     /** 自動條列（同 iOS／Mac CleanupPromptRules）：講步驟／重點的長段落整理成 1. 2. 3.；預設開。 */
     fun autoList(c: Context) = prefs(c).getBoolean(AUTO_LIST, true)
     fun setAutoList(c: Context, on: Boolean) = prefs(c).edit().putBoolean(AUTO_LIST, on).apply()
     fun includeAppContext(c: Context) = prefs(c).getBoolean(INCLUDE_APP_CONTEXT, false)
-    fun setIncludeAppContext(c: Context, on: Boolean) = prefs(c).edit().putBoolean(INCLUDE_APP_CONTEXT, on).apply()
+    fun setIncludeAppContext(c: Context, on: Boolean) {
+        if (includeAppContext(c) != on) CloudConsent.change { prefs(c).edit().putBoolean(INCLUDE_APP_CONTEXT, on).apply() }
+    }
     internal fun requestContext(c: Context, context: CleanupContext) =
         if (includeAppContext(c)) context else CleanupContext(variant = context.variant)
 
@@ -220,10 +225,19 @@ object SmartCleanup {
         .firstOrNull { it.packageName == packageName }?.styleHint.orEmpty()
 
     fun enabled(c: Context) = prefs(c).getBoolean("enabled", false)
-    fun setEnabled(c: Context, on: Boolean) = prefs(c).edit().putBoolean("enabled", on).apply()
+    fun setEnabled(c: Context, on: Boolean) {
+        if (enabled(c) != on) CloudConsent.change {
+            prefs(c).edit().putBoolean("enabled", on).remove("noKeyNoticeShown").apply()
+        }
+    }
 
     fun provider(c: Context): Provider = provider(prefs(c), c)
-    fun setProvider(c: Context, p: Provider) = prefs(c).edit().putString("provider", p.id).apply()
+    fun setProvider(c: Context, p: Provider) {
+        if (provider(c) != p) CloudConsent.change {
+            SecretStore.forgetTranslationChoice(c)
+            prefs(c).edit().putString("provider", p.id).apply()
+        }
+    }
 
     private fun provider(p: android.content.SharedPreferences, c: Context): Provider {
         p.getString("provider", null)?.let { stored ->
@@ -245,6 +259,9 @@ object SmartCleanup {
         if (value.isBlank()) return ""
         return if (runCatching { validateCustomEndpoint(value) }.isSuccess) value.trim() else { discard(); "" }
     }
+    private const val CUSTOM_REVISION = "customRevision"
+    internal fun customRevision(c: Context) = prefs(c).getLong(CUSTOM_REVISION, 0)
+
     fun customModel(c: Context) = prefs(c).getString("customModel", "").orEmpty().trim()
     /** Credentials belong in headers, never in a persisted URL. */
     fun validateCustomEndpoint(raw: String) {
@@ -262,7 +279,13 @@ object SmartCleanup {
     }
 
     fun setCustom(c: Context, endpoint: String, model: String) = setCustom(endpoint, model) { validated, name ->
-        prefs(c).edit().putString("customEndpoint", validated).putString("customModel", name).apply()
+        val changed = customEndpoint(c) != validated
+        if (changed || customModel(c) != name) CloudConsent.change {
+            // 網址與版本號在同一份設定一次更新。前一個網址的憑證即使還在磁碟也不適用。
+            val edit = prefs(c).edit().putString("customEndpoint", validated).putString("customModel", name)
+            if (changed) edit.putLong(CUSTOM_REVISION, customRevision(c) + 1)
+            edit.apply()
+        }
     }
 
     internal fun setCustom(endpoint: String, model: String, persist: (String, String) -> Unit) {
@@ -278,6 +301,57 @@ object SmartCleanup {
     fun model(c: Context, p: Provider) = if (p == Provider.CUSTOM) customModel(c) else p.model
 
     fun key(c: Context, p: Provider): String? = SecretStore.apiKey(c, p.secretField)
+
+    /** 備援與主要服務共用同一份設定，排隊後、重送前都要依當下選擇判斷。 */
+    internal fun permits(c: Context, target: Provider): Boolean =
+        AssistantRoutes.permits(provider(c), fallbackProvider(c), target)
+
+    /** 有沒有存過任何一把能用的金鑰。只看金鑰，動過開關或點過別家服務不算設定雲端。 */
+    internal fun anyKeySaved(c: Context): Boolean = Provider.entries.any { !key(c, it).isNullOrBlank() }
+
+    /** 畫面提示用的短名稱，不帶「推薦」這類附註。 */
+    internal fun shortName(c: Context, p: Provider): String = when (p) {
+        Provider.GEMINI -> "Gemini"
+        Provider.GROQ -> "Groq"
+        Provider.OPENAI -> "OpenAI"
+        Provider.CLAUDE -> "Claude"
+        Provider.DASHSCOPE -> c.getString(R.string.smart_provider_dashscope).substringBefore(" (")
+        Provider.CUSTOM -> c.getString(R.string.smart_provider_custom).substringBefore("（").substringBefore(" (")
+    }
+
+    internal fun missingKeyHint(c: Context): String? {
+        if (fallbackProvider(c) != "off" || !key(c, provider(c)).isNullOrBlank()) return null
+        return noRouteHint(c)
+    }
+
+    /** 沒有一家能用時說清楚缺什麼：自訂服務哪一格沒填，或選定服務沒有金鑰。 */
+    internal fun noRouteHint(c: Context): String = customIncompleteHint(c)
+        ?: c.getString(R.string.hint_missing_provider_key, shortName(c, provider(c)))
+
+    /** 選了自訂服務、存了金鑰，但端點網址或模型名稱沒填：說清楚是哪一格。都填了、或不是這種情況回null。 */
+    internal fun customIncompleteHint(c: Context): String? {
+        val chosen = provider(c)
+        if (chosen != Provider.CUSTOM || key(c, chosen).isNullOrBlank()) return null
+        val noEndpoint = endpoint(c, chosen).isBlank()
+        val noModel = model(c, chosen).isBlank()
+        val text = when {
+            noEndpoint && noModel -> R.string.assistant_custom_incomplete
+            noEndpoint -> R.string.assistant_custom_no_endpoint
+            noModel -> R.string.assistant_custom_no_model
+            else -> return null
+        }
+        return c.getString(text, shortName(c, chosen))
+    }
+
+    /**
+     * 開著智慧整理卻一把金鑰都沒有：第一次沒整理時講一聲，之後不再講，重新打開開關才算新的一次。
+     * 手機上的模型已經下載、還在準備時不講，那不是缺金鑰。
+     */
+    internal fun takeNoKeyNotice(c: Context): Boolean {
+        if (!enabled(c) || anyKeySaved(c) || OnDeviceModel.isReady(c) || prefs(c).getBoolean("noKeyNoticeShown", false)) return false
+        prefs(c).edit().putBoolean("noKeyNoticeShown", true).apply()
+        return true
+    }
 
     /** 開著、而且目前選的服務有 key，或手機上的模型已下載（沒 key 時改在手機上整理）。 */
     fun isEnabled(c: Context) = enabled(c) && (hasCloudKey(c) || onDeviceUsable(c))
@@ -309,8 +383,8 @@ object SmartCleanup {
         - 改數字、日期、金額、時間的值。
 
         範例：
-        逐字稿：嗯，我覺得那個，就是，這個 low end 還可以再收一點。
-        整理：我覺得這個 low end 還可以再收一點。
+        逐字稿：嗯，我覺得那個，就是，這個 blue line 還可以再長一點。
+        整理：我覺得這個 blue line 還可以再長一點。
         逐字稿：今天要做三件事，第一，更新 Pro Tools，第二，匯出 stems，第三，寫交付說明。
         整理：今天要做三件事：
         1. 更新 Pro Tools
@@ -320,7 +394,7 @@ object SmartCleanup {
         只輸出整理後文字，不加說明、引號或 Markdown code fence。
     """.trimIndent()
 
-    // 整理風格（2026-11-14 Micky：「開支線改寬鬆＋濃縮，或是Kodan的版本留一個」→ iOS 先做，「把 Android 也改成精簡」）。
+    // 整理風格（2026-11-14 使用者：「開支線改寬鬆＋濃縮，或是Kodan的版本留一個」→ iOS 先做，「把 Android 也改成精簡」）。
     enum class Style(val id: String) {
         /** 像 Typeless：濃縮、重組、條列、修錯字；雲端一律寬鬆把關（數字、人名、人稱、對比句照樣擋）。 */
         CONCISE("concise"),
@@ -375,8 +449,8 @@ object SmartCleanup {
         - 加入原文沒有的事實、意見或結論；把問句改成答案；翻譯成別的語言；寫成生硬公文腔。
 
         範例：
-        逐字稿：你能不能幫我確認一下那個檔案是不是最新版
-        整理：你能不能幫我確認一下檔案是不是最新版？
+        逐字稿：你能不能幫忙查查那個書單是不是最新的
+        整理：你能不能幫忙查查書單是不是最新的？
         逐字稿：嗯，等一下我想一下喔，就是明天那個簡報，我覺得那個封面太擠了，就是資訊太多有點太擠，看能不能稍微簡化一點
         整理：明天的簡報封面資訊太多、有點太擠，看能不能簡化一點。
         逐字稿：原本約週二晚上七點開會，喔不對，改週四晚上八點好了，然後舊的行事曆邀請先不要取消
@@ -462,17 +536,19 @@ object SmartCleanup {
     // ── 改寫／翻譯的通用 completion（對應 iOS `SmartCleanup.completionRoute`／`complete`）──
 
     /**
-     * 「說出要怎麼改」「放開就翻譯」走哪一家：目前選的服務有 key 就用它，
-     * 否則依序找任何一把已存的 key（Groq → Gemini → 百鍊 → 自訂）。都沒有回 null（那就完全不連雲端）。
-     * 端點與模型也必須齊（自訂服務只貼了一半就不算）。
+     * 「說出要怎麼改」「放開就翻譯」「問問題」走哪一家：只用使用者選的那家。它沒有 key 就回 null（完全不連雲端），
+     * 不會拿別家存著的 key 來用（同 iOS）。端點與模型也必須齊（自訂服務只貼了一半就不算）。
      */
     fun completionRoute(c: Context): Pair<Provider, String>? {
         val app = c.applicationContext
-        return AssistantRoutes.pick(provider(app),
-            key = { p -> SecretStore.apiKey(app, p.secretField) },
+        val selected = provider(app)
+        return AssistantRoutes.pick(selected,
+            key = { p -> key(app, p) },
             endpoint = { p -> endpoint(app, p) },
             model = { p -> model(app, p) })
     }
+
+    fun saysNothing(reply: String): Boolean = com.utuvo.type.core.VoiceModes.saysNothing(reply)
 
     /** 傳輸可替換（測試用假網路）。回 choices[0].message.content。 */
     typealias CompletionTransport = (endpoint: String, apiKey: String, body: String, connectMs: Int, readMs: Int) -> String
@@ -484,13 +560,16 @@ object SmartCleanup {
      * 去掉 extraBody 用最基本的主體重送一次（與 iOS `catch Failure.http(400) where !extraBody.isEmpty` 同一件事）。
      */
     fun complete(endpoint: String, model: String, provider: Provider, apiKey: String, system: String, user: String,
-                 timeoutMs: Long, transport: CompletionTransport = { ep, key, body, cMs, rMs ->
-                     CloudLlm.post(ep, key, body, cMs, rMs)
-                 }): String {
+                 timeoutMs: Long, allowed: () -> Boolean = { true },
+                 transport: CompletionTransport? = null): String {
         if (apiKey.isBlank() || endpoint.isBlank() || model.isBlank()) throw NotConfigured()
         val extra = provider.extra()
-        fun send(extraBody: JSONObject): String = transport(endpoint, apiKey,
-            completionBody(model, system, user, extraBody), 5000, timeoutMs.toInt())
+        fun send(extraBody: JSONObject): String {
+            val body = completionBody(model, system, user, extraBody)
+            if (!allowed()) throw CancellationException("cancelled before sending")   // 排隊時、重送前按了✕：不送
+            return transport?.invoke(endpoint, apiKey, body, 5000, timeoutMs.toInt())
+                ?: CloudLlm.post(endpoint, apiKey, body, 5000, timeoutMs.toInt(), canWrite = allowed)
+        }
         val content = try {
             send(extra)
         } catch (e: CloudLlm.HttpError) {
@@ -498,22 +577,39 @@ object SmartCleanup {
             send(JSONObject())
         }
         val out = content.trim()
-        if (out.isEmpty()) throw EmptyOutput()
+        if (saysNothing(out)) throw EmptyOutput()
         return out
     }
 
-    fun complete(c: Context, system: String, user: String, timeoutMs: Long = 20000L): String {
+    fun complete(c: Context, system: String, user: String, timeoutMs: Long = 20000L, allowed: () -> Boolean = { true }): String {
         val app = c.applicationContext
+        val consent = CloudConsent.capture()
         val (p, key) = completionRoute(app) ?: throw NotConfigured()
-        return complete(SmartCleanup.endpoint(app, p), SmartCleanup.model(app, p), p, key, system, user, timeoutMs)
+        val destination = endpoint(app, p)
+        return complete(destination, model(app, p), p, key, system, user, timeoutMs, allowed = {
+            consent.valid && allowed() && completionRoute(app) == (p to key) && endpoint(app, p) == destination && consent.valid
+        })
     }
 
-    /** 背景執行緒送出，回主執行緒（鍵盤與非同步工作共用）。 */
-    fun completeAsync(c: Context, system: String, user: String, timeoutMs: Long = 20000L,
-                      done: (Result<String>) -> Unit) {
+    /** 背景執行緒送出，回主執行緒（鍵盤與非同步工作共用）。[allowed]：真的要送出前那一刻才問，這一次可能已經取消。 */
+    fun completeAsync(c: Context, system: String, user: String, timeoutMs: Long = 20000L, allowed: () -> Boolean = { true },
+                      transport: CompletionTransport? = null, translation: Boolean = false, done: (Result<String>) -> Unit) {
         val app = c.applicationContext
+        // 排隊前固定目的地。換了服務、自訂網址或金鑰，都不能把先前的文字改送給新收件人。
+        val consent = CloudConsent.capture()
+        fun selected() = if (translation) Translation.cloudRoute(app) else completionRoute(app)
+        val route = selected()
+        val destination = route?.let { endpoint(app, it.first) }
+        val modelName = route?.let { model(app, it.first) }
         completionWorkers.execute {
-            val r = runCatching { complete(app, system, user, timeoutMs) }
+            val r = runCatching {
+                val (p, key) = route ?: throw NotConfigured()
+                complete(destination.orEmpty(), modelName.orEmpty(), p, key, system, user, timeoutMs, allowed = {
+                    consent.valid && allowed() && selected() == route && endpoint(app, p) == destination &&
+                        model(app, p) == modelName && consent.valid
+                }, transport = transport)
+            }
+            // 已送出請求的結果照實回報。鍵盤與翻譯會再核對錄音當時的授權與選取，才決定是否交付。
             mainHandler.post { done(r) }
         }
     }
@@ -536,70 +632,78 @@ object SmartCleanup {
     }
     private val mainHandler: Handler get() = main
 
-    /** 設定頁「測試」與 clean 共用；整個準備、請求與相容性重送共用同一個 deadline。 */
+    /** 設定頁只用當下選定的服務和範例文字，不載入個人詞條、不改設定、不走備援。 */
+    internal fun run(c: Context, sample: String, p: Provider, url: String, name: String, credential: String,
+                     context: CleanupContext, allowed: () -> Boolean): String {
+        val style = style(c)
+        val prompt = system(emptyList(), context = context, style = style, autoList = autoList(c))
+        val reply = complete(url, name, p, credential, prompt, transcriptMessage(sample), 8000, allowed)
+        return finish(c, reply, sample, context.variant, relaxedFor(style, p))
+    }
+
+    /** 整理、請求與相容性重送共用同一個deadline及送出前檢查。 */
     fun run(c: Context, text: String, provider: Provider, apiKey: String, timeoutMs: Long,
             context: CleanupContext = CleanupContext(), deadlineNanos: Long? = null,
-            validationSource: String = text, cancellation: CleanupCancellation? = null): String {
+            validationSource: String = text, cancellation: CleanupCancellation? = null, allowBackup: Boolean = true,
+            transport: CompletionTransport? = null, allowed: () -> Boolean = { true }): String {
         val deadline = deadlineNanos ?: System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs.coerceAtLeast(1))
         fun checkDeadline() {
+            if (!allowed()) throw CancellationException("cleanup cancelled")
             cancellation?.throwIfCancelled()
             if (System.nanoTime() >= deadline) throw SocketTimeoutException("cleanup deadline exceeded")
         }
         checkDeadline()
-        val endpoint = endpoint(c, provider)
-        val model = model(c, provider)
-        if (apiKey.isEmpty() || endpoint.isEmpty() || model.isEmpty()) throw NotConfigured()
+        val terms = VocabularyPacks.termsForCleanup(c, text)
         val style = style(c)
         val activePreset = preset(c)
-        val system = system(
-            VocabularyPacks.termsForCleanup(c, text),
-            requestContext(c, context),
-            autoList = autoList(c),
-            style = style,
-            presetInstruction = activePreset.instruction
-        )
         val relaxed = relaxedFor(style, provider) || activePreset.instruction.isNotEmpty()
-        checkDeadline()
-        fun send(extra: JSONObject): String {
-            val remainingMs = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime()).coerceAtLeast(0)
-            if (remainingMs <= 0) throw SocketTimeoutException("cleanup deadline exceeded")
-            return CloudLlm.post(endpoint, apiKey, body(model, system, text, extra),
-                connectMs = minOf(3000L, remainingMs).toInt(), readMs = remainingMs.toInt(),
-                deadlineNanos = deadline, cancellation = cancellation)
-        }
-        fun sendWithCompatRetry(extra: JSONObject): String {
+        val noFields = CleanupContext(variant = context.variant)
+
+        fun sendTo(target: Provider, key: String): String {
+            val endpoint = endpoint(c, target)
+            val model = model(c, target)
+            if (key.isEmpty() || endpoint.isEmpty() || model.isEmpty()) throw NotConfigured()
+            val primary = target == provider
+            fun send(extra: JSONObject): String {
+                checkDeadline()
+                // 備援只帶逐字稿、詞條與一般整理偏好。每次重試都重新檢查授權、重組提示。
+                val fields = if (primary && SmartCleanup.provider(c) == provider) requestContext(c, context)
+                    else noFields
+                val prompt = system(terms, fields, autoList = autoList(c), style = style,
+                    presetInstruction = activePreset.instruction)
+                val request = body(model, prompt, text, extra)
+                fun canWrite(): Boolean {
+                    if (!allowed()) return false
+                    if (fields != noFields && (!includeAppContext(c) || SmartCleanup.provider(c) != provider)) return false
+                    if (!primary && (SmartCleanup.provider(c) != provider || backupProvider(c, provider) != target ||
+                            SmartCleanup.key(c, target) != key)) return false
+                    return cancellation == null || (enabled(c) && SmartCleanup.provider(c) == provider &&
+                        SmartCleanup.key(c, provider) == apiKey && SmartCleanup.endpoint(c, target) == endpoint)
+                }
+                if (!canWrite()) throw CancellationException("cleanup disabled")
+                checkDeadline()
+                val remainingMs = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
+                if (remainingMs <= 0) throw SocketTimeoutException("cleanup deadline exceeded")
+                val connectMs = minOf(3000L, remainingMs).toInt()
+                return transport?.invoke(endpoint, key, request, connectMs, remainingMs.toInt())
+                    ?: CloudLlm.post(endpoint, key, request, connectMs, remainingMs.toInt(), deadline, cancellation, ::canWrite)
+            }
+            val extra = target.extra()
             return try {
                 send(extra)
             } catch (e: CloudLlm.HttpError) {
-                // Only compatibility retry: an unsupported low-thinking option gets one try within the same deadline.
                 if (e.code != 400 || extra.length() == 0) throw e
                 send(JSONObject())
             }
         }
+
         val content = try {
-            sendWithCompatRetry(provider.extra())
+            sendTo(provider, apiKey)
         } catch (e: Exception) {
-            val backup = if (shouldFailoverError(e)) backupProvider(c, provider) else null
-            if (backup == null) throw e
-            val remainingMs = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime()).coerceAtLeast(0)
-            if (remainingMs < 1200L) throw e
-            val backupEndpoint = endpoint(c, backup)
-            val backupModel = model(c, backup)
-            val backupKey = SecretStore.apiKey(c, backup.secretField).orEmpty()
-            if (backupKey.isEmpty() || backupEndpoint.isEmpty() || backupModel.isEmpty()) throw e
-            val backupExtra = backup.extra()
-            try {
-                CloudLlm.post(backupEndpoint, backupKey, body(backupModel, system, text, backupExtra),
-                    connectMs = minOf(3000L, remainingMs).toInt(), readMs = remainingMs.toInt(),
-                    deadlineNanos = deadline, cancellation = cancellation)
-            } catch (err: CloudLlm.HttpError) {
-                if (err.code != 400 || backupExtra.length() == 0) throw err
-                val retryMs = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime()).coerceAtLeast(0)
-                if (retryMs <= 0) throw err
-                CloudLlm.post(backupEndpoint, backupKey, body(backupModel, system, text, JSONObject()),
-                    connectMs = minOf(3000L, retryMs).toInt(), readMs = retryMs.toInt(),
-                    deadlineNanos = deadline, cancellation = cancellation)
-            }
+            if (!allowBackup || !shouldFailoverError(e)) throw e
+            val backup = backupProvider(c, provider) ?: throw e
+            if (TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime()) < 1200L) throw e
+            sendTo(backup, key(c, backup) ?: throw e)
         }
         checkDeadline()
         return finish(c, content, validationSource, context.variant, relaxed = relaxed)
@@ -612,7 +716,9 @@ object SmartCleanup {
 
     fun setFallbackProvider(c: Context, value: String) {
         val normalized = value.trim().lowercase().ifEmpty { "off" }
-        prefs(c).edit().putString("fallbackProvider", normalized).apply()
+        if (fallbackProvider(c) != normalized) CloudConsent.change {
+            prefs(c).edit().putString("fallbackProvider", normalized).apply()
+        }
     }
 
     internal fun shouldFailoverError(error: Throwable): Boolean = when (error) {
@@ -628,7 +734,7 @@ object SmartCleanup {
     ): Provider? {
         val normalized = setting.trim().lowercase()
         if (normalized.isEmpty() || normalized == "off") return null
-        val order = listOf(Provider.CLAUDE, Provider.OPENAI, Provider.GEMINI, Provider.GROQ, Provider.DASHSCOPE)
+        val order = listOf(Provider.GEMINI, Provider.CLAUDE, Provider.OPENAI, Provider.GROQ, Provider.DASHSCOPE)
         return if (normalized == "auto") {
             order.firstOrNull { it != primary && hasKey(it) }
         } else {
@@ -663,7 +769,7 @@ object SmartCleanup {
 
     /**
      * 同上，過了把關之後再補套使用者的「英文專名＋個人字典」（asr-vocab-2，2026-10-22；同 Mac `AppModel.applyingVocabulary`）：
-     * 模型讀的是原始逐字稿，本機版已經修成「DAMI music」的地方，模型會寫回「Darmy Music」。
+     * 模型讀的是原始逐字稿，本機版已經修成「DOMI music」的地方，模型會寫回「Dormy Music」。
      * 只跑 core `Normalizer.applyVocabulary` 那兩關、冪等：寫對的一個字都不動，整理好的格式也不動。
      */
     internal fun finishCleaned(fixed: String, validationSource: String, relaxed: Boolean,
@@ -687,7 +793,22 @@ object SmartCleanup {
             maxOutputTokens = (text.length * 8 / 5 + 48).coerceAtMost(600))
         cancellation?.throwIfCancelled()
         if (System.nanoTime() >= deadline) throw SocketTimeoutException("cleanup deadline exceeded")
-        return finish(c, content, validationSource, context.variant)
+        return try {
+            finish(c, content, validationSource, context.variant)
+        } catch (rejected: Rejected) {
+            // 小模型有時會留下已被更正的日期。捨棄整份錯誤輸出，只用原文裡能對齊的改口。
+            val corrected = localCorrection(text) ?: throw rejected
+            cancellation?.throwIfCancelled()
+            if (System.nanoTime() >= deadline) throw SocketTimeoutException("cleanup deadline exceeded")
+            finish(c, corrected, validationSource, context.variant)
+        }
+    }
+
+    /** 只在模型未通過把關時使用。沒有明確改口時，不把去重或原文當作整理成功。 */
+    internal fun localCorrection(text: String): String? {
+        val spoken = Normalizer.collapseRepeats(text)
+        val corrected = Normalizer.applySelfCorrection(spoken)
+        return corrected.takeIf { it != spoken && accepts(text, it) }
     }
 
     // Warm-up must never occupy a cleanup worker: a slow HEAD used to queue the real POST behind it.
@@ -697,7 +818,8 @@ object SmartCleanup {
     private val main: Handler by lazy { Handler(Looper.getMainLooper()) }
 
     /** 開始錄音時先連上服務（DNS＋TCP＋TLS 在講話的幾秒內做完），講完送出時重用這條連線。沒開＝不做。 */
-    fun warmUp(c: Context) {
+    fun warmUp(c: Context, allowed: () -> Boolean = { true }) {
+        val consent = CloudConsent.capture()
         // 沒 key 的手機上整理還沒好：下載完但還沒驗證（App 在驗證前被收掉）→ 補驗；驗過但還沒準備 → 開始準備。
         if (enabled(c) && !hasCloudKey(c) && !OnDeviceLlm.prepared(c)) {
             if (OnDeviceModel.isReady(c)) OnDeviceLlm.warm(c) else OnDeviceModel.state(c)
@@ -706,7 +828,9 @@ object SmartCleanup {
         if (!isEnabled(c)) return
         if (usesOnDevice(c)) { OnDeviceLlm.warm(c); return }
         val endpoint = endpoint(c, provider(c)).ifEmpty { return }
-        workQueues.warmup { runCatching { CloudLlm.warm(endpoint) } }
+        workQueues.warmup {
+            if (consent.valid && allowed() && consent.valid) runCatching { CloudLlm.warm(endpoint) }
+        }
     }
 
     internal fun listForDelivery(text: String, enabled: Boolean, autoList: Boolean): String =
@@ -714,9 +838,12 @@ object SmartCleanup {
 
     /** 背景整理；回 null＝不替換（沒設定、失敗、逾時、沒通過把關）。done 在主執行緒。 */
     fun clean(c: Context, text: String, done: (String?) -> Unit, context: CleanupContext = CleanupContext(),
-              validationSource: String = text): CleanupCancellation {
+              validationSource: String = text, allowBackup: Boolean = true,
+              allowed: () -> Boolean = { true }): CleanupCancellation {
+        val consent = CloudConsent.capture()
+        fun permitted() = consent.valid && allowed() && consent.valid
         val cancellation = CleanupCancellation()
-        if (!isEnabled(c)) { done(null); return cancellation }
+        if (!permitted() || !isEnabled(c)) { done(null); return cancellation }
         val app = c.applicationContext
         val p = provider(app)
         val onDevice = usesOnDevice(app)
@@ -740,10 +867,11 @@ object SmartCleanup {
         try {
             val future = workQueues.cleanup {
                 val r = runCatching {
-                    if (cancellation.isCancelled) throw CancellationException("cleanup cancelled")
+                    if (cancellation.isCancelled || !permitted()) throw CancellationException("cleanup cancelled")
                     // 兩條路徑吃同一個 deadline 上限與同一個 cancellation；只是上限長短不同。
                     if (onDevice) runOnDevice(app, text, timeoutMs, context, deadlineNanos, validationSource, cancellation)
-                    else run(app, text, p, key(app, p).orEmpty(), timeoutMs, context, deadlineNanos, validationSource, cancellation)
+                    else run(app, text, p, key(app, p).orEmpty(), timeoutMs, context, deadlineNanos,
+                        validationSource, cancellation, allowBackup, allowed = ::permitted)
                 }
                 val ms = System.currentTimeMillis() - start
                 val outcome = r.fold({ if (System.nanoTime() >= deadlineNanos) "timeout" else "ok" }, {
@@ -759,7 +887,7 @@ object SmartCleanup {
                 val out = r.getOrNull()?.takeIf { System.nanoTime() < deadlineNanos }
                 if (finished.compareAndSet(false, true)) {
                     watchdog.cancel(false)
-                    main.post { done(if (cancellation.isCancelled) null else out) }
+                    main.post { done(if (cancellation.isCancelled || !permitted()) null else out) }
                 }
                 // Diagnostic persistence cannot hold up the already-ready correction.
                 SmartLog.record(app, outcome, start, ms, if (onDevice) ON_DEVICE_ID else p.id, text, r.getOrNull())

@@ -47,7 +47,7 @@ class CleanupFastPathTest {
 
     @Test
     fun arabicDigitsNeedFormatting() {
-        assertFalse(CleanupFastPath.alreadyFinal("金額是 12 塊。"))
+        assertFalse(CleanupFastPath.alreadyFinal("票價是 12 塊。"))
     }
 
     @Test

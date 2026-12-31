@@ -4,16 +4,16 @@ import XCTest
 /// W2-1 verifier（2026-10-22）：智慧整理通過把關後補套「英文專名＋個人字典」（`Normalizer.applyVocabulary`），
 /// 不能把整理寫對的文字改壞，也要冪等。四類：
 /// 1. 開頭是數字的個人詞會疊字（3Coins→33Coins→333Coins、7-Eleven→7-7-Eleven、password→1Password）；
-/// 2. 個人單字詞把正確的英文拉走（cloud→iCloud、codec／codecs→Codex、Daisy→Daiso、Mickey→Micky、Martin→Morten、
+/// 2. 個人單字詞把正確的英文拉走（cloud→iCloud、codec／codecs→Codex、Daisy→Daiso、Mickey→Micki、Martin→Mertin、
 ///    perplexing→Perplexity、Tone Master→Tonmeister、glad／called→Claude），模糊比對還搶在字典的明確規則前面；
 /// 3. 開 audio 包時 protocols→Pro Tools；
 /// 4. 一般名詞的小寫與複數被改成包內寫法（vibe coding→Vibe Coding、true peak、spatial audio、UTUVO Types→UTUVO Type）。
 /// Kotlin 鏡像：android/core/.../LatinCleanupRewriteTest.kt；整份語料另由 GoldenExportTests 的 vocabulary-apply.json 逐字對。
 final class LatinCleanupRewriteTests: XCTestCase {
-    /// 字典：verifier 用的真實字典形狀（identity 條目、詞彙模式空輸出、開頭是數字的詞），只放拉丁字母條目。
+    /// 字典：verifier 用的字典結構（identity 條目、詞彙模式空輸出、開頭是數字的詞），只放拉丁字母條目。
     static let dictionary: [String: String] = [
-        "iCloud": "iCloud", "Codex": "", "Daiso": "", "Perplexity": "", "Tonmeister": "", "Claude": "", "Micky": "",
-        "Morten": "", "Eva": "", "Mix Bites": "", "DAMI music": "", "UTUVO Type": "", "3Coins": "3Coins",
+        "iCloud": "iCloud", "Codex": "", "Daiso": "", "Perplexity": "", "Tonmeister": "", "Claude": "", "Micki": "",
+        "Mertin": "", "Ava": "", "Mix Notes": "", "DOMI music": "", "UTUVO Type": "", "3Coins": "3Coins",
         "1Password": "", "7-Eleven": "",
     ]
 
@@ -44,7 +44,7 @@ final class LatinCleanupRewriteTests: XCTestCase {
     static let ruleSentences = ["我在用 Jemini 跟 cloud", "我們的 cloud storage 滿了。", "The cloud version is better.",
                                 "1. 用優土佛 Type 匯出\n2. 更新 Protus"]
     static let ruleDictionary: [String: String] = [
-        "Claude": "", "Micky": "", "Morten": "", "DAMI music": "", "UTUVO Type": "", "Tonmeister": "", "Eva": "",
+        "Claude": "", "Micki": "", "Mertin": "", "DOMI music": "", "UTUVO Type": "", "Tonmeister": "", "Ava": "",
         "cloud": "Claude", "Jemini": "Gemini 2.5", "優土佛": "UTUVO",
     ]
 
@@ -58,7 +58,7 @@ final class LatinCleanupRewriteTests: XCTestCase {
 
     /// 整理寫對的句子：補套前後、套兩次都要一字不差（verifier 語料，去掉 icloud→iCloud 那句大小寫修正）。
     static let correctCleanedText = [
-        "我在 DAMI music 用 UTUVO Type 寫歌詞。",
+        "我在 DOMI music 用 UTUVO Type 寫歌詞。",
         "這首歌要交 Dolby Atmos 的 ADM BWF，還有 stereo 的 AIFF。",
         "明天把 stems 匯出成 AIFF，再丟到 Pro Tools 裡混。",
         "這個 protocol 跟舊版不相容，要重新 apply。",
@@ -72,7 +72,7 @@ final class LatinCleanupRewriteTests: XCTestCase {
         "這版的 true peak 要控制在 -1 dBTP，LUFS 是 -14。",
         "我們先用 Claude Code 寫，再用 Claude 審。",
         "Tonmeister 這個職位在德國很常見。",
-        "我是 Tonmeister，也是 DAMI music 的音樂總監。",
+        "請把 Tonmeister 這個詞加到 DOMI music 的簡介。",
         "用 Spatial Audio 聽聽看 binaural 的版本。",
         "這個 spatial audio 混音有點太寬。",
         "Apple Music 的 Atmos 版本已經上架。",
@@ -84,9 +84,9 @@ final class LatinCleanupRewriteTests: XCTestCase {
         "Google Gemini 跟 ChatGPT 比起來哪個好？",
         "請 commit 之後 push 到 GitHub。",
         "Mickey Mouse 的配樂是誰做的？",
-        "Micky 老師下週要上課。",
-        "我今天跟 Eva 開會，討論 Mix Bites 的腳本。",
-        "Morten 的 renderer 跟 Dolby 的不一樣。",
+        "Micki 老師下週要上課。",
+        "我今天跟 Ava 開會，討論 Mix Notes 的腳本。",
+        "Mertin 正在讀 Dolby 的 renderer 手冊。",
         "這個 logic 有問題，要重寫。",
         "Please send me the stems by Friday.",
         "The protocol says we should apply the patch before the commit.",
@@ -121,22 +121,22 @@ final class LatinCleanupRewriteTests: XCTestCase {
         "我們的 cloud storage 滿了。",
         "這是 UTUVO Type 的 types 設定。",
         "UTUVO Types 這個名字不好。",
-        "Mix Bites 第三集要錄了。",
-        "mix bites 是一個系列。",
-        "他是 Eva 的同事 Evan。",
-        "Martin 跟 Morten 是兩個人。",
+        "Mix Notes 第三集要錄了。",
+        "mix notes 是一個系列。",
+        "他是 Ava 的同事 Avan。",
+        "Martin 跟 Mertin 是兩個人。",
     ]
 
     /// 整理寫錯、要修回使用者寫法的（segbench pn01／pn02／pn05＋verifier 那兩句）。
     static let misspelledCleanedText: [(String, String)] = [
-        ("這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 Darmy Music 的教室去示範。",
-         "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 DAMI music 的教室去示範。"),
-        ("我最近在研究 ToneMaster 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。",
-         "我最近在研究 Tonmeister 的認證課程，北藝大的那門課用的是 Apple 的 Spatial Audio 工具。"),
-        ("Type 那個 app 在 Mac 上叫做 Utuvo Type，在手機上面也叫做 Utuvo Type，被搞混了。",
-         "Type 那個 app 在 Mac 上叫做 UTUVO Type，在手機上面也叫做 UTUVO Type，被搞混了。"),
-        ("DAMI Music 的 logo 要改。", "DAMI music 的 logo 要改。"),
-        ("我在 Darmy Music 用 Utuvo Type 寫歌詞。", "我在 DAMI music 用 UTUVO Type 寫歌詞。"),
+        ("展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 Dormy Music 的展場去播放。",
+         "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 DOMI music 的展場去播放。"),
+        ("圖書館收藏了 ToneMaster 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。",
+         "圖書館收藏了 Tonmeister 的入門教材，週末的講座用的是 Apple 的 Spatial Audio 工具。"),
+        ("展示用的 app 在筆電上標為 Utuvo Type，在平板上面也叫做 Utuvo Type，容易弄混。",
+         "展示用的 app 在筆電上標為 UTUVO Type，在平板上面也叫做 UTUVO Type，容易弄混。"),
+        ("DOMI Music 的 logo 要改。", "DOMI music 的 logo 要改。"),
+        ("我在 Dormy Music 用 Utuvo Type 寫歌詞。", "我在 DOMI music 用 UTUVO Type 寫歌詞。"),
         ("更新 Protus 之後再匯出 stems。", "更新 Pro Tools 之後再匯出 stems。"),
     ]
 
@@ -185,14 +185,14 @@ final class LatinCleanupRewriteTests: XCTestCase {
         let cases = ["請把檔案上傳到 cloud，我等一下用 phone 看。", "I'm glad the cloud sync works.", "這個 codec 不支援 Atmos。",
                      "AAC 跟 ALAC 這兩種 codecs 都可以。", "我女兒的同學叫 Daisy。", "我覺得這個問題很 perplexing。",
                      "Fender 的 Tone Master 是一台吉他音箱。", "I'm glad it works.", "Our product is called UTUVO Type.",
-                     "Mickey Mouse 的配樂是誰做的？", "Martin 跟 Morten 是兩個人。"]
+                     "Mickey Mouse 的配樂是誰做的？", "Martin 跟 Mertin 是兩個人。"]
         for text in cases { XCTAssertEqual(apply(text), text) }
-        // 合成字典有 Claude／Micky／Morten 個人詞（verifier synth）也一樣。
-        let synth = ["Claude": "", "Micky": "", "Morten": "", "DAMI music": "", "UTUVO Type": "", "Tonmeister": ""]
+        // 合成字典有 Claude／Micki／Mertin 個人詞（verifier synth）也一樣。
+        let synth = ["Claude": "", "Micki": "", "Mertin": "", "DOMI music": "", "UTUVO Type": "", "Tonmeister": ""]
         let terms = Normalizer.latinTermsForCleanedText(personal: synth.keys.sorted() + BuiltInVocabulary.productNames,
                                                         packTerms: BuiltInVocabulary.enabledTerms(["ai", "tw"]))
         for text in ["I'm glad it works.", "Our product is called UTUVO Type.", "Mickey Mouse 的配樂是誰做的？",
-                     "Martin 跟 Morten 是兩個人。", "Fender 的 Tone Master 是一台吉他音箱。"] {
+                     "Martin 跟 Mertin 是兩個人。", "Fender 的 Tone Master 是一台吉他音箱。"] {
             XCTAssertEqual(Normalizer.applyVocabulary(text, dictionary: synth, latinTerms: terms), text)
         }
     }
@@ -216,17 +216,17 @@ final class LatinCleanupRewriteTests: XCTestCase {
         XCTAssertTrue(speech.normalize("我在用 Jemini 跟 cloud").cleaned.contains("Gemini 2.5 跟 Claude"),
                       speech.normalize("我在用 Jemini 跟 cloud").cleaned)
         // 只有詞彙（輸出空字串）、或輸出等於自己的條目不算規則：照常修。
-        let vocabOnly = Normalizer.applyVocabulary("我在 Darmy Music", dictionary: ["Darmy Music": ""],
-                                                   latinTerms: ["DAMI music"])
-        XCTAssertEqual(vocabOnly, "我在 DAMI music")
+        let vocabOnly = Normalizer.applyVocabulary("我在 Dormy Music", dictionary: ["Dormy Music": ""],
+                                                   latinTerms: ["DOMI music"])
+        XCTAssertEqual(vocabOnly, "我在 DOMI music")
         XCTAssertEqual(Normalizer.dictionaryRuleKeys(["Jemini": "Gemini 2.5", "Atmos": "", "iCloud": "iCloud"]), ["Jemini"])
     }
 
     // MARK: - 3. 多字的包內詞不拉走常用字
 
-    /// 兩個常用英文字的片語整串對得上詞（game／team／same／today／dumb music→DAMI music、live coding→Vibe Coding）：
+    /// 兩個常用英文字的片語整串對得上詞（game／team／same／today／dumb music→DOMI music、live coding→Vibe Coding）：
     /// 修之前第一次貼上跟智慧整理後補套都會換（整串骨架或加權距離對得上）。字數一樣時要一個字對一個字對得上才換；
-    /// Cloud coat→Claude Code、Special Audio→Spatial Audio、Darmy Music→DAMI music 照修。
+    /// Cloud coat→Claude Code、Special Audio→Spatial Audio、Dormy Music→DOMI music 照修。
     func testCommonTwoWordPhrasesAreNotPulledToTerms() {
         for text in ["我喜歡 game music。", "這是 team music。", "same music 也可以。", "today music 排行。", "dumb music",
                      "live coding 很好玩。", "selective Type 的設定", "claims Bites", "請輸入 access code", "這個 is code 嗎",
@@ -238,7 +238,7 @@ final class LatinCleanupRewriteTests: XCTestCase {
         XCTAssertEqual(LatinNameFixer.fix("我是 Tone Master", terms: Self.speechTerms), "我是 Tonmeister", "字數不同、同首字母的照修")
         XCTAssertEqual(LatinNameFixer.fix("這首要做 Special Audio 版本", terms: Self.speechTerms), "這首要做 Spatial Audio 版本")
         XCTAssertEqual(apply("這首要做 Special Audio 版本"), "這首要做 Spatial Audio 版本")
-        XCTAssertEqual(apply("我在 Darmy Music 上課"), "我在 DAMI music 上課")
+        XCTAssertEqual(apply("我在 Dormy Music 上課"), "我在 DOMI music 上課")
     }
 
     func testProtocolsIsNotPulledToProTools() {
@@ -250,15 +250,15 @@ final class LatinCleanupRewriteTests: XCTestCase {
 
     func testLowercaseCommonNounsAndPluralsAreKept() {
         for text in ["他是 vibe coding 的愛好者。", "這版的 true peak 要控制在 -1 dBTP", "這個 spatial audio 混音有點太寬。",
-                     "UTUVO Types 這個名字不好。", "mix bites 是一個系列。"] {
+                     "UTUVO Types 這個名字不好。", "mix notes 是一個系列。"] {
             XCTAssertEqual(apply(text), text)
         }
         // 複數在第一次貼上也不改回單數。
         XCTAssertEqual(LatinNameFixer.fix("UTUVO Types 這個名字不好", terms: Self.speechTerms), "UTUVO Types 這個名字不好")
         XCTAssertEqual(LatinNameFixer.fix("這些 GPTs 都很好用", terms: ["GPT"]), "這些 GPTs 都很好用")
-        // 寫法本身特別的字照修（整理寫成 Utuvo、Dami 的）。
+        // 寫法本身特別的字照修（整理寫成 Utuvo、Domi 的）。
         XCTAssertEqual(apply("用 utuvo type 打字"), "用 UTUVO Type 打字")
-        XCTAssertEqual(apply("在 Dami Music 上課"), "在 DAMI music 上課")
+        XCTAssertEqual(apply("在 Domi Music 上課"), "在 DOMI music 上課")
     }
 
     // MARK: - 字典順序（Swift 那邊 Dictionary 的順序每次都不一樣）

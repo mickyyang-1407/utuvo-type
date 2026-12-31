@@ -16,8 +16,8 @@ class SmartCleanupLogTest {
 
     @Test
     fun newUsersGetTheRecommendedProvider() {
-        assertEquals(SmartCleanup.Provider.GROQ, SmartProviders.recommended)
-        assertEquals(SmartCleanup.Provider.GROQ, SmartProviders.resolve(null, hasGeminiKey = false))
+        assertEquals(SmartCleanup.Provider.GEMINI, SmartProviders.recommended)
+        assertEquals(SmartCleanup.Provider.GEMINI, SmartProviders.resolve(null, hasGeminiKey = false))
     }
 
     @Test
@@ -28,7 +28,7 @@ class SmartCleanupLogTest {
     @Test
     fun reinstalledWithBothKeysPrefersRecommended() {
         assertEquals(
-            SmartCleanup.Provider.GROQ,
+            SmartCleanup.Provider.GEMINI,
             SmartProviders.resolve(null, hasGeminiKey = true, hasGroqKey = true)
         )
     }
@@ -43,7 +43,7 @@ class SmartCleanupLogTest {
     @Test
     fun unknownStoredValueFallsBackToTheMigration() {
         assertEquals(SmartCleanup.Provider.GEMINI, SmartProviders.resolve("retired", hasGeminiKey = true))
-        assertEquals(SmartCleanup.Provider.GROQ, SmartProviders.resolve(null, hasGeminiKey = false))
+        assertEquals(SmartCleanup.Provider.GEMINI, SmartProviders.resolve(null, hasGeminiKey = false))
     }
 
     // MARK: - 彙總

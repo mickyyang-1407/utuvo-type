@@ -585,10 +585,24 @@ final class AppPreferences: ObservableObject {
         }
     }
 
-    /// 備援服務（"auto"／"off"／provider rawValue）：預設 "auto"，只存一把 key 時不動作，有兩把以上 key 時自動備援。
+    /// 備援服務（"off"／"auto"／provider rawValue）：預設 "off"，主服務失敗時不主動送往另一家。
+    /// 只有使用者在設定頁明確選擇後才會改為自動或指定備援服務。
     @Published var cleanupFallbackProvider: String {
         didSet {
             defaults.set(cleanupFallbackProvider, forKey: Keys.cleanupFallbackProvider)
+            defaults.set(true, forKey: Keys.cleanupFallbackExplicitlySet)
+            if cleanupFallbackPromptPending {
+                cleanupFallbackPromptPending = false
+            }
+            defaults.synchronize()
+        }
+    }
+
+    /// 從舊版（<= 0.1.21）升級且從未動過備援設定的人：預設改成關，並在第一次雲端失敗時於失敗訊息後提示一次（可點擊開設定）。
+    @Published var cleanupFallbackPromptPending: Bool {
+        didSet {
+            defaults.set(cleanupFallbackPromptPending, forKey: Keys.cleanupFallbackPromptPending)
+            defaults.synchronize()
         }
     }
 
@@ -682,6 +696,14 @@ final class AppPreferences: ObservableObject {
         let defaults = isolation?.userDefaults ?? defaults
         self.defaults = defaults
         self.isolation = isolation
+        let historyFile = (isolation?.applicationSupportDirectory ?? Self.liveApplicationSupportDirectory)
+            .appendingPathComponent(Self.historyFileName)
+        let hasPriorDefaults = defaults.dictionaryRepresentation().keys.contains { key in
+            key.hasPrefix("utuvo.type.") && key != IsolatedContext.isolationMarkerKey
+        }
+        let hasPriorHistory = FileManager.default.fileExists(atPath: historyFile.path)
+        let isUpgradedInstall = hasPriorDefaults || hasPriorHistory
+        let fallbackState = Self.resolveInitialFallbackState(defaults: defaults, isUpgradedInstall: isUpgradedInstall)
         self.backend = AppBackend(rawValue: defaults.string(forKey: Keys.backend) ?? "local") ?? .local
         self.mode = FormatterMode(rawValue: defaults.string(forKey: Keys.mode) ?? "fast") ?? .fast
         self.pushToTalkEnabled = defaults.object(forKey: Keys.pushToTalkEnabled) as? Bool ?? false
@@ -733,7 +755,7 @@ final class AppPreferences: ObservableObject {
         ) ?? .off
         self.appendTrailingSpace = defaults.object(forKey: Keys.appendTrailingSpace) as? Bool ?? false
         self.cloudASREnabled = defaults.object(forKey: Keys.cloudASREnabled) as? Bool ?? false
-        self.cloudASRProvider = MacCloudASR.Provider(rawValue: defaults.string(forKey: Keys.cloudASRProvider) ?? "") ?? .groq
+        self.cloudASRProvider = MacCloudASR.Provider(rawValue: defaults.string(forKey: Keys.cloudASRProvider) ?? "") ?? .geminiTranscribe
         self.cloudOnePassCleanup = defaults.object(forKey: Keys.cloudOnePassCleanup) as? Bool ?? false
         self.dismissedMicSuggestionUID = defaults.string(forKey: Keys.dismissedMicSuggestionUID) ?? ""
         // 2026-09-24 實機（家庭測試者）：講長句時停下來想下一句，0.9 秒靜音就被切斷。預設改關（對齊 Typeless：再按一次才結束）；
@@ -808,7 +830,8 @@ final class AppPreferences: ObservableObject {
         self.cleanupEnabled = defaults.object(forKey: Keys.cleanupEnabled) as? Bool ?? false
         self.cleanupAutoList = defaults.object(forKey: Keys.cleanupAutoList) as? Bool ?? true
         self.cleanupStyle = defaults.string(forKey: Keys.cleanupStyle).flatMap(CleanupStyle.init(rawValue:)) ?? .concise
-        self.cleanupFallbackProvider = defaults.string(forKey: Keys.cleanupFallbackProvider) ?? "auto"
+        self.cleanupFallbackProvider = fallbackState.provider
+        self.cleanupFallbackPromptPending = fallbackState.promptPending
         self.activeCleanupPresetID = defaults.string(forKey: Keys.activeCleanupPresetID) ?? "default"
         self.customCleanupPresets = Self.decode([CleanupPreset].self, from: defaults.string(forKey: Keys.customCleanupPresetsJSON))
         self.cleanupProvider = SmartCleanupProvider(
@@ -828,8 +851,6 @@ final class AppPreferences: ObservableObject {
         self.translateSelectionShortcut = defaults.string(forKey: Keys.translateSelectionShortcut) ?? "⌃⌥T"
         self.deepMinCharacters = defaults.object(forKey: Keys.deepMinCharacters) as? Int ?? 400
         self.deepMinAudioSeconds = defaults.object(forKey: Keys.deepMinAudioSeconds) as? Int ?? 90
-        let historyFile = (isolation?.applicationSupportDirectory ?? Self.liveApplicationSupportDirectory)
-            .appendingPathComponent(Self.historyFileName)
         self.historyRecords = HistoryStorage.load(fileURL: historyFile, defaults: defaults, legacyKey: Keys.historyJSON)
         self.appPresets = Self.decode([AppPreset].self, from: defaults.string(forKey: Keys.appPresetsJSON))
         trimHistoryIfNeeded()
@@ -1248,6 +1269,146 @@ final class AppPreferences: ObservableObject {
         HistoryStorage.save(historyRecords, to: historyFileURL)
     }
 
+    private static let validFallbackValues: Set<String> = Set(
+        ["off", "auto"] + SmartCleanupProvider.allCases.filter { $0 != .custom }.map(\.rawValue)
+    )
+    private static let officialBailianHosts: Set<String> = ["dashscope.aliyuncs.com", "token-plan.cn-beijing.maas.aliyuncs.com"]
+
+    static func backupSettingsHint(zh: Bool) -> String {
+        zh ? "要不要在失敗時改用另一家，可以到設定的雲端分頁打開"
+           : "Want to use another provider on failure? Open Settings → Cloud to turn it on"
+    }
+
+    private static func resolveInitialFallbackState(defaults: UserDefaults, isUpgradedInstall: Bool) -> (provider: String, promptPending: Bool) {
+        let rawStored = defaults.string(forKey: Keys.cleanupFallbackProvider)
+        let storedValid = rawStored.flatMap { validFallbackValues.contains($0) ? $0 : nil }
+        if defaults.bool(forKey: Keys.cleanupFallbackUpgradeHandled) {
+            if defaults.bool(forKey: Keys.cleanupFallbackExplicitlySet) {
+                return (storedValid ?? "off", defaults.bool(forKey: Keys.cleanupFallbackPromptPending))
+            }
+            if let storedValid, storedValid != "off" { defaults.set("off", forKey: Keys.cleanupFallbackProvider) }
+            // 不把讀到的舊值寫回去，另一份App可能剛用掉提示。
+            if defaults.object(forKey: Keys.cleanupFallbackPromptPending) == nil {
+                defaults.set(isUpgradedInstall, forKey: Keys.cleanupFallbackPromptPending)
+            }
+            return ("off", defaults.bool(forKey: Keys.cleanupFallbackPromptPending))
+        }
+        defaults.set(true, forKey: Keys.cleanupFallbackUpgradeHandled)
+        if let storedValid {
+            defaults.set(true, forKey: Keys.cleanupFallbackExplicitlySet)
+            defaults.set(false, forKey: Keys.cleanupFallbackPromptPending)
+            return (storedValid, false)
+        }
+        defaults.set("off", forKey: Keys.cleanupFallbackProvider)
+        defaults.set(isUpgradedInstall, forKey: Keys.cleanupFallbackPromptPending)
+        return ("off", isUpgradedInstall)
+    }
+
+    static func resolvedDiskFallbackSetting(from defaults: UserDefaults) -> String {
+        defaults.synchronize()
+        guard let raw = defaults.string(forKey: Keys.cleanupFallbackProvider),
+              validFallbackValues.contains(raw), raw != "off",
+              !defaults.bool(forKey: Keys.cleanupFallbackUpgradeHandled) || defaults.bool(forKey: Keys.cleanupFallbackExplicitlySet) else {
+            return "off"
+        }
+        return raw
+    }
+
+    func latestDiskFallbackSetting() -> String { Self.resolvedDiskFallbackSetting(from: defaults) }
+
+    func hasDiskFallbackPromptPending() -> Bool {
+        defaults.synchronize()
+        return defaults.bool(forKey: Keys.cleanupFallbackPromptPending) && latestDiskFallbackSetting() == "off"
+    }
+
+    func consumeDiskFallbackPromptIfEligible() -> Bool {
+        // 兩份App可能同時失敗。只有取得排他鎖的一份可重讀並清除旗標，另一份不等鎖。
+        // 保留空的鎖檔，避免刪掉後另一份App鎖到不同檔案。關閉描述元即釋放鎖。
+        let directory = applicationSupportDirectory
+        do { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
+        catch { return false }
+        let path = directory.appendingPathComponent(".fallback-prompt.lock").path
+        let fd = Darwin.open(path, O_CREAT | O_WRONLY | O_EXLOCK | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW, 0o600)
+        guard fd >= 0 else { return false }
+        defer { Darwin.close(fd) }
+        guard hasDiskFallbackPromptPending() else { return false }
+        cleanupFallbackPromptPending = false
+        return defaults.synchronize()
+    }
+
+    private func endpointHost(for endpoint: String) -> String? {
+        let host = URL(string: endpoint.trimmingCharacters(in: .whitespacesAndNewlines))?.host?
+            .trimmingCharacters(in: CharacterSet(charactersIn: "[]")).lowercased()
+        return (host?.isEmpty == false) ? host : nil
+    }
+
+    func isCustomBailianEndpoint() -> Bool {
+        let trimmed = bailianFormatterEndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        return endpointHost(for: trimmed).map { !Self.officialBailianHosts.contains($0) } ?? true
+    }
+
+    func backupProviderDisplayName(for rawID: String) -> String {
+        switch rawID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "gemini": return "Gemini"
+        case "groq": return "Groq"
+        case "dashscope": return isCustomBailianEndpoint() ? (endpointHost(for: bailianFormatterEndpoint) ?? tr("自訂端點", "Custom endpoint")) : tr("百鍊", "Bailian")
+        case "claude": return "Claude"
+        case "openai": return "OpenAI"
+        case "custom": return endpointHost(for: customCleanupEndpoint) ?? tr("自訂端點", "Custom endpoint")
+        default: return rawID
+        }
+    }
+
+    func backupPickerLabel(for provider: SmartCleanupProvider) -> String {
+        provider == .dashscope && isCustomBailianEndpoint() ? backupProviderDisplayName(for: provider.rawValue) : provider.displayName
+    }
+
+    func backupDestinationSummary(hasASRKey: (MacCloudASR.Provider) -> Bool, hasCleanupKey: (SmartCleanup.Provider) -> Bool) -> String {
+        let setting = cleanupFallbackProvider.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let isOff = setting.isEmpty || setting == "off"
+        let preview = isOff ? "auto" : setting
+        let asrBackup = CloudFailoverPolicy.orderedASRCandidates(
+            primary: cloudASRProvider.rawValue, fallbackSetting: preview,
+            hasKey: { id in MacCloudASR.Provider(rawValue: id).map(hasASRKey) ?? false }).dropFirst().first
+        let cleanupBackup = CloudFailoverPolicy.orderedCandidates(
+            primary: cleanupProvider.rawValue, fallbackSetting: preview,
+            hasKey: { id in SmartCleanup.Provider(rawValue: id).map(hasCleanupKey) ?? false }).dropFirst().first
+        let dashscopeLabel = backupProviderDisplayName(for: "dashscope")
+        let asrZh = asrBackup.map { let n = backupProviderDisplayName(for: $0); return isOff ? "雲端辨識的錄音會改送到\(n)" : "雲端辨識失敗時錄音會改送到\(n)" }
+            ?? (preview == "auto" ? "雲端辨識目前沒有其他已存key（若日後新增會依Gemini → Groq → OpenAI改送錄音）"
+                                  : "雲端辨識目前不會把錄音改送到其他家（所選備援不支援雲端辨識或與主服務相同）")
+        let asrEn = asrBackup.map { let n = backupProviderDisplayName(for: $0); return isOff ? "cloud recognition audio would go to \(n)" : "cloud recognition will send audio to \(n) on failure" }
+            ?? (preview == "auto" ? "cloud recognition has no other saved key yet (if added, audio fails over in Gemini → Groq → OpenAI order)"
+                                  : "cloud recognition will not forward audio elsewhere (selected backup doesn't support cloud ASR or matches primary)")
+        let cleanZh = cleanupBackup.map { let n = backupProviderDisplayName(for: $0); return isOff ? "智慧整理的逐字稿與周邊脈絡會改送到\(n)" : "智慧整理失敗時逐字稿與周邊脈絡會改送到\(n)" }
+            ?? "智慧整理依Gemini → Claude → OpenAI → Groq → \(dashscopeLabel)順序改送逐字稿與周邊脈絡（目前沒有其他可用key）"
+        let cleanEn = cleanupBackup.map { let n = backupProviderDisplayName(for: $0); return isOff ? "smart cleanup transcripts and surrounding context would go to \(n)" : "smart cleanup will send transcripts and surrounding context to \(n) on failure" }
+            ?? "smart cleanup fails over in Gemini → Claude → OpenAI → Groq → \(dashscopeLabel) order for transcripts and surrounding context (no other usable key yet)"
+        if isOff {
+            return tr("備援目前已關閉：主服務失敗時只會送到你選的那一家，不會把錄音或逐字稿改送到其他家。若在這裡打開備援，雲端辨識失敗會送錄音、智慧整理失敗會送逐字稿（有開「包含周邊脈絡」時會一起帶上目前App、視窗標題、網頁網址與游標前後文字）：\(asrZh)；\(cleanZh)。",
+                      "Backup is off by default: failed requests are sent only to the provider you chose, and neither audio nor transcripts are forwarded elsewhere. If enabled here, failed cloud recognition sends audio and failed smart cleanup sends transcripts (including surrounding context such as current app, window title, page URL, and text before/after cursor when enabled): \(asrEn); \(cleanEn).")
+        }
+        let label = setting == "auto" ? tr("自動", "Auto") : backupProviderDisplayName(for: setting)
+        return tr("已開啟備援（\(label)），智慧整理有開「包含周邊脈絡」時會一併帶上App名稱、視窗標題、網頁網址與游標前後文字：\(asrZh)；\(cleanZh)。",
+                  "Backup enabled (\(label)), including surrounding context (app name, window title, page URL, text before/after cursor) when enabled for smart cleanup: \(asrEn); \(cleanEn).")
+    }
+
+    func cloudASRBackupSummary(hasASRKey: (MacCloudASR.Provider) -> Bool) -> String {
+        let setting = cleanupFallbackProvider.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if setting.isEmpty || setting == "off" {
+            return tr("備援目前已關閉：\(cloudASRProvider.displayName)失敗時只會送到你選的這一家，不會把錄音送到其他家（可到「雲端」分頁打開；打開後失敗時錄音與智慧整理的逐字稿都會改送到備援服務）。",
+                      "Backup is off: failures are sent only to \(cloudASRProvider.displayName) without sending audio elsewhere (configurable in the Cloud tab; when enabled, failed cloud recognition audio and smart cleanup transcripts go to the backup provider).")
+        }
+        if let asrBackup = CloudFailoverPolicy.orderedASRCandidates(
+            primary: cloudASRProvider.rawValue, fallbackSetting: setting,
+            hasKey: { id in MacCloudASR.Provider(rawValue: id).map(hasASRKey) ?? false }).dropFirst().first {
+            let name = backupProviderDisplayName(for: asrBackup)
+            return tr("已開啟備援：\(cloudASRProvider.displayName)失敗時，錄音會改送到\(name)。", "Backup enabled: if \(cloudASRProvider.displayName) fails, audio is sent to \(name).")
+        }
+        return tr("已開啟備援，但目前沒有其他可用的雲端辨識key，失敗時不會把錄音送到其他家。", "Backup is enabled, but no other cloud recognition key is available, so audio will not be sent elsewhere.")
+    }
+
     private func savePresets() {
         guard let data = try? JSONEncoder().encode(appPresets),
               let value = String(data: data, encoding: .utf8) else { return }
@@ -1363,6 +1524,9 @@ final class AppPreferences: ObservableObject {
         static let cleanupAutoList = "utuvo.type.smart.autoList"
         static let cleanupStyle = "utuvo.type.smart.style"
         static let cleanupFallbackProvider = "utuvo.type.smart.fallbackProvider"
+        static let cleanupFallbackExplicitlySet = "utuvo.type.smart.fallbackProviderExplicitlySet"
+        static let cleanupFallbackUpgradeHandled = "utuvo.type.smart.fallbackUpgradeHandled"
+        static let cleanupFallbackPromptPending = "utuvo.type.smart.fallbackPromptPending"
         static let activeCleanupPresetID = "utuvo.type.smart.activePresetID"
         static let customCleanupPresetsJSON = "utuvo.type.smart.customPresets"
         static let cleanupProvider = "utuvo.type.smart.provider"

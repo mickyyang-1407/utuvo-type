@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 試打區要有固定編號：轉向之後鍵盤才認得出是同一欄。 -->
+    <item type="id" name="try_field" />
+</resources>

@@ -8,14 +8,14 @@ import UTUVOTypeCore
 final class SmartCleanupTests: XCTestCase {
     /// Every provider gets vocabulary-aware corrections without a weaker numeric or negation gate.
     func testSharedGateAcceptsCorrectionsButRejectsAnswers() {
-        let asr = "這次的 Dolbe Edmos混音是在 Protuos上麵做的，然後送到 Dammiymusic的教室去示範。"
-        let fixed = "這次的 Dolby Atmos 混音是在 Pro Tools 上面做的，然後送到 Dammiymusic 的教室去示範。"
+        let asr = "展覽的 Dolbe Edmos音效是在 Protuos上麵做的，然後送到 Dommiymusic的展場去播放。"
+        let fixed = "展覽的 Dolby Atmos 音效是在 Pro Tools 裡面完成的，然後送到 Dommiymusic 的展場去播放。"
         XCTAssertFalse(SmartCleanup.accepts(original: asr, cleaned: fixed), "嚴格把關照舊擋專名修正")
         XCTAssertTrue(SmartCleanup.accepts(original: asr, cleaned: fixed, terms: ["Dolby Atmos", "Pro Tools"]))
         XCTAssertTrue(SmartCleanup.accepts(original: "取樣率用 48K不對是 96K。", cleaned: "取樣率用 96K。"))
         XCTAssertFalse(SmartCleanup.accepts(original: "今天天氣怎麼樣", cleaned: "今天天氣晴朗，氣溫大約25度，適合出門。"))
         XCTAssertFalse(SmartCleanup.accepts(original: "一加一等於多少", cleaned: "一加一等於二。"), "多出原文沒有的數字＝在回答")
-        XCTAssertTrue(SmartCleanup.accepts(original: "金額是 1200，不對是 12,000塊。", cleaned: "金額是 12000 塊。"))
+        XCTAssertTrue(SmartCleanup.accepts(original: "票價是 1200，不對是 12,000塊。", cleaned: "票價是 12000 塊。"))
         XCTAssertTrue(SmartCleanup.accepts(original: "今天有三件事，第一，更新 Pro Tools，第二，匯出 stems，第三，寫交付說明",
                                            cleaned: "今天有三件事：\n1. 更新 Pro Tools\n2. 匯出 stems\n3. 寫交付說明"), "清單編號不算新數字")
         XCTAssertFalse(SmartCleanup.accepts(original: "幫我寫一封信給老闆說我明天請假",
@@ -121,15 +121,15 @@ final class SmartCleanupTests: XCTestCase {
                                             cleaned: "The meeting is scheduled for three o'clock this afternoon in the main conference room."))
     }
 
-    /// 2026-09-26 改推薦 Groq：新使用者預設 Groq；0.2.2 以前沒存過 provider 但有 Gemini key 的人維持 Gemini。
+    /// 2026-12-14 改為 Google 首選：未選定服務時預設 Gemini；既有有存 Gemini 或兩把 key 都有時也優先 Gemini。
     func testDefaultProviderRecommendsGroqButKeepsExistingGeminiUsers() {
-        XCTAssertEqual(SmartCleanup.recommendedProvider, .groq)
-        XCTAssertEqual(SmartCleanup.resolvedDefaultProvider(stored: nil, hasGeminiKey: false), .groq)
+        XCTAssertEqual(SmartCleanup.recommendedProvider, .gemini)
+        XCTAssertEqual(SmartCleanup.resolvedDefaultProvider(stored: nil, hasGeminiKey: false), .gemini)
         XCTAssertEqual(SmartCleanup.resolvedDefaultProvider(stored: nil, hasGeminiKey: true), .gemini)
         XCTAssertEqual(SmartCleanup.resolvedDefaultProvider(stored: "", hasGeminiKey: true), .gemini)
-        XCTAssertEqual(SmartCleanup.resolvedDefaultProvider(stored: "bogus", hasGeminiKey: false), .groq)
-        // 刪 App 重裝：偏好沒了、鑰匙圈還在；有 Groq key 就用 Groq，不猜回 Gemini。
-        XCTAssertEqual(SmartCleanup.resolvedDefaultProvider(stored: nil, hasGeminiKey: true, hasGroqKey: true), .groq)
+        XCTAssertEqual(SmartCleanup.resolvedDefaultProvider(stored: "bogus", hasGeminiKey: false), .gemini)
+        // 刪 App 重裝：偏好沒了、鑰匙圈還在；兩把 key 都有時優先 Gemini，只有 Groq 時維持 Groq。
+        XCTAssertEqual(SmartCleanup.resolvedDefaultProvider(stored: nil, hasGeminiKey: true, hasGroqKey: true), .gemini)
         XCTAssertEqual(SmartCleanup.resolvedDefaultProvider(stored: nil, hasGeminiKey: false, hasGroqKey: true), .groq)
         // 明確選過的服務永遠優先，不管有沒有 Gemini key。
         XCTAssertEqual(SmartCleanup.resolvedDefaultProvider(stored: "gemini", hasGeminiKey: false), .gemini)
@@ -557,4 +557,70 @@ private final class LocalRedirectFixture: @unchecked Sendable {
         }
     }
     func stop() { listener.cancel() }
+}
+
+extension SmartCleanupTests {
+    func testDegradedNoticesArePerTurnAndRawWins() async {
+        let quality = DictationQuality(speech: .gemini, text: .gemini)
+        XCTAssertEqual(quality.notice, String(localized:"本次用手機辨識"))
+        quality.usedSpeechProvider(.openai)
+        XCTAssertEqual(quality.notice, String(localized:"已用備援辨識"))
+        let input = "請幫我檢查這一段文字"
+        let result = await SmartCleanup.finalize(input, language:"zh-TW", configuration:{
+            .init(enabled:true,provider:.gemini,endpoint:"",model:"",key:"")
+        }, terms:{ _ in [] }, transport:{ _ in XCTFail("no transport"); throw CancellationError() },
+        onDevice:{ _,_ in throw NSError(domain:"local",code:429) },log:{ _,_,_,_ in },quality:quality)
+        XCTAssertEqual(result,input)
+        XCTAssertEqual(quality.notice,String(localized:"本次未校稿"))
+        let second = DictationQuality(speech:.gemini,text:.gemini)
+        second.usedSpeechProvider(.gemini)
+        second.usedTextProvider(.gemini)
+        XCTAssertNil(second.notice)
+        let offline = DictationQuality(speech:nil,text:nil)
+        offline.usedLocalCleanup()
+        XCTAssertNil(offline.notice)
+    }
+
+    #if targetEnvironment(simulator)
+    func testMissingPrimaryHonorsBackupAndConsentOnEmptySimulator() async throws {
+        let prefs = SmartCleanup.settingsDefaults
+        let keys = [DictationRouteSettings.modeKey,DictationRouteSettings.asrProviderKey,DictationRouteSettings.audioConsentKey,SmartCleanup.providerKey,SmartCleanup.fallbackProviderKey,SmartCleanup.enabledKey]
+        let saved = keys.map { prefs.object(forKey:$0) }
+        guard SmartCleanup.key(for:.gemini).isEmpty,SmartCleanup.key(for:.openai).isEmpty else {
+            throw XCTSkip("Requires clean simulated Keychain")
+        }
+        defer {
+            for (k,v) in zip(keys,saved) { prefs.set(v,forKey:k) }
+            SmartCleanup.deleteKey(for:.openai)
+        }
+        DictationRouteSettings.mode = .cloud
+        DictationRouteSettings.asrProvider = .gemini
+        SmartCleanup.provider = .gemini
+        prefs.set(true, forKey:SmartCleanup.enabledKey)
+        SmartCleanup.fallbackProviderSetting = "off"
+        XCTAssertTrue(SmartCleanup.saveKey("test-backup",for:.openai))
+        XCTAssertNil(CloudASR.route())
+        XCTAssertTrue(SmartCleanup.configuration().key.isEmpty)
+        SmartCleanup.fallbackProviderSetting = "openai"
+        XCTAssertEqual(CloudASR.route()?.provider,.openai)
+        XCTAssertTrue(CloudASR.configuredBackups(excluding:.openai).isEmpty)
+        XCTAssertEqual(SmartCleanup.configuration().provider,.openai)
+        let quality = DictationQuality(speech:nil,text:.gemini)
+        let result = await SmartCleanup.finalize("請確認這段文字",language:"zh-TW",terms:{ _ in [] },transport:{ req in
+            XCTAssertEqual(req.url?.host,"api.openai.com")
+            let payload = #"{"choices":[{"message":{"content":"請確認這段文字"}}]}"#
+            return (Data(payload.utf8), HTTPURLResponse(url:req.url!,statusCode:200,httpVersion:nil,headerFields:nil)!)
+        },onDevice:nil,log:{ _,_,_,_ in },quality:quality)
+        XCTAssertEqual(result,"請確認這段文字")
+        XCTAssertEqual(quality.actualTextProvider,"openai")
+        XCTAssertEqual(quality.notice,String(localized:"已用備援校稿"))
+        DictationRouteSettings.audioUploadAuthorized = false
+        XCTAssertNil(CloudASR.route())
+        XCTAssertEqual(SmartCleanup.configuration().provider,.openai)
+        DictationRouteSettings.mode = .local
+        XCTAssertNil(CloudASR.route())
+        XCTAssertTrue(SmartCleanup.configuration().key.isEmpty)
+        XCTAssertEqual(SmartCleanup.provider,.gemini)
+    }
+    #endif
 }
