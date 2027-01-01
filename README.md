@@ -1,5 +1,7 @@
 # UTUVO Type
 
+[![CI](https://github.com/mickyyang-1407/utuvo-type/actions/workflows/ci.yml/badge.svg)](https://github.com/mickyyang-1407/utuvo-type/actions/workflows/ci.yml)
+
 ![UTUVO Type — Liquid Glass popover beside the brand mark](docs/assets/hero-readme.png)
 
 
