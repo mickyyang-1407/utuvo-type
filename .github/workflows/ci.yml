@@ -19,6 +19,17 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
+      - name: Replace resource symlinks with real folders
+        run: |
+          # SwiftPM in Xcode 26 copies these links as links, so they dangle inside the built bundle.
+          cd Sources/UTUVOTypeApp/Resources
+          for link in vocabulary OpenCC; do
+            target=$(readlink "$link")
+            rm "$link"
+            cp -R "$target" "$link"
+          done
+      - name: Warm up python3
+        run: /usr/bin/python3 -c 'import os, signal, time'
       - name: swift test
         run: swift test --filter 'UTUVOTypeCoreTests|UTUVOTypeAppTests'
 
